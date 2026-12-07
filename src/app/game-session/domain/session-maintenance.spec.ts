@@ -3,6 +3,7 @@ import * as SessionMaintenance from './session-maintenance';
 import * as ColonySimulation from '../../planet/domain/colony-simulation';
 import { BuildingType } from '../../planet/models/enum/building-type';
 import { BuildingStatus } from '../../planet/models/enum/building-status';
+import { WorkerPriority } from '../../planet/models/enum/worker-priority';
 import { Colony } from '../../planet/models/interface/colony';
 import { PlanetService } from '../../shared/services/planet.service';
 import * as ColonyFinance from '../../planet/domain/colony-finances';
@@ -21,6 +22,7 @@ function fixture(population: number, types: BuildingType[], planetIndex = 1, fir
         completesAt: 4000,
         completed: true,
         enabled: true,
+        workerPriority: WorkerPriority.Normal,
         disabledByFinance: false,
         status: BuildingStatus.Working,
       })),

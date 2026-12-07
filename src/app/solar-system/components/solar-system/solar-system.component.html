@@ -16,6 +16,7 @@
     ><app-game-icon [name]="game.paused() ? 'play' : 'pause'" /></button>
   </div>
   <app-game-save-controls />
+  <app-colony-advisor [currentPlanetId]="surfacePlanet()?.id" (visit)="openPlanet($event)" />
 </div>
 <app-financial-warnings />
 @if (game.paused()) {
@@ -27,12 +28,14 @@
   </header>
 
   <div #pixiContainer class="canvas-container" role="img" aria-label="Голографическая карта звезды Гелиос и трёх планет"></div>
-  <div class="planet-picker" aria-label="Планеты системы">
-    @for (planet of planets; track planet.id) {
-      <button class="planet-target" type="button" (click)="selectPlanet(planet)" [attr.aria-label]="'Выбрать планету ' + planet.name" [attr.aria-pressed]="selectedPlanet() === planet">
-        <span class="target-dot"></span> {{ planet.name }} <span class="target-code">0{{ $index + 1 }}</span>
-      </button>
-    }
+  <div class="orbital-tools">
+    <div class="planet-picker" aria-label="Планеты системы">
+      @for (planet of planets; track planet.id) {
+        <button class="planet-target" type="button" (click)="selectPlanet(planet)" [attr.aria-label]="'Выбрать планету ' + planet.name" [attr.aria-pressed]="selectedPlanet() === planet">
+          <span class="target-dot"></span> {{ planet.name }} <span class="target-code">0{{ $index + 1 }}</span>
+        </button>
+      }
+    </div>
   </div>
   @if (renderError()) {
     <p class="render-error" role="alert">Не удалось загрузить карту. Перезагрузите страницу.</p>
@@ -41,8 +44,6 @@
   @if (selectedPlanet(); as planet) {
     <app-planet-panel class="planet-panel" [planet]="planet" (closed)="closePanel()" (opened)="openPlanet(planet)" />
   }
-
-  <app-financial-summary class="orbital-finances" [class.with-panel]="!!selectedPlanet()" />
 
   <footer class="map-footer">
     <span><i></i> ОРБИТАЛЬНАЯ ПРОЕКЦИЯ</span>

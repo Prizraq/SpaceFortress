@@ -22,9 +22,10 @@ export interface BuildingDefinition extends IBuilding {
   readonly workersRequired: number;
   energyGainFor(planet: Colony['planet']): number;
   yieldFor(planet: Colony['planet']): number;
-  availableYield(
+  productionFor(
     planet: Colony['planet'],
     deposits: Readonly<Pick<PlanetStockpile, 'minerals' | 'gas'>>,
+    efficiency: number,
   ): number;
   complete(stocks: PlanetStockpile): void;
   provideLifeSupport(stocks: PlanetStockpile): void;

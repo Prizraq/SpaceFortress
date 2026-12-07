@@ -1,12 +1,24 @@
 import { BuildingStatus } from '../models/enum/building-status';
+import { WorkerPriority } from '../models/enum/worker-priority';
 import { Colony } from '../models/interface/colony';
 import { PlacedBuilding } from '../models/interface/placed-building';
 import * as BuildingCatalogue from './building-catalogue';
 
+const WORKER_PRIORITY_RANK: Readonly<Record<WorkerPriority, number>> = {
+  [WorkerPriority.High]: 0,
+  [WorkerPriority.Normal]: 1,
+  [WorkerPriority.Low]: 2,
+};
+
 export function allocateWorkers(colony: Colony): ReadonlyMap<number, number> {
   let available = colony.stocks.population;
   const workers = new Map<number, number>();
-  for (const building of [...colony.buildings].sort((a, b) => a.id - b.id)) {
+  const buildings = [...colony.buildings].sort(
+    (a, b) =>
+      WORKER_PRIORITY_RANK[a.workerPriority] - WORKER_PRIORITY_RANK[b.workerPriority] ||
+      a.id - b.id,
+  );
+  for (const building of buildings) {
     const assigned =
       building.completed && building.enabled
         ? Math.min(available, BuildingCatalogue.BUILDINGS_BY_TYPE[building.type].workersRequired)

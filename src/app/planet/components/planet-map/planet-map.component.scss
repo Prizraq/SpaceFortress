@@ -75,6 +75,7 @@ h1 {
   display: grid;
   grid-template-columns: repeat(7, minmax(140px, 1fr));
   overflow: auto;
+  margin: calc(var(--summary-tab-height, 32px) + 4px) 0 0;
   border-bottom: 1px solid var(--line);
   background: #101f21;
 }
@@ -155,7 +156,7 @@ h1 {
 }
 .panel-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border-bottom: 1px solid var(--line);
 }
 .panel-tabs button {
@@ -180,12 +181,6 @@ h1 {
 }
 .panel-resizer:is(:hover, :focus-visible) {
   background-color: #8ad9cb40;
-}
-.finances {
-  padding-inline: 0;
-}
-.finances > .section-heading {
-  padding-inline: 20px;
 }
 .section-heading {
   display: flex;
@@ -495,11 +490,14 @@ dd {
 }
 @media (max-width: 700px) {
   .colony-header {
-    padding: 70px 16px 16px;
+    padding: calc(54px + var(--summary-tab-height, 32px)) 16px 16px;
     gap: 18px;
   }
   h1 {
     font-size: 21px;
+  }
+  .resource-bar {
+    margin: 0;
   }
   .resource-bar > div {
     padding: 10px 12px;
@@ -517,9 +515,6 @@ dd {
   :is(.catalogue, .tab-content) {
     padding: 12px;
   }
-  .finances {
-    padding-inline: 0;
-  }
   .building-title {
     flex-wrap: wrap;
   }
@@ -533,7 +528,7 @@ dd {
 @media (max-width: 700px) and (max-height: 500px) {
   .colony-header {
     min-height: 0;
-    padding-block: 52px 8px;
+    padding-bottom: 8px;
   }
   :is(.planet-name span, .surface-footer) {
     display: none;

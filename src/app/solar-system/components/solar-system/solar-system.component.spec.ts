@@ -65,7 +65,7 @@ describe('SolarSystemComponent', () => {
     vi.useRealTimers();
   });
 
-  it('shows the shared budget and colony contributions without opening a surface', () => {
+  it('keeps the shared budget in the summary finances tab on the orbit and surface', () => {
     const [first, second] = component.planets;
     component.game.openPlanet(first);
     component.game.openPlanet(second);
@@ -73,10 +73,23 @@ describe('SolarSystemComponent', () => {
     component.game.build(second, BuildingType.Base, 0);
     vi.advanceTimersByTime(6000);
     fixture.detectChanges();
-    const summary = fixture.nativeElement.querySelector('.orbital-finances');
-    expect(summary.querySelector('[data-financial-credits]').textContent.trim()).toBe('1602');
-    expect(summary.querySelector('[data-financial-balance]').textContent.trim()).toBe('+60');
+    const root: HTMLElement = fixture.nativeElement;
+    const toggle = root.querySelector<HTMLButtonElement>('[data-summary-toggle]')!;
+    const summary = root.querySelector<HTMLElement>('#colony-finances-panel')!;
+    expect(summary.hidden).toBe(true);
+    expect(root.querySelector('#colony-summary')?.hasAttribute('inert')).toBe(true);
+    expect(root.querySelector('.game-wrapper [data-financial-summary]')).toBeNull();
+    toggle.click();
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('#colony-advisor-tab')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    fixture.detectChanges();
+    expect(summary.hidden).toBe(false);
+    expect(summary.querySelector('[data-financial-credits]')?.textContent?.trim()).toBe('1602');
+    expect(summary.querySelector('[data-financial-balance]')?.textContent?.trim()).toBe('+60');
     expect(summary.querySelectorAll('[data-colony-finances]')).toHaveLength(2);
+    expect(summary.querySelector('details')?.open).toBe(false);
+    expect(summary.querySelector('[aria-current]')).toBeNull();
     expect(component.surfacePlanet()).toBeNull();
     component.selectPlanet(first);
     fixture.detectChanges();
@@ -84,7 +97,148 @@ describe('SolarSystemComponent', () => {
     expect([...panel.querySelectorAll('dd')].map((value) => value.textContent.trim())).toEqual(['30', '0', '+30']);
     component.openPlanet(first);
     fixture.detectChanges();
+    expect(summary.hidden).toBe(false);
+    expect(root.querySelectorAll('[data-financial-summary]')).toHaveLength(1);
+    const currentContribution = summary.querySelector('[data-colony-finances][aria-current="true"]');
+    expect(currentContribution?.getAttribute('data-colony-finances')).toBe(first.id);
+    expect(currentContribution?.closest('details')?.open).toBe(true);
+    component.openPlanet(second);
+    fixture.detectChanges();
+    expect(summary.querySelector('[data-colony-finances][aria-current="true"]')
+      ?.getAttribute('data-colony-finances')).toBe(second.id);
     expect(fixture.nativeElement.querySelectorAll('app-financial-warnings')).toHaveLength(1);
+  });
+
+  it('shows independent advisory cards and one shared budget forecast, then opens the chosen surface', () => {
+    const [first, second] = component.planets;
+    const game = component.game;
+    const root: HTMLElement = fixture.nativeElement;
+    const toggle = root.querySelector<HTMLButtonElement>('[data-summary-toggle]')!;
+    toggle.click();
+    fixture.detectChanges();
+    expect(root.querySelector('#colony-advisor-panel')?.textContent).toContain('Нет открытых колоний');
+    for (const planet of [first, second]) {
+      game.openPlanet(planet);
+      game.build(planet, BuildingType.Base, 0);
+    }
+    vi.advanceTimersByTime(4000);
+    game.build(second, BuildingType.Minerals, 1);
+    vi.advanceTimersByTime(6000);
+    const date = new Date('2030-01-01T00:00:00.000Z');
+    const source = game.createSave(date);
+    game.restoreSave({
+      ...source, credits: 10,
+      colonies: source.colonies.map((colony) => ({
+        ...colony, stocks: { ...colony.stocks, population: 1 },
+      })),
+    });
+    const before = game.createSave(date);
+    fixture.detectChanges();
+    const empty = root.querySelector(`[data-advisor-colony="${first.id}"]`)!;
+    const active = root.querySelector(`[data-advisor-colony="${second.id}"]`)!;
+    expect(empty.textContent).toContain('Предупреждений нет');
+    expect(active.querySelector('[data-advisor-warning="finances"]')?.textContent).toContain(
+      'Местные расходы превышают налоговый доход',
+    );
+    expect(active.querySelectorAll('[data-advisor-countdown]')).toHaveLength(2);
+    expect(root.querySelector('[data-summary-count]')?.textContent)
+      .toBe(String(active.querySelectorAll('[data-advisor-warning]').length));
+    expect(active.querySelector('[data-advisor-warning="finances"] [data-advisor-countdown]')).toBeNull();
+    expect(active.textContent).toContain('Удовлетворённость');
+    expect(root.querySelector('#colony-finances-panel [data-financial-deficit]')).not.toBeNull();
+    expect(game.createSave(date)).toEqual(before);
+    active.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(component.surfacePlanet()?.id).toBe(second.id);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
+    fixture.detectChanges();
+    expect(root.querySelector('[data-advisor-colony]')).toBe(active);
+    expect(active.querySelector('button')?.textContent).toContain('К карте');
+  });
+
+  it('explains both material dead ends without a countdown or a suggested fix', () => {
+    const [first, second] = component.planets;
+    const game = component.game;
+    for (const planet of [first, second]) {
+      game.openPlanet(planet);
+      expect(game.build(planet, BuildingType.Base, 0)).toBeNull();
+    }
+    vi.advanceTimersByTime(4000);
+    const date = new Date('2030-01-01T00:00:00.000Z');
+    const save = game.createSave(date);
+    game.restoreSave({
+      ...save,
+      colonies: save.colonies.map((colony) => ({
+        ...colony,
+        stocks: {
+          ...colony.stocks, population: 5,
+          ...(colony.planetId === first.id ? { minerals: 0 } : { water: 0, gas: 0 }),
+        },
+      })),
+    });
+    const root: HTMLElement = fixture.nativeElement;
+    root.querySelector<HTMLButtonElement>('[data-summary-toggle]')!.click();
+    fixture.detectChanges();
+
+    const minerals = root.querySelector(`[data-advisor-colony="${first.id}"] [data-advisor-warning="bootstrap:minerals"]`)!;
+    const water = root.querySelector(`[data-advisor-colony="${second.id}"] [data-advisor-warning="bootstrap:water"]`)!;
+    expect(minerals.textContent).toContain('Кредиты не заменяют строительные материалы');
+    expect(water.textContent).toContain('Для водной станции не хватает газа, а для газовой шахты — воды');
+    expect(water.textContent).toContain('Кредиты сами по себе не устраняют этот тупик');
+    expect(minerals.querySelector('div')).toBeNull();
+    expect(water.querySelector('div')).toBeNull();
+  });
+
+  it('keeps the selected tab across navigation and only switches the surface for another colony', () => {
+    const [first, second] = component.planets;
+    component.game.openPlanet(first);
+    component.game.openPlanet(second);
+    component.game.build(first, BuildingType.Base, 0);
+    vi.advanceTimersByTime(2000);
+    component.game.build(second, BuildingType.Base, 0);
+    vi.advanceTimersByTime(4000);
+    component.openPlanet(first);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const toggle = root.querySelector<HTMLButtonElement>('[data-summary-toggle]')!;
+    const panel = root.querySelector('#colony-summary')!;
+    const advisorTab = root.querySelector<HTMLButtonElement>('#colony-advisor-tab')!;
+    const journalTab = root.querySelector<HTMLButtonElement>('#colony-journal-tab')!;
+    expect(panel.hasAttribute('inert')).toBe(true);
+    toggle.click();
+    fixture.detectChanges();
+    advisorTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(panel.hasAttribute('inert')).toBe(false);
+    expect(journalTab.getAttribute('aria-selected')).toBe('true');
+    expect(root.querySelector<HTMLElement>('#colony-advisor-panel')?.hidden).toBe(true);
+    const entries = Array.from(root.querySelectorAll<HTMLElement>('[data-journal-planet]'));
+    expect(entries.map((entry) => entry.getAttribute('data-journal-planet'))).toEqual([second.id, first.id]);
+    expect(entries[0].textContent).toContain('00:00:06');
+    expect(entries[0].textContent).toContain('Завершено строительство');
+    const navigate = vi.spyOn(component, 'openPlanet');
+    entries[1].querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(panel.hasAttribute('inert')).toBe(true);
+    toggle.click();
+    fixture.detectChanges();
+    expect(journalTab.getAttribute('aria-selected')).toBe('true');
+    entries[0].querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(component.surfacePlanet()?.id).toBe(second.id);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    component.returnToSystem();
+    fixture.detectChanges();
+    toggle.click();
+    fixture.detectChanges();
+    expect(journalTab.getAttribute('aria-selected')).toBe('true');
+    journalTab.focus();
+    journalTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
   });
 
   it('pauses orbital motion with the game while keeping rendering independent', () => {
@@ -248,7 +402,7 @@ describe('SolarSystemComponent', () => {
       fixture.detectChanges();
       expect(component.selectedPlanet()).toBe(planet);
       expect(renderer.selectPlanet).toHaveBeenLastCalledWith(planet);
-      expect(fixture.nativeElement.querySelector('h2').textContent).toBe(planet.name);
+      expect(fixture.nativeElement.querySelector('.planet-panel h2').textContent).toBe(planet.name);
       const resources = fixture.nativeElement.querySelectorAll('.resource strong');
       expect(Array.from(resources, (resource) => (resource as HTMLElement).textContent)).toEqual([
         `${planet.resourses.minerals}%`,

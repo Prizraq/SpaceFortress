@@ -4,6 +4,7 @@
   --cyan: #79e7ec;
   --muted: #829b9e;
   --line: #79e7ec30;
+  --summary-tab-height: 32px;
   color: #e2eeed;
   font-family: 'Bahnschrift', 'Trebuchet MS', sans-serif;
   letter-spacing: 0;
@@ -11,7 +12,18 @@
 
 * { box-sizing: border-box; }
 button { font: inherit; }
-.session-controls { position: absolute; z-index: 6; top: 28px; right: 32px; display: flex; align-items: center; gap: 16px; }
+.session-controls {
+  position: absolute;
+  z-index: 6;
+  inset: 28px 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 0 32px 20px;
+  pointer-events: none;
+}
+.session-controls > :not(app-colony-advisor) { pointer-events: auto; }
 .game-wrapper { position: relative; height: 100dvh; min-height: 640px; overflow: hidden; background: #060c0e; }
 .canvas-container { position: absolute; inset: 0; }
 .map-header, .map-footer { position: absolute; z-index: 1; left: 32px; right: 32px; display: flex; justify-content: space-between; gap: 16px; pointer-events: none; }
@@ -35,22 +47,24 @@ i, .target-dot { display: inline-block; width: 5px; height: 5px; margin-right: 8
 .planet-target { position: absolute; z-index: 1; left: 32px; top: 110px; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-left: 2px solid var(--cyan); border-radius: 2px; background: #0a171bd9; color: var(--cyan); cursor: pointer; font-size: 12px; }
 .target-dot { background: var(--cyan); margin: 0; }
 .target-code { color: var(--muted); margin-left: 12px; }
-.planet-picker { position: absolute; z-index: 1; left: 32px; top: 110px; display: flex; flex-direction: column; gap: 6px; }
+.orbital-tools { position: absolute; z-index: 3; left: 32px; top: 110px; }
+.planet-picker { display: flex; flex-direction: column; gap: 6px; }
 .planet-picker .planet-target { position: static; justify-content: space-between; }
 .planet-target[aria-pressed='true'] { border-color: #dfbd7f; color: #dfbd7f; }
 .render-error { position: absolute; top: 45%; left: 16px; right: 16px; text-align: center; color: #dfbd7f; }
 .planet-target:hover { background: #163033; }
 button:focus-visible { outline: 2px solid #f1c979; outline-offset: 4px; }
-.planet-panel { position: absolute; z-index: 2; top: 110px; right: 32px; width: 310px; max-width: calc(100% - 32px); max-height: calc(100% - 180px); overflow-y: auto; overscroll-behavior: contain; }
+.planet-panel { position: absolute; z-index: 2; top: calc(86px + var(--summary-tab-height)); right: 32px; width: 310px; max-width: calc(100% - 32px); max-height: calc(100% - 188px); overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 700px) {
-  .session-controls { top: 16px; right: 16px; left: 16px; justify-content: flex-end; gap: 12px; }
+  .session-controls { top: 16px; gap: 12px; padding: 0 16px 2px; }
   .game-wrapper { min-height: 740px; }
   .map-header, .map-footer { left: 16px; right: 16px; }
-  .map-header { top: 74px; padding-right: 0; }
+  .map-header { top: calc(54px + var(--summary-tab-height)); padding-right: 0; }
   h1 { font-size: 21px; }
   .connection { font-size: 9px; gap: 8px; }
   .planet-target { left: 16px; top: 94px; }
-  .planet-picker { left: 16px; top: 148px; gap: 4px; }
+  .orbital-tools { left: 16px; top: 148px; }
+  .planet-picker { gap: 4px; }
   .planet-picker .planet-target { min-height: 32px; padding: 6px 8px; font-size: 10px; }
   .planet-panel { top: auto; bottom: 65px; right: 16px; width: 280px; max-height: calc(100% - 160px); }
   .map-footer { font-size: 8px; bottom: 20px; }

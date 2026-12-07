@@ -34,35 +34,6 @@ describe('FinancialSummaryComponent', () => {
     return game.createSave(new Date());
   };
 
-  it('closes to a compact toggle and reopens with current finances without pausing the game', () => {
-    prepare();
-    fixture.detectChanges();
-    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.toggle-button');
-    const before = component.game.credits();
-    button.focus();
-    button.click();
-    fixture.detectChanges();
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(button.getAttribute('aria-label')).toBe('Открыть финансы колоний');
-    expect(button.textContent?.trim()).toBe('Финансы');
-    expect(fixture.nativeElement.classList.contains('collapsed')).toBe(true);
-    expect(fixture.nativeElement.querySelector('[data-financial-summary]')).toBeNull();
-    expect(component.game.paused()).toBe(false);
-    expect(component.game.credits()).toBe(before);
-    expect(document.activeElement).toBe(button);
-
-    component.game.toggleBuilding(component.game.planets()[1], 3);
-    vi.advanceTimersByTime(2000);
-    button.click();
-    fixture.detectChanges();
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(button.getAttribute('aria-label')).toBe('Закрыть финансы колоний');
-    expect(fixture.nativeElement.classList.contains('collapsed')).toBe(false);
-    expect(text('[data-financial-credits]')).toBe(String(before + 0.5).replace('.', ','));
-    expect(text('[data-financial-maintenance]')).toBe('15');
-    expect(document.activeElement).toBe(button);
-  });
-
   it.each([
     [5, '9007199254740991,05'],
     [65, '9007199254740991,65'],
@@ -80,7 +51,7 @@ describe('FinancialSummaryComponent', () => {
     },
   );
 
-  it('shows exact shared and local forecasts and updates them after a toggle without counting construction', () => {
+  it('updates shared and per-colony forecasts after a building toggle', () => {
     const game = component.game;
     const [first, second] = game.planets();
     for (const planet of [first, second]) {
@@ -101,20 +72,18 @@ describe('FinancialSummaryComponent', () => {
         stocks: { ...colony.stocks, population: index === 0 ? 1 : 5 },
       })),
     });
-    fixture.componentRef.setInput('colonyId', first.id);
     fixture.detectChanges();
     expect(text('[data-financial-credits]')).toBe('10,73');
     expect(text('[data-financial-income]')).toBe('36');
     expect(text('[data-financial-maintenance]')).toBe('30');
     expect(text('[data-financial-balance]')).toBe('+6');
-    expect(text('[data-local-finances]')).toContain('доход 6, расходы 15, вклад -9');
     expect(fixture.nativeElement.querySelector('[data-financial-deficit]')).toBeNull();
     game.toggleBuilding(first, save.colonies[0].buildings[1].id);
     fixture.detectChanges();
     expect(text('[data-financial-credits]')).toBe('10,73');
     expect(text('[data-financial-maintenance]')).toBe('15');
     expect(text('[data-financial-balance]')).toBe('+21');
-    expect(text('[data-local-finances]')).toContain('доход 6, расходы 0, вклад +6');
+    expect(text(`[data-colony-finances="${first.id}"]`)).toContain('доход 6, расходы 0, вклад +6');
   });
 
   it('shows an approximate deficit forecast, freezes it on pause, and removes it at zero or positive balance', () => {

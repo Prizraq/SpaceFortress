@@ -1,0 +1,99 @@
+<div class="drawer" [class.expanded]="expanded()">
+  <button
+    #toggle
+    class="drawer-toggle"
+    type="button"
+    data-summary-toggle
+    [attr.aria-expanded]="expanded()"
+    aria-controls="colony-summary"
+    (click)="expanded.set(!expanded())"
+  >
+    Сводка
+    @if (problemCount(); as count) {
+      <span class="badge" data-summary-count aria-hidden="true">{{ count }}</span>
+      <span class="sr-only"> — активных предупреждений: {{ count }}</span>
+    }
+    <span class="chevron" aria-hidden="true"></span>
+  </button>
+  <div id="colony-summary" class="drawer-panel" [attr.inert]="expanded() ? null : ''" (keydown.space)="$event.stopPropagation()">
+    <div class="tabs" role="tablist" aria-label="Сводка колоний">
+      @for (tab of tabs; track tab.id) {
+        <button
+          #tabButton
+          type="button"
+          role="tab"
+          [id]="'colony-' + tab.id + '-tab'"
+          [attr.aria-controls]="'colony-' + tab.id + '-panel'"
+          [attr.aria-selected]="activeTab() === tab.id"
+          [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
+          (click)="activeTab.set(tab.id)"
+          (keydown)="onTabKey($event, $index)"
+        >{{ tab.label }}</button>
+      }
+    </div>
+    <section id="colony-advisor-panel" role="tabpanel" aria-labelledby="colony-advisor-tab" tabindex="0" [hidden]="activeTab() !== 'advisor'">
+      <h2>Обзор колоний</h2>
+      @for (card of cards(); track card.planet.id) {
+        <article [attr.data-advisor-colony]="card.planet.id">
+          <header>
+            <h3>{{ card.planet.name }}</h3>
+            <button type="button" (click)="openColony(card.planet)"
+              [attr.aria-label]="(card.planet.id === currentPlanetId() ? 'Вернуться к карте: ' : 'Открыть поверхность: ') + card.planet.name">
+              {{ card.planet.id === currentPlanetId() ? 'К карте' : 'На поверхность' }}
+            </button>
+          </header>
+          <dl>
+            <dt>Жители / жильё</dt><dd>{{ card.residents }} / {{ card.capacity }}</dd>
+            <dt>Работают / свободны</dt><dd>{{ card.employed }} / {{ card.available }}</dd>
+            <dt>Удовлетворённость</dt>
+            <dd>{{ card.residents ? numbers.format(card.satisfaction.current) + ' / 100 · ' + trends[card.satisfaction.trend] : 'Нет жителей' }}</dd>
+            <dt>Вода · запас / баланс за 2 с</dt><dd>{{ numbers.format(card.water.stock) }} / {{ signed.format(card.water.balance) }}</dd>
+            <dt>Пища · запас / баланс за 2 с</dt><dd>{{ numbers.format(card.food.stock) }} / {{ signed.format(card.food.balance) }}</dd>
+            <dt>Свободная энергия</dt><dd>{{ numbers.format(card.energy) }}</dd>
+          </dl>
+          @if (card.warnings.length) {
+            <ul aria-label="Предупреждения: {{ card.planet.name }}">
+              @for (warning of card.warnings; track warning.key) {
+                <li [attr.data-advisor-warning]="warning.key">
+                  <strong>{{ warning.title }}</strong>
+                  @if (warning.forecast; as forecast) {
+                    <div data-advisor-countdown>
+                      Запас {{ numbers.format(forecast.stock) }} · {{ signed.format(forecast.balance) }} за 2 с · около {{ time(forecast.seconds) }}
+                    </div>
+                  }
+                  @if (warning.action) {
+                    <div>{{ warning.action }}</div>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p>Предупреждений нет.</p>
+          }
+        </article>
+      } @empty {
+        <p>Нет открытых колоний.</p>
+      }
+      <p>Время до исчерпания приблизительное и предполагает неизменные условия. Прогноз общего бюджета — во вкладке «Финансы».</p>
+    </section>
+    <section id="colony-journal-panel" role="tabpanel" aria-labelledby="colony-journal-tab" tabindex="0" [hidden]="activeTab() !== 'journal'">
+      <h2>Журнал колоний</h2>
+      <ol>
+        @for (item of history(); track item.entry) {
+          <li [attr.data-journal-planet]="item.planet.id">
+            <p><strong>{{ journalTime(item.entry.gameTime) }}</strong> · {{ item.title }}</p>
+            <button type="button" (click)="openColony(item.planet)"
+              [attr.aria-label]="(item.planet.id === currentPlanetId() ? 'Вернуться к карте: ' : 'Открыть поверхность: ') + item.planet.name">
+              {{ item.planet.name }}
+            </button>
+          </li>
+        } @empty {
+          <li>Записей пока нет.</li>
+        }
+      </ol>
+    </section>
+    <section id="colony-finances-panel" role="tabpanel" aria-labelledby="colony-finances-tab" tabindex="0" [hidden]="activeTab() !== 'finances'">
+      <app-financial-summary [currentPlanetId]="currentPlanetId()" />
+    </section>
+  </div>
+</div>

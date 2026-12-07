@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as ColonySimulation from '../../planet/domain/colony-simulation';
 import { BuildingStatus } from '../../planet/models/enum/building-status';
 import { BuildingType } from '../../planet/models/enum/building-type';
+import { WorkerPriority } from '../../planet/models/enum/worker-priority';
+import { TaxRate } from '../../planet/models/enum/tax-rate';
+import { NEUTRAL_SATISFACTION } from '../../planet/models/interface/colony-satisfaction-state';
 import { GameSave } from '../models/interface/game-save';
 import { GameSessionService } from '../../game-session/services/game-session.service';
 import { GAME_SAVE_STORAGE_KEY, GameSaveStorageService } from './game-save-storage.service';
@@ -71,12 +74,15 @@ describe('GameSaveService', () => {
     vi.advanceTimersByTime(4000);
     game.build(planet, BuildingType.Minerals, 1);
     const initial = game.colonies()[planet.id];
-    const amount = Math.round(game.yieldFor(planet, game.definition(BuildingType.Minerals)) * 5 / 6 * 10) / 10;
+    let expected = initial;
+    for (let time = 6000; time <= 30000; time += 2000) {
+      expected = ColonySimulation.advanceColony(expected, time);
+    }
     vi.advanceTimersByTime(26000);
     const saved = storage.read();
     expect(saved?.lastProductionTick).toBe(30000);
-    expect(saved?.colonies[0].stocks.minerals).toBe(initial.stocks.minerals + 10 * amount);
-    expect(saved?.colonies[0].deposits.minerals).toBe(initial.deposits.minerals - 10 * amount);
+    expect(saved?.colonies[0].stocks.minerals).toBe(expected.stocks.minerals);
+    expect(saved?.colonies[0].deposits.minerals).toBe(expected.deposits.minerals);
   });
 
   it('restarts the notification timeout after another automatic save with the same message', () => {
@@ -297,6 +303,8 @@ describe('GameSaveService', () => {
         colonies: [
           {
             planetId: planet.id,
+            satisfaction: NEUTRAL_SATISFACTION,
+            taxRate: TaxRate.Normal, growthHalfStep: false,
             stocks: {
               minerals: 50,
               water: crisis === 'water' ? 0 : 100,
@@ -316,6 +324,7 @@ describe('GameSaveService', () => {
                 completesAt: startedAt + game.definition(type).buildTime * 1000,
                 completed: type !== BuildingType.Water,
                 disabledByFinance: false,
+                workerPriority: WorkerPriority.Normal,
                 enabled:
                   type !== BuildingType.Gas &&
                   !(type === BuildingType.Farm && crisis === 'food') &&
@@ -325,6 +334,8 @@ describe('GameSaveService', () => {
           },
           {
             planetId: other.id,
+            satisfaction: NEUTRAL_SATISFACTION,
+            taxRate: TaxRate.Normal, growthHalfStep: false,
             stocks: { minerals: 70, water: 120, food: 100, gas: 20, population: 5 },
             deposits: { minerals: 2000, gas: 1000 },
             buildings: [BuildingType.Base, BuildingType.Minerals].map((type, index) => ({
@@ -336,6 +347,7 @@ describe('GameSaveService', () => {
               completed: true,
               enabled: true,
               disabledByFinance: false,
+              workerPriority: WorkerPriority.Normal,
             })),
           },
         ],
@@ -444,7 +456,7 @@ describe('GameSaveService', () => {
     expect(saves.fileMessage()).toContain('подготовлен');
   });
 
-  it('exports and imports exact cents and a financial shutdown through Blob and FileReader without counting import waiting time', async () => {
+  it('exports and imports exact cents, a financial shutdown and worker priority without counting import waiting time', async () => {
     start();
     const planet = game.planets()[1];
     game.openPlanet(planet);
@@ -458,13 +470,14 @@ describe('GameSaveService', () => {
       colonies: initial.colonies.map((colony) => ({
         ...colony, stocks: { ...colony.stocks, population: 3 },
         buildings: colony.buildings.map((building) => building.type === BuildingType.Minerals
-          ? { ...building, enabled: false, disabledByFinance: true } : building),
+          ? { ...building, enabled: false, disabledByFinance: true, workerPriority: WorkerPriority.Low }
+          : building),
       })),
     });
     vi.advanceTimersByTime(3000);
     const exported = game.createSave(new Date());
     expect(exported).toMatchObject({
-      version: 3, credits: 11, creditRemainder: 33, gameTime: 13000, lastProductionTick: 12000,
+      version: 7, credits: 11, creditRemainder: 33, gameTime: 13000, lastProductionTick: 12000,
     });
     const create = vi.fn<(blob: Blob | MediaSource) => string>().mockReturnValue('blob:tax-save');
     vi.stubGlobal('URL', class extends URL {
@@ -492,6 +505,7 @@ describe('GameSaveService', () => {
     expect(game.createSave(new Date(exported.savedAt))).toEqual(exported);
     expect(game.colonies()[planet.id].buildings[1]).toMatchObject({
       enabled: false, disabledByFinance: true, status: BuildingStatus.FinanciallyDisabled,
+      workerPriority: WorkerPriority.Low,
     });
     const stored = storage.read();
     expect(stored).toEqual({ ...exported, savedAt: stored?.savedAt });
@@ -504,7 +518,7 @@ describe('GameSaveService', () => {
     });
   });
 
-  it('imports v1 without scaling credits and writes the migrated v3 snapshot locally', async () => {
+  it('imports v1 without scaling credits and writes the migrated v7 snapshot locally', async () => {
     start();
     game.openPlanet(game.planets()[1]);
     const legacy = { ...game.createSave(new Date()), version: 1, credits: 777 };
@@ -518,7 +532,7 @@ describe('GameSaveService', () => {
     expect(saves.fileError()).toBeNull();
     expect(game.credits()).toBe(777);
     expect(storage.read()).toMatchObject({
-      version: 3, credits: 777, creditRemainder: 0, maintenanceShortfall: 0, gameTime: 0,
+      version: 7, credits: 777, creditRemainder: 0, maintenanceShortfall: 0, gameTime: 0,
     });
   });
 
@@ -588,7 +602,7 @@ describe('GameSaveService', () => {
 
   it.each([
     ['{"version":broken}', 'JSON'],
-    ['{"version":4}', 'не поддерживается'],
+    ['{"version":999}', 'не поддерживается'],
     ['invalid-fields', 'credits'],
     ['invalid-cents', 'creditRemainder'],
   ])('rejects invalid import %s without replacing or saving anything', async (text, reason) => {

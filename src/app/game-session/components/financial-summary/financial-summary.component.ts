@@ -1,26 +1,21 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { GameSessionService } from '../../services/game-session.service';
 import { formatCredits } from './format-credits';
 import * as ColonyFinance from '../../../planet/domain/colony-finances';
+import * as ColonyTaxes from '../../../planet/domain/colony-taxes';
 
 @Component({
   selector: 'app-financial-summary',
   standalone: true,
   templateUrl: './financial-summary.component.html',
   styleUrls: ['./financial-summary.component.scss'],
-  host: { '[class.collapsed]': '!expanded()' },
 })
 export class FinancialSummaryComponent {
-  readonly expanded = signal(true);
   readonly game = inject(GameSessionService);
   readonly creditText = computed(() =>
     formatCredits(this.game.wholeCredits(), this.game.creditRemainder()),
   );
-  readonly taxPerResident = ColonyFinance.TAX_PER_RESIDENT_PER_MINUTE;
-  readonly colonyId = input<string | null>(null);
-  readonly localFinances = computed(() =>
-    this.game.colonyFinances().find((colony) => colony.planetId === this.colonyId()),
-  );
+  readonly currentPlanetId = input<string>();
   readonly depletionSeconds = computed(() =>
     ColonyFinance.creditDepletionSeconds(this.game.credits(), this.game.finances().balance),
   );
@@ -39,6 +34,10 @@ export class FinancialSummaryComponent {
     useGrouping: false,
     maximumFractionDigits: 2,
   });
+
+  taxPerResident(colonyId: string): string {
+    return this.numbers.format(ColonyTaxes.taxDetails(this.game.colonies()[colonyId].taxRate).centsPerMinute / 100);
+  }
 
   depletionTime(seconds: number): string {
     const minutes = Math.floor(seconds / 60);

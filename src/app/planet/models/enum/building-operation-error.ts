@@ -4,4 +4,5 @@ export enum BuildingOperationError {
   BuildingMissing = 'building-missing',
   Protected = 'protected',
   Construction = 'construction',
+  InvalidWorkerPriority = 'invalid-worker-priority',
 }

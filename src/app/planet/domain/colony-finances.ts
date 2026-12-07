@@ -3,10 +3,7 @@ import { Colony } from '../models/interface/colony';
 import { PlacedBuilding } from '../models/interface/placed-building';
 import * as BuildingCatalogue from './building-catalogue';
 import * as ColonySimulation from './colony-simulation';
-
-export const TAX_PER_RESIDENT_PER_MINUTE = 6;
-const TAX_PER_RESIDENT_PER_STEP_CENTS =
-  (TAX_PER_RESIDENT_PER_MINUTE * ColonySimulation.PRODUCTION_INTERVAL_MS) / 600;
+import * as ColonyTaxes from './colony-taxes';
 
 export function maintenancePerMinute(type: BuildingType): number {
   return BuildingCatalogue.BUILDINGS_BY_TYPE[type].maintenancePerMinute;
@@ -21,8 +18,10 @@ export function creditDepletionSeconds(credits: number, balancePerMinute: number
 }
 
 export function colonyFinances(colony: Colony) {
-  const income = colony.stocks.population * TAX_PER_RESIDENT_PER_MINUTE;
-  const incomeCentsPerStep = colony.stocks.population * TAX_PER_RESIDENT_PER_STEP_CENTS;
+  const { centsPerMinute } = ColonyTaxes.taxDetails(colony.taxRate);
+  const income = colony.stocks.population * (centsPerMinute / 100);
+  const centsPerResidentPerStep = (centsPerMinute * ColonySimulation.PRODUCTION_INTERVAL_MS) / 60000;
+  const incomeCentsPerStep = colony.stocks.population * centsPerResidentPerStep;
   const buildings = colony.buildings.map((building) => {
     const maintenance = buildingMaintenancePerMinute(building);
     return {

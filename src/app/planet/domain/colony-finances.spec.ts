@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BuildingType } from '../models/enum/building-type';
 import { BuildingStatus } from '../models/enum/building-status';
+import { WorkerPriority } from '../models/enum/worker-priority';
 import { PlanetService } from '../../shared/services/planet.service';
 import * as ColonySimulation from './colony-simulation';
 import * as ColonyFinance from './colony-finances';
@@ -68,6 +69,7 @@ describe('colony finances', () => {
         completesAt: 4000,
         completed: true,
         enabled: true,
+        workerPriority: WorkerPriority.Normal,
         status,
       }));
       const forecast = ColonyFinance.colonyFinances({ ...colony, buildings });
@@ -109,6 +111,7 @@ describe('colony finances', () => {
       completesAt: 4000,
       completed: true,
       enabled: true,
+      workerPriority: WorkerPriority.Normal,
       status: BuildingStatus.NoWorkers,
     });
     const initialFirst = ColonySimulation.createColony(planets[0]);

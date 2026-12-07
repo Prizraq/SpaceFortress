@@ -435,6 +435,43 @@
             <div><dt>Баланс воды / цикл</dt><dd>{{ water().balance > 0 ? '+' : '' }}{{ resourceNumbers.format(water().balance) }}</dd></div>
             <div><dt>Баланс пищи / цикл</dt><dd>{{ food().balance > 0 ? '+' : '' }}{{ resourceNumbers.format(food().balance) }}</dd></div>
           </dl>
+          <dl>
+            <div>
+              <dt><label [attr.for]="surfacePatternId + '-tax-rate'">Налог / жителя / игровую мин</label></dt>
+              <dd>
+                <select
+                  #taxSelect
+                  data-tax-rate
+                  style="color-scheme: dark"
+                  [id]="surfacePatternId + '-tax-rate'"
+                  [disabled]="game.paused()"
+                  (change)="changeTaxRate(taxSelect)"
+                >
+                  @for (option of taxOptions; track option.rate) {
+                    <option [value]="option.rate" [selected]="option.rate === colony.taxRate">
+                      {{ option.label }} · {{ option.credits }}
+                    </option>
+                  }
+                </select>
+              </dd>
+            </div>
+          </dl>
+          <h2>Удовлетворённость</h2>
+          @if (colony.stocks.population > 0) {
+            @let mood = satisfaction();
+            <dl data-colony-satisfaction>
+              <div><dt>Текущее значение</dt><dd>{{ resourceNumbers.format(mood.current) }} / 100</dd></div>
+              <div><dt>Тенденция</dt><dd>{{ satisfactionTrends[mood.trend] }}</dd></div>
+              @for (factor of satisfactionFactors; track factor.key) {
+                <div>
+                  <dt>{{ factor.label }}</dt>
+                  <dd>{{ contributionNumbers.format(mood.contributions[factor.key]) }}</dd>
+                </div>
+              }
+            </dl>
+          } @else {
+            <p data-colony-satisfaction>Нет жителей</p>
+          }
         </section>
         <section
           class="tab-content inspector"
@@ -499,6 +536,27 @@
               </dd>
             </div>
             @if (definition.workersRequired) {
+              <div>
+                <dt>
+                  <label [attr.for]="surfacePatternId + '-worker-priority'">Приоритет работников</label>
+                </dt>
+                <dd>
+                  <select
+                    #prioritySelect
+                    data-worker-priority
+                    style="color-scheme: dark"
+                    [id]="surfacePatternId + '-worker-priority'"
+                    [disabled]="game.paused()"
+                    (change)="changeWorkerPriority(building, prioritySelect)"
+                  >
+                    @for (priority of workerPriorities; track priority) {
+                      <option [value]="priority" [selected]="priority === building.workerPriority">
+                        {{ workerPriorityLabels[priority] }}
+                      </option>
+                    }
+                  </select>
+                </dd>
+              </div>
               <div>
                 <dt>Эффективность</dt>
                 <dd data-building-efficiency>
@@ -639,17 +697,6 @@
           <h3>{{ selectedTile() === null ? 'Выберите здание на карте' : 'Свободный участок' }}</h3>
           <p>Выберите существующее здание для просмотра и управления или постройте новое из каталога слева.</p>
         }
-        </section>
-        <section
-          class="tab-content finances"
-          role="tabpanel"
-          tabindex="0"
-          [id]="surfacePatternId + '-panel-finances'"
-          [attr.aria-labelledby]="surfacePatternId + '-tab-finances'"
-          [hidden]="activeTab() !== 'finances'"
-        >
-          <div class="section-heading"><h2>Финансы колонии</h2></div>
-          <app-financial-summary [colonyId]="planet().id" />
         </section>
       </aside>
     </div>

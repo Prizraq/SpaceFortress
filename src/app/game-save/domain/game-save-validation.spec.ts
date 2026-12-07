@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { PlanetService } from '../../shared/services/planet.service';
 import { BuildingType } from '../../planet/models/enum/building-type';
+import { WorkerPriority } from '../../planet/models/enum/worker-priority';
+import { TaxRate } from '../../planet/models/enum/tax-rate';
+import { JournalEntry } from '../../game-session/models/interface/journal-entry';
+import { NEUTRAL_SATISFACTION } from '../../planet/models/interface/colony-satisfaction-state';
 import * as GameSaveValidation from './game-save-validation';
 
 function validSave() {
   return {
-    version: 3,
+    version: 7,
+    journal: [],
     savedAt: '2030-01-01T00:00:00.000Z',
     gameTime: 101000,
     lastProductionTick: 100000,
@@ -16,6 +21,9 @@ function validSave() {
     colonies: [
       {
         planetId: 'terra-3',
+        satisfaction: { ...NEUTRAL_SATISFACTION },
+        taxRate: TaxRate.Normal,
+        growthHalfStep: false,
         stocks: { minerals: 5.5, water: 0, food: 0, gas: 120, population: 30 },
         deposits: { minerals: 0, gas: 35000 },
         buildings: [
@@ -27,6 +35,7 @@ function validSave() {
             completesAt: 4000,
             completed: true,
             enabled: true,
+            workerPriority: WorkerPriority.Normal,
             disabledByFinance: false,
           },
           {
@@ -37,6 +46,7 @@ function validSave() {
             completesAt: 101000,
             completed: false,
             enabled: true,
+            workerPriority: WorkerPriority.Normal,
             disabledByFinance: false,
           },
         ],
@@ -50,25 +60,72 @@ function validSave() {
 type Fixture = ReturnType<typeof validSave>;
 
 describe('game save validation', () => {
-  it.each([1, 2])('migrates v%s without applying finances, changing deadlines or scaling credits', (version) => {
+  it.each([1, 2, 3, 4, 5, 6])('migrates v%s to an empty journal without changing other state', (version) => {
     const source = validSave();
     const legacy = { ...source, version, credits: Number.MAX_SAFE_INTEGER };
+    Reflect.deleteProperty(legacy, 'journal');
     if (version === 1) {
       Reflect.deleteProperty(legacy, 'creditRemainder');
       Reflect.deleteProperty(legacy, 'maintenanceShortfall');
     }
     for (const colony of legacy.colonies) {
-      for (const building of colony.buildings) Reflect.deleteProperty(building, 'disabledByFinance');
+      if (version < 6) {
+        Reflect.deleteProperty(colony, 'taxRate');
+        Reflect.deleteProperty(colony, 'growthHalfStep');
+      }
+      if (version < 5) Reflect.deleteProperty(colony, 'satisfaction');
+      for (const building of colony.buildings) {
+        if (version < 4) Reflect.deleteProperty(building, 'workerPriority');
+        if (version < 3) Reflect.deleteProperty(building, 'disabledByFinance');
+      }
     }
     expect(GameSaveValidation.readGameSave(JSON.stringify(legacy))).toEqual({
       ...validSave(), credits: Number.MAX_SAFE_INTEGER,
     });
   });
 
-  it('preserves exact cents and the historical unpaid step in v3', () => {
+  it('preserves exact cents and the historical unpaid step in v7', () => {
     const source = { ...validSave(), creditRemainder: 25, maintenanceShortfall: 110 };
     expect(GameSaveValidation.readGameSave(JSON.stringify(source))).toEqual(source);
   });
+
+  it('retains historical building entries even when the building no longer exists', () => {
+    const entry: JournalEntry = {
+      gameTime: 5000, planetId: 'terra-3', kind: 'construction-completed',
+      buildingId: 2, buildingType: BuildingType.Water,
+    };
+    expect(GameSaveValidation.readGameSave({ ...validSave(), journal: [entry] }).journal).toEqual([entry]);
+  });
+
+  it.each([
+    ['planetId', 'missing-colony'],
+    ['gameTime', 102000],
+    ['kind', 'unknown'],
+  ])('rejects invalid journal entry %s=%s', (key, value) => {
+    const entry = {
+      gameTime: 5000, planetId: 'terra-3', kind: 'problem-started', issue: { code: 'food-shortage' },
+      [key]: value,
+    };
+    expect(() => GameSaveValidation.readGameSave({ ...validSave(), journal: [entry] })).toThrow(`journal[0].${key}`);
+  });
+
+  it('rejects an overlong or out-of-order journal', () => {
+    const entry = {
+      gameTime: 5000, planetId: 'terra-3', kind: 'problem-started', issue: { code: 'food-shortage' },
+    };
+    expect(() => GameSaveValidation.readGameSave({ ...validSave(), journal: Array(21).fill(entry) })).toThrow('journal');
+    expect(() => GameSaveValidation.readGameSave({
+      ...validSave(), journal: [entry, { ...entry, gameTime: 4000 }],
+    })).toThrow('journal[1].gameTime');
+  });
+
+  it.each([['taxRate', 'none'], ['taxRate', undefined], ['growthHalfStep', 1]])(
+    'rejects an incorrect v6 colony field %s=%s', (key, value) => {
+      const source = validSave();
+      Object.assign(source.colonies[0], { [key]: value });
+      expect(() => GameSaveValidation.readGameSave(JSON.stringify(source))).toThrow(`colonies[0].${key}`);
+    },
+  );
 
   it('migrates a manually disabled v2 mine without inventing a financial reason or changing money', () => {
     const source = validSave();
@@ -80,7 +137,7 @@ describe('game save validation', () => {
     for (const building of legacy.colonies[0].buildings)
       Reflect.deleteProperty(building, 'disabledByFinance');
     expect(GameSaveValidation.readGameSave(JSON.stringify(legacy))).toEqual({
-      ...source, version: 3, creditRemainder: 73, maintenanceShortfall: 50,
+      ...source, creditRemainder: 73, maintenanceShortfall: 50,
       colonies: source.colonies.map((colony) => ({
         ...colony, buildings: colony.buildings.map((building) => ({
           ...building, disabledByFinance: false,
@@ -89,13 +146,42 @@ describe('game save validation', () => {
     });
   });
 
-  it('round-trips the persistent financial reason independently of available credits', () => {
+  it.each([3, 4])('preserves the persistent financial reason from v%s', (version) => {
     const source = validSave();
     source.colonies[0].buildings[1] = {
       ...source.colonies[0].buildings[1], startedAt: 4000, completesAt: 10000,
       completed: true, enabled: false, disabledByFinance: true,
     };
-    expect(GameSaveValidation.readGameSave(JSON.stringify(source))).toEqual(source);
+    const input = {
+      ...source, version,
+      colonies: source.colonies.map((colony) => ({
+        ...colony,
+        buildings: colony.buildings.map((building) => ({
+          ...building, workerPriority: version === 3 ? undefined : building.workerPriority,
+        })),
+      })),
+    };
+    expect(GameSaveValidation.readGameSave(JSON.stringify(input))).toEqual(source);
+  });
+
+  it.each([undefined, 'urgent', 1])('rejects an invalid v4 worker priority: %s', (priority) => {
+    const source = { ...validSave(), version: 4 };
+    Object.assign(source.colonies[0].buildings[0], { workerPriority: priority });
+    expect(() => GameSaveValidation.readGameSave(JSON.stringify(source))).toThrow(
+      'colonies[0].buildings[0].workerPriority',
+    );
+  });
+
+  it.each([
+    ['current', -1],
+    ['current', 101],
+    ['waterShortage', 6],
+    ['foodShortage', 1.5],
+    ['foodShortage', undefined],
+  ])('rejects incorrect v5 satisfaction field %s=%s', (key, value) => {
+    const source = validSave();
+    Object.assign(source.colonies[0].satisfaction, { [key]: value });
+    expect(() => GameSaveValidation.readGameSave(JSON.stringify(source))).toThrow(`satisfaction.${key}`);
   });
 
   it.each(['missing', 'string', 'enabled', 'construction', 'base', 'housing'])(
@@ -165,10 +251,13 @@ describe('game save validation', () => {
       finances: { income: 999, incomeCentsPerStep: 999, maintenance: 999, balance: 999 },
       colonyFinances: [{ income: 999 }],
     });
-    Object.assign(source.colonies[0], { income: 999, maintenance: 999, balance: 999 });
+    Object.assign(source.colonies[0], { income: 999, maintenance: 999, balance: 999, workers: { 1: 999 } });
+    Object.assign(source.colonies[0].satisfaction, {
+      target: 999, trend: 'invalid', contributions: { water: 999 },
+    });
     Object.assign(source.colonies[0].stocks, { energy: Infinity, populationCapacity: -1 });
     Object.assign(source.colonies[0].buildings[0], {
-      status: 'invalid', maintenancePerMinute: 999,
+      status: 'invalid', maintenancePerMinute: 999, assignedWorkers: 999,
     });
     expect(GameSaveValidation.readGameSave(source)).toStrictEqual(validSave());
   });
@@ -195,7 +284,7 @@ describe('game save validation', () => {
     ['non-object', false, 'корень'],
     ['missing version', {}, 'version'],
     ['string version', { version: '1' }, 'version'],
-    ['unsupported version', { version: 4 }, 'не поддерживается'],
+    ['unsupported version', { version: 999 }, 'не поддерживается'],
   ])('rejects %s', (_name, input: unknown, reason) => {
     expect(() => GameSaveValidation.readGameSave(input)).toThrow(`${reason}`);
   });

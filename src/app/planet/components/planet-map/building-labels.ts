@@ -2,6 +2,7 @@ import { BuildError } from '../../models/enum/build-error';
 import { BuildingOperationError } from '../../models/enum/building-operation-error';
 import { BuildingStatus } from '../../models/enum/building-status';
 import { DemolitionError } from '../../models/enum/demolition-error';
+import { WorkerPriority } from '../../models/enum/worker-priority';
 
 export const BUILDING_OPERATION_ERROR_LABELS: Readonly<Record<BuildingOperationError, string>> = {
   [BuildingOperationError.Paused]: 'Игра на паузе: изменение зданий недоступно',
@@ -9,6 +10,13 @@ export const BUILDING_OPERATION_ERROR_LABELS: Readonly<Record<BuildingOperationE
   [BuildingOperationError.BuildingMissing]: 'Здание не найдено',
   [BuildingOperationError.Protected]: 'Главную базу и жилые комплексы нельзя отключать',
   [BuildingOperationError.Construction]: 'Сначала завершите строительство',
+  [BuildingOperationError.InvalidWorkerPriority]: 'Недопустимый приоритет работников',
+};
+
+export const WORKER_PRIORITY_LABELS: Readonly<Record<WorkerPriority, string>> = {
+  [WorkerPriority.High]: 'Высокий',
+  [WorkerPriority.Normal]: 'Обычный',
+  [WorkerPriority.Low]: 'Низкий',
 };
 
 export const DEMOLITION_ERROR_LABELS: Readonly<Record<DemolitionError, string>> = {

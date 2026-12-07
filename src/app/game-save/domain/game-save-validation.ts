@@ -1,10 +1,19 @@
 import { BuildingType } from '../../planet/models/enum/building-type';
+import { WorkerPriority, isWorkerPriority } from '../../planet/models/enum/worker-priority';
+import { TaxRate, isTaxRate } from '../../planet/models/enum/tax-rate';
+import {
+  ColonySatisfactionState,
+  MAX_SATISFACTION,
+  MAX_SHORTAGE_MEMORY,
+  NEUTRAL_SATISFACTION,
+} from '../../planet/models/interface/colony-satisfaction-state';
 import { GAME_SAVE_VERSION, GameSave } from '../models/interface/game-save';
 import { SavedBuilding } from '../models/interface/saved-building';
 import { SavedColony } from '../models/interface/saved-colony';
 import { SavedPlanet } from '../models/interface/saved-planet';
 import * as BuildingCatalogue from '../../planet/domain/building-catalogue';
 import * as ColonySimulation from '../../planet/domain/colony-simulation';
+import { COLONY_ISSUES, ColonyIssue, JOURNAL_LIMIT, JournalEntry } from '../../game-session/models/interface/journal-entry';
 
 function invalid(path: string, reason: string): never {
   throw new Error(`Сохранение: ${path} — ${reason}.`);
@@ -103,6 +112,26 @@ function readBuildingType(value: unknown, path: string): BuildingType {
   return invalid(path, 'неизвестный тип здания');
 }
 
+function readWorkerPriority(value: unknown, path: string): WorkerPriority {
+  if (!isWorkerPriority(value)) invalid(path, 'неизвестный приоритет работников');
+  return value;
+}
+
+function readSatisfaction(input: unknown, path: string): ColonySatisfactionState {
+  const value = record(input, path);
+  const readMemory = (key: string) => {
+    const memoryPath = `${path}.${key}`;
+    const memory = integer(field(value, key, path), memoryPath);
+    if (memory > MAX_SHORTAGE_MEMORY) invalid(memoryPath, `максимум ${MAX_SHORTAGE_MEMORY}`);
+    return memory;
+  };
+  return {
+    current: number(field(value, 'current', path), `${path}.current`, 0, MAX_SATISFACTION),
+    waterShortage: readMemory('waterShortage'),
+    foodShortage: readMemory('foodShortage'),
+  };
+}
+
 function readBuilding(
   input: unknown,
   path: string,
@@ -122,6 +151,9 @@ function readBuilding(
     completesAt: number(field(value, 'completesAt', path), `${path}.completesAt`),
     completed: boolean(field(value, 'completed', path), `${path}.completed`),
     enabled: boolean(field(value, 'enabled', path), `${path}.enabled`),
+    workerPriority: version < 4
+      ? WorkerPriority.Normal
+      : readWorkerPriority(field(value, 'workerPriority', path), `${path}.workerPriority`),
     disabledByFinance: version < 3
       ? false
       : boolean(field(value, 'disabledByFinance', path), `${path}.disabledByFinance`),
@@ -202,8 +234,15 @@ function readColony(
     )
       invalid(`${path}.buildings`, 'здания требуют ранее завершённую главную базу');
   }
+  const taxRate = version < 6 ? TaxRate.Normal : field(value, 'taxRate', path);
+  if (!isTaxRate(taxRate)) invalid(`${path}.taxRate`, 'неизвестная ставка налога');
   return {
     planetId,
+    taxRate,
+    growthHalfStep: version < 6 ? false : boolean(field(value, 'growthHalfStep', path), `${path}.growthHalfStep`),
+    satisfaction: version < 5
+      ? { ...NEUTRAL_SATISFACTION }
+      : readSatisfaction(field(value, 'satisfaction', path), `${path}.satisfaction`),
     stocks: {
       minerals: number(field(stocks, 'minerals', stocksPath), `${stocksPath}.minerals`),
       water: number(field(stocks, 'water', stocksPath), `${stocksPath}.water`),
@@ -227,6 +266,44 @@ function readColony(
     },
     buildings,
   };
+}
+
+function readJournal(input: unknown, gameTime: number, colonyIds: Set<string>, nextBuildingId: number): JournalEntry[] {
+  const entries = array(input, 'journal');
+  if (entries.length > JOURNAL_LIMIT) invalid('journal', `максимум ${JOURNAL_LIMIT} записей`);
+  let previousTime = 0;
+  return Array.from(entries, (input, index) => {
+    const path = `journal[${index}]`;
+    const value = record(input, path);
+    const time = number(field(value, 'gameTime', path), `${path}.gameTime`, previousTime, gameTime);
+    previousTime = time;
+    const planetId = identifier(field(value, 'planetId', path), `${path}.planetId`);
+    if (!colonyIds.has(planetId)) invalid(`${path}.planetId`, 'колония отсутствует в сохранении');
+    const common = { gameTime: time, planetId };
+    const kind = field(value, 'kind', path);
+    if (kind === 'construction-completed' || kind === 'financial-shutdown')
+      return { ...common, kind, ...readJournalBuilding(value, path, nextBuildingId) };
+    if (kind === 'problem-started' || kind === 'problem-resolved') {
+      const issuePath = `${path}.issue`;
+      const issue = record(field(value, 'issue', path), issuePath);
+      const code = field(issue, 'code', issuePath);
+      if (code === 'understaffed' || code === 'disabled' || code === 'financially-disabled') {
+        if (code === 'financially-disabled' && kind === 'problem-started')
+          invalid(`${issuePath}.code`, 'финансовое отключение должно быть отдельной записью');
+        return { ...common, kind, issue: { code, ...readJournalBuilding(issue, issuePath, nextBuildingId) } };
+      }
+      const known = COLONY_ISSUES.find((entry) => entry === code);
+      if (known) return { ...common, kind, issue: { code: known } satisfies ColonyIssue };
+      return invalid(`${issuePath}.code`, 'неизвестная проблема');
+    }
+    return invalid(`${path}.kind`, 'неизвестный вид записи');
+  });
+}
+
+function readJournalBuilding(value: Record<string, unknown>, path: string, nextBuildingId: number) {
+  const buildingId = integer(field(value, 'buildingId', path), `${path}.buildingId`, 1);
+  if (buildingId >= nextBuildingId) invalid(`${path}.buildingId`, 'здание ещё не могло существовать');
+  return { buildingId, buildingType: readBuildingType(field(value, 'buildingType', path), `${path}.buildingType`) };
 }
 
 function readSnapshot(value: Record<string, unknown>, version: number): GameSave {
@@ -278,6 +355,7 @@ function readSnapshot(value: Record<string, unknown>, version: number): GameSave
       : integer(field(value, 'maintenanceShortfall'), 'maintenanceShortfall'),
     planets,
     colonies,
+    journal: version < 7 ? [] : readJournal(field(value, 'journal'), gameTime, colonyIds, nextBuildingId),
     nextBuildingId,
     manualPaused: boolean(field(value, 'manualPaused'), 'manualPaused'),
   };
@@ -298,12 +376,16 @@ export function readGameSave(input: unknown): GameSave {
   switch (version) {
     case 1:
     case 2:
+    case 3:
+    case 4:
+    case 5:
+    case 6:
     case GAME_SAVE_VERSION:
       return readSnapshot(value, version);
     default:
       return invalid(
         'version',
-        `версия ${version} не поддерживается (поддерживаются 1, 2 и ${GAME_SAVE_VERSION})`,
+        `версия ${version} не поддерживается (поддерживаются версии 1–${GAME_SAVE_VERSION})`,
       );
   }
 }

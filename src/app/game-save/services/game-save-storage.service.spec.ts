@@ -7,6 +7,7 @@ import { GAME_SAVE_STORAGE_KEY, GameSaveStorageService } from './game-save-stora
 function snapshot(): GameSave {
   return {
     version: GAME_SAVE_VERSION,
+    journal: [],
     savedAt: '2030-01-01T00:00:00.000Z',
     gameTime: 1500,
     lastProductionTick: 0,
@@ -53,7 +54,7 @@ describe('GameSaveStorageService', () => {
 
   it.each([
     ['broken JSON', '{"version":', 'JSON'],
-    ['unsupported version', '{"version":4}', 'не поддерживается'],
+    ['unsupported version', '{"version":999}', 'не поддерживается'],
     ['invalid fields', JSON.stringify({ ...snapshot(), gameTime: -1 }), 'gameTime'],
   ])('rejects %s without deleting or overwriting it', (_name, raw, reason) => {
     localStorage.setItem(GAME_SAVE_STORAGE_KEY, raw);

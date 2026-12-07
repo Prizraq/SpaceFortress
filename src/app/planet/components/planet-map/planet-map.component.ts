@@ -13,14 +13,17 @@ import {
   viewChildren,
 } from '@angular/core';
 import * as ColonySimulation from '../../domain/colony-simulation';
+import * as ColonySatisfaction from '../../domain/colony-satisfaction';
+import * as ColonyTaxes from '../../domain/colony-taxes';
 import * as ColonyWorkforce from '../../domain/colony-workforce';
 import { BuildingType } from '../../models/enum/building-type';
+import { WorkerPriority } from '../../models/enum/worker-priority';
+import { TaxRate } from '../../models/enum/tax-rate';
 import { BuildingDefinition } from '../../models/interface/building-definition';
 import { PlacedBuilding } from '../../models/interface/placed-building';
 import { Planet } from '../../../shared/models/interface/planet';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import { GameIconComponent } from '../../../shared/components/game-icon/game-icon.component';
-import { FinancialSummaryComponent } from '../../../game-session/components/financial-summary/financial-summary.component';
 import { formatCredits } from '../../../game-session/components/financial-summary/format-credits';
 import * as ColonyFinance from '../../domain/colony-finances';
 import {
@@ -28,6 +31,7 @@ import {
   BUILDING_OPERATION_ERROR_LABELS,
   BUILDING_STATUS_LABELS,
   DEMOLITION_ERROR_LABELS,
+  WORKER_PRIORITY_LABELS,
 } from './building-labels';
 import { MAP_VERTICAL_SCALE, createHexMap } from './hex-map';
 import { createSurfaceTexture } from './surface-texture';
@@ -37,12 +41,12 @@ const SKY_HEIGHT = 24;
 const MIN_PANEL_WIDTH = 200;
 const MAX_PANEL_WIDTH = 480;
 type SidePanel = 'catalogue' | 'inspector';
-type InspectorTab = 'overview' | 'building' | 'finances';
+type InspectorTab = 'overview' | 'building';
 
 @Component({
   selector: 'app-planet-map',
   standalone: true,
-  imports: [GameIconComponent, FinancialSummaryComponent],
+  imports: [GameIconComponent],
   templateUrl: './planet-map.component.html',
   styleUrls: ['./planet-map.component.scss'],
 })
@@ -57,11 +61,34 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly water = computed(() => ColonySimulation.waterEconomy(this.colony()));
   readonly food = computed(() => ColonySimulation.foodEconomy(this.colony()));
   readonly workforce = computed(() => ColonyWorkforce.colonyWorkforce(this.colony()));
+  readonly satisfaction = computed(() => {
+    const { stocks, satisfaction, taxRate } = this.colony();
+    return ColonySatisfaction.satisfaction(satisfaction, stocks, this.workforce().employed, taxRate);
+  });
+  readonly satisfactionTrends = { rising: 'Растёт', falling: 'Снижается', stable: 'Стабильна' };
+  readonly satisfactionFactors = [
+    { key: 'water', label: 'Вода' },
+    { key: 'food', label: 'Пища' },
+    { key: 'housing', label: 'Жильё' },
+    { key: 'employment', label: 'Занятость' },
+    { key: 'taxes', label: 'Налоги' },
+  ] as const;
+  readonly contributionNumbers = new Intl.NumberFormat('ru-RU', {
+    maximumFractionDigits: 1,
+    signDisplay: 'exceptZero',
+  });
   readonly foodLevel = computed(() => {
     const balance = this.food().balance;
     return balance < 0 ? 'deficit' : balance <= 0.2 ? 'balanced' : 'surplus';
   });
   readonly resourceNumbers = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+  readonly taxOptions = [
+    { rate: TaxRate.Low, label: 'Низкая' },
+    { rate: TaxRate.Normal, label: 'Обычная' },
+    { rate: TaxRate.High, label: 'Высокая' },
+  ].map((option) => ({
+    ...option, credits: this.resourceNumbers.format(ColonyTaxes.taxDetails(option.rate).centsPerMinute / 100),
+  }));
   readonly creditText = computed(() => formatCredits(this.game.wholeCredits(), this.game.creditRemainder()));
   readonly maintenancePerMinute = ColonyFinance.maintenancePerMinute;
   readonly buildingMaintenancePerMinute = ColonyFinance.buildingMaintenancePerMinute;
@@ -69,6 +96,8 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly blueprint = signal<BuildingType | null>(null);
   readonly dragging = signal<BuildingType | null>(null);
   readonly statusLabels = BUILDING_STATUS_LABELS;
+  readonly workerPriorities = Object.values(WorkerPriority);
+  readonly workerPriorityLabels = WORKER_PRIORITY_LABELS;
   readonly buildingTypes = BuildingType;
   readonly demolitionTarget = signal<number | null>(null);
   readonly buildingImages: Readonly<Record<BuildingType, string>> = {
@@ -88,7 +117,6 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly tabs: readonly { id: InspectorTab; label: string }[] = [
     { id: 'overview', label: 'Планета' },
     { id: 'building', label: 'Здание' },
-    { id: 'finances', label: 'Финансы' },
   ];
   readonly activeTab = signal<InspectorTab>('overview');
   readonly panelWidths = signal({ catalogue: 264, inspector: 320 });
@@ -290,10 +318,17 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   buildingYield(building: PlacedBuilding): number {
     const definition = this.game.definition(building.type);
-    return Math.min(
-      definition.availableYield(this.planet(), this.colony().deposits),
-      definition.yieldFor(this.planet()) * this.workforce().efficiency(building),
-    );
+    return ColonySimulation.projectedProduction(this.colony(), definition, this.workforce().efficiency(building));
+  }
+
+  changeTaxRate(select: HTMLSelectElement): void {
+    const problem = this.game.setTaxRate(this.planet(), select.value);
+    if (problem) select.value = this.colony().taxRate;
+    this.message.set(problem ? {
+      paused: 'Игра на паузе: изменение налога недоступно',
+      'colony-missing': 'Колония не инициализирована',
+      'invalid-tax-rate': 'Недопустимая ставка налога',
+    }[problem] : '');
   }
 
   paidBuildings(type: BuildingType): number {
@@ -332,6 +367,12 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
           ? 'Здание отключено.'
           : 'Здание включено.',
     );
+  }
+
+  changeWorkerPriority(building: PlacedBuilding, select: HTMLSelectElement): void {
+    const problem = this.game.setWorkerPriority(this.planet(), building.id, select.value);
+    if (problem) select.value = building.workerPriority;
+    this.message.set(problem ? BUILDING_OPERATION_ERROR_LABELS[problem] : '');
   }
 
   confirmDemolition(): void {

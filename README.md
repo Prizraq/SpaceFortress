@@ -13,7 +13,7 @@ Application code is grouped by feature under `src/app/`:
 - `game-session/` owns `GameSessionService`: the single session state, shared credits,
   planets, colonies, game clock, pause reasons, commands, and snapshot creation/restoration.
   Its `domain/` contains the pure fixed-point credit ledger; `components/` contains
-  the financial summary reused on the orbit and surface.
+  the colony tablet and shared financial summary available on the orbit and surface.
 - `game-save/` owns the snapshot schema, validation, storage/file adapters, autosaving,
   and startup/session-menu components.
 - `shared/` contains the `Planet` and `PlanetResourses` interfaces, `PlanetService`,
@@ -109,9 +109,10 @@ Save notifications use a translucent background, while errors and confirmation p
 ### Credits and maintenance
 
 All colonies share one budget; mineral, water, food and gas stockpiles remain local.
-Every actual resident pays the ordinary tax of 6 credits per game minute, including
-residents without assigned work. Adjustable High / Middle / Low rates and population
-satisfaction are reserved for stage 3, not implemented here.
+Each colony chooses its own low, ordinary or high tax on the Finances tab:
+4.5, 6 or 7.5 credits per resident per game minute (15, 20 or 25 cents per step).
+All residents, including unemployed residents, pay into the shared budget.
+A rate change settles elapsed steps at the previous rate before taking effect.
 
 Only mineral and gas mines require maintenance: 15 credits per game minute each.
 Bases, housing, water stations, farms and power stations are free to maintain.
@@ -145,14 +146,15 @@ on that step neither pays nor produces; credits never become negative and no deb
 or free unpaid production is created. Financially disabled mines stay off until a
 manual toggle, which may trigger another shutdown on the next step.
 Commands settle elapsed steps before changing a building, without retroactive charges.
-The existing financial summary shows shared credits, tax income, maintenance and
-regular balance per game minute. Colony information shows income, expenses and
-its contribution to the shared budget. These are current-condition forecasts,
-not historical income; one-time construction prices are separate.
-On both screens its background is translucent while the text remains opaque.
-The close button collapses it to a compact “Финансы” button; reopening shows the
-current figures. Closing the summary does not pause the game or suppress financial
-notifications, and its visibility is not saved with the session.
+The “Финансы” tab in the “Сводка” tablet shows shared credits, tax income,
+maintenance, regular balance per game minute, and each colony's contribution.
+On the surface the contribution list opens with the current colony highlighted.
+Change the local tax rate in the surface inspector's “Планета” tab, next to
+satisfaction. The budget figures are current-condition forecasts,
+not historical income; one-time construction prices are separate. Closing the
+tablet does not pause the game or suppress financial notifications, and its
+visibility is not saved with the session. With reduced motion enabled, the tablet
+fades rather than sliding.
 The catalogue and inspector show the one-time price, upkeep rate and whether
 maintenance is currently required, including idle enabled mines and financial shutdowns.
 
@@ -167,7 +169,7 @@ repeated or extended every production step. Recovery distinguishes an eliminated
 deficit from buildings that still require manual reactivation. Starting a new game
 clears notifications. No history charts, assistant screen, loans or emergency grants are added.
 
-Snapshots now use v3: `credits` holds whole credits, `creditRemainder` holds 0–99
+Snapshots use v7: `credits` holds whole credits, `creditRemainder` holds 0–99
 hundredths. `maintenanceShortfall` is retained for compatibility with earlier v2
 snapshots, but successful financial steps reset it to zero. Arithmetic retains exact
 cents without multiplying the entire balance by 100; per-resident tax cents are
@@ -176,22 +178,22 @@ cents, so temporary tax income cannot overflow an otherwise representable final
 balance before maintenance is deducted. Genuine overflow is explicitly rejected.
 Credit displays format whole credits and the remainder separately, preserving
 hundredths even at the largest supported whole-credit balance.
-Monetary units and the v3 schema are unchanged.
-Each saved building now requires a boolean
+The monetary fields and units are unchanged from v3.
+Since v3, each saved building requires a boolean
 `disabledByFinance`; true is valid only for a completed disabled unprotected building.
 This is a persistent reason, not a forecast derived from available credits.
 Valid v1 snapshots migrate with zero remainder and shortfall;
 v2 preserves both fields. Both old versions gain `disabledByFinance: false`.
-historical deadlines, saved game time and the production-step remainder are unchanged.
+Historical deadlines, saved game time and the production-step remainder are unchanged.
 Future unsupported versions and invalid monetary fields are explicitly rejected.
 Compatibility tests cover unchanged v1 purchasing power, v2 cents saved both on
 and between production boundaries, repeated loading after a stopped interval,
 continuation matching uninterrupted play, reset of nonzero financial fields,
 and export/import through a real JSON Blob and FileReader. Importing v1 writes
-the migrated v3 snapshot to local storage. Derived financial forecasts are
+the migrated v7 snapshot to local storage. Derived financial forecasts are
 discarded on input and never serialized.
 
-For v2 and v3, `credits` and historical
+For v2–v7, `credits` and historical
 `maintenanceShortfall` must be nonnegative safe integers; `creditRemainder`
 must be an integer from 0 through 99. Unsupported versions and corrupted values
 fail before state replacement or file download. Loading restores source values
@@ -250,8 +252,8 @@ The inspector can demolish any building except the main base, including cancelli
 It can also switch any completed building except the main base and housing off and back on.
 Disabled buildings stay on their tiles but produce nothing and reserve no workers or energy,
 consume no operating water, and do not deplete deposits. Changes apply immediately; switching a
-power station off may trigger automatic power shedding. Switching on restores the building's
-original placement priority, with output still limited by available staff, water, and power.
+power station off may trigger automatic power shedding. Switching on uses the building's
+saved worker priority, with output still limited by available staff, water, and power.
 Construction sites cannot be switched off; they can still be cancelled through demolition.
 Switching first catches the simulation up to the current time, so it never changes past production.
 Demolition requires confirmation, frees its tile and reserved energy, and refunds no materials or credits.
@@ -298,10 +300,53 @@ The food indicator uses base supplies plus actual projected farm output (account
 red for a negative balance, yellow for 0 through +0.2, green above +0.2.
 An empty food stockpile also displays "Голод!", including at exact production/consumption balance.
 
-Completed buildings receive whole workers automatically in placement-id order. Main bases and housing
-need no workers; water stations need 3, and mines, farms, and power stations need 6 each.
-Construction sites receive none. The allocation is derived by `allocateWorkers` in
-`colony-workforce.ts`, separately from production, so a future management screen can replace the policy.
+Completed enabled buildings receive whole workers in High, Normal, then Low priority order,
+with lower building IDs first at equal priority. Partial staffing remains possible.
+The building inspector changes priority next to assigned/required workers, even for a construction
+site or disabled building; neither receives workers until completed and enabled.
+Main bases and housing need no workers; water stations need 3, and mines, farms, and power stations
+need 6 each. Power is still allocated by ascending building ID, not worker priority.
+Since v4, saves store `workerPriority`, not worker assignments. New buildings and buildings loaded
+from v1–v3 default to Normal. Assignments are recalculated from the colony state.
+
+The colony overview shows resident satisfaction (0–100), direction and individual
+water, food, housing, employment and tax contributions. Water and food shortages
+are recorded only when residents actually go without supplies on a production step,
+not when a negative forecast is covered by stocks. Each resource has its own memory
+counter (0–5). Every two seconds satisfaction approaches its target by up to two
+points down or one point up. A small staffing reserve has no penalty. Colonies
+without residents use the neutral value of 50 and display “Нет жителей”.
+For satisfaction, snapshots since v5 store the current value and two memory
+counters; v1–v4 start with 50 and no shortage memory. Low, ordinary and high tax
+rates add +10, 0 and −10 points to the target, respectively. At the start of a step,
+satisfaction below 50 slows growth to one resident per two consecutive eligible
+steps, except when recovering from zero. Housing and supply constraints still
+apply. Mineral and gas extraction scale linearly from 90% to 110% (100% at 50),
+rounded to the nearest tenth without exceeding deposits. Water, food and energy
+production do not scale. Save v6 includes each colony's tax rate and any pending
+growth half-step; v1–v5 use the ordinary rate with no half-step.
+
+### Colony advisor
+
+Pull down the tablet using the “Сводка” tab under the right side of the top bar
+on the orbital map or the colony surface. Open “Помощник” to compare initialized
+colonies and visit a colony's surface. Cards show residents, housing, jobs,
+satisfaction, supplies and free power. A resource shortage means
+residents cannot be supplied on the next step with the current stocks and
+production; a declining reserve is a risk, not a shortage. Only positive,
+declining stocks get a depletion estimate. Deposit forecasts use actual
+projected extraction, so stalled mines do not get a countdown. These estimates
+assume unchanged conditions; the shared credit forecast is in the “Финансы” tab.
+The advisor does not change the game or resolve building
+material deadlocks. Active warnings are derived, not saved.
+
+Open “Журнал” in the same tablet to view the latest 20 events across all
+colonies, newest first, and visit the colony named in each entry. The journal
+records construction completion, problem onset and resolution, and financial
+shutdowns at game time. Ongoing problems do not repeat on every tick; elapsed
+steps are checked individually even when a callback is delayed. Save v7
+persists the journal; v1–v6 migrate with empty history. Loading establishes
+the current problems without treating them as new events.
 Workers remain assigned while their building waits for water, power, or deposits; disabling or demolition releases
 them immediately. The population indicator shows total assigned workers, and the inspector shows
 assigned/required workers, effective output, and efficiency. The catalogue lists staffing requirements.

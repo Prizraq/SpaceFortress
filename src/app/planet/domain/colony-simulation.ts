@@ -1,10 +1,13 @@
 import { BuildingStatus } from '../models/enum/building-status';
 import { ProducedResource } from '../models/enum/produced-resource';
+import { TaxRate } from '../models/enum/tax-rate';
 import { BuildingDefinition } from '../models/interface/building-definition';
 import { Colony } from '../models/interface/colony';
+import { NEUTRAL_SATISFACTION } from '../models/interface/colony-satisfaction-state';
 import { PlanetStockpile } from '../models/interface/planet-stockpile';
 import { Planet } from '../../shared/models/interface/planet';
 import * as BuildingCatalogue from './building-catalogue';
+import * as ColonySatisfaction from './colony-satisfaction';
 import * as ColonyWorkforce from './colony-workforce';
 
 export const PRODUCTION_INTERVAL_MS = 2000;
@@ -15,6 +18,23 @@ export function gridSize(radius: number): number {
 
 export function productionYield(planet: Colony['planet'], definition: BuildingDefinition): number {
   return definition.yieldFor(planet);
+}
+
+function productionEfficiency(
+  colony: Colony, definition: BuildingDefinition, efficiency: number,
+): number {
+  return definition.production === ProducedResource.Minerals ||
+    definition.production === ProducedResource.Gas
+    ? efficiency * ColonySatisfaction.extractionMultiplier(colony.satisfaction.current)
+    : efficiency;
+}
+
+export function projectedProduction(
+  colony: Colony, definition: BuildingDefinition, efficiency: number,
+): number {
+  return definition.productionFor(
+    colony.planet, colony.deposits, productionEfficiency(colony, definition, efficiency),
+  );
 }
 
 export function populationWaterDemand(population: number): number {
@@ -33,7 +53,11 @@ export function foodEconomy(colony: Colony) {
     { ...colony.deposits },
     new Map<number, BuildingStatus>(),
   );
-  const consumption = populationFoodDemand(colony.stocks.population);
+  return foodBalance(colony.stocks.population, foodProduction);
+}
+
+function foodBalance(population: number, foodProduction: number) {
+  const consumption = populationFoodDemand(population);
   return {
     production: foodProduction,
     consumption,
@@ -41,8 +65,7 @@ export function foodEconomy(colony: Colony) {
   };
 }
 
-export function waterEconomy(colony: Colony) {
-  const workforce = ColonyWorkforce.colonyWorkforce(colony);
+export function waterEconomy(colony: Colony, workforce = ColonyWorkforce.colonyWorkforce(colony)) {
   let production = 0;
   let consumption = populationWaterDemand(colony.stocks.population);
   const populationDemand = consumption;
@@ -50,10 +73,7 @@ export function waterEconomy(colony: Colony) {
     if (!building.completed || !building.enabled) continue;
     const definition = BuildingCatalogue.BUILDINGS_BY_TYPE[building.type];
     production += definition.waterSupply;
-    const amount = Math.min(
-      definition.availableYield(colony.planet, colony.deposits),
-      definition.yieldFor(colony.planet) * workforce.efficiency(building),
-    );
+    const amount = projectedProduction(colony, definition, workforce.efficiency(building));
     if (definition.production === ProducedResource.Water) production += amount;
     if (amount > 0) consumption += definition.waterUse;
   }
@@ -62,6 +82,27 @@ export function waterEconomy(colony: Colony) {
     consumption,
     balance: Math.round((production - consumption) * 10) / 10,
     populationSupplied: colony.stocks.water + production >= populationDemand,
+  };
+}
+
+export function projectResourceSupply(
+  colony: Colony, workforce = ColonyWorkforce.colonyWorkforce(colony),
+) {
+  const stocks = { ...colony.stocks };
+  const deposits = { ...colony.deposits };
+  const statuses = new Map<number, BuildingStatus>();
+  const lifeSupport = runLifeSupport(colony, stocks, deposits, statuses, workforce);
+  const food = foodBalance(stocks.population, lifeSupport.foodProduction);
+  const foodSupplied = stocks.food >= food.consumption;
+  runIndustry(colony, stocks, deposits, statuses, lifeSupport);
+  return {
+    water: {
+      ...waterEconomy(colony, workforce),
+      populationSupplied: lifeSupport.waterSupplied,
+      remaining: stocks.water,
+    },
+    food: { ...food, populationSupplied: foodSupplied },
+    deposits,
   };
 }
 
@@ -77,13 +118,18 @@ export function freezeColony(colony: Colony): Colony {
     ...colony,
     planet: freezePlanet(colony.planet),
     stocks: Object.freeze({ ...colony.stocks }),
+    satisfaction: Object.isFrozen(colony.satisfaction)
+      ? colony.satisfaction
+      : Object.freeze({ ...colony.satisfaction }),
     deposits: Object.freeze({ ...colony.deposits }),
     buildings: Object.freeze(colony.buildings.map((building) => Object.freeze({ ...building }))),
   });
 }
 
-export function recalculateColonyWorkforce(colony: Colony): Colony {
-  const workforce = ColonyWorkforce.colonyWorkforce(colony);
+export function recalculateColonyWorkforce(
+  colony: Colony,
+  workforce = ColonyWorkforce.colonyWorkforce(colony),
+): Colony {
   return {
     ...colony,
     stocks: { ...colony.stocks, energy: workforce.energy },
@@ -114,6 +160,9 @@ export function createColony(planet: Planet): Colony {
       populationCapacity: 0,
     },
     deposits: { minerals: planet.resourses.minerals * 1000, gas: planet.resourses.gas * 1000 },
+    satisfaction: NEUTRAL_SATISFACTION,
+    taxRate: TaxRate.Normal,
+    growthHalfStep: false,
     buildings: [],
   });
 }
@@ -145,7 +194,12 @@ export function recalculateColony(colony: Colony): Colony {
 }
 
 export function advanceColony(colony: Colony, now: number): Colony {
-  if (!colony.buildings.length) return colony;
+  if (!colony.buildings.length) {
+    if (colony.stocks.population > 0) return colony;
+    return colony.satisfaction === NEUTRAL_SATISFACTION && !colony.growthHalfStep
+      ? colony
+      : freezeColony({ ...colony, satisfaction: NEUTRAL_SATISFACTION, growthHalfStep: false });
+  }
   const stocks = { ...colony.stocks };
   const deposits = { ...colony.deposits };
   const statuses = new Map<number, BuildingStatus>();
@@ -153,14 +207,23 @@ export function advanceColony(colony: Colony, now: number): Colony {
   const { waterSupplied, waterProduction, foodProduction } = lifeSupport;
   const foodSupplied = stocks.food >= populationFoodDemand(stocks.population);
   stocks.food = Math.max(0, Math.round(stocks.food * 10) - stocks.population * 2) / 10;
+  let growthHalfStep = false;
   if (!foodSupplied || !waterSupplied || stocks.population > stocks.populationCapacity) {
     stocks.population = Math.max(0, stocks.population - 1);
   } else if (
-    waterSupplied &&
+    stocks.population < stocks.populationCapacity &&
     (stocks.water > 0 || waterProduction >= populationWaterDemand(stocks.population + 1)) &&
     (stocks.food > 0 || foodProduction >= populationFoodDemand(stocks.population + 1))
   ) {
-    stocks.population = Math.min(stocks.populationCapacity, stocks.population + 1);
+    if (
+      stocks.population === 0 ||
+      colony.satisfaction.current >= NEUTRAL_SATISFACTION.current ||
+      colony.growthHalfStep
+    ) {
+      stocks.population++;
+    } else {
+      growthHalfStep = true;
+    }
   }
   runIndustry(colony, stocks, deposits, statuses, lifeSupport);
   const buildings = colony.buildings.map((building) => {
@@ -170,7 +233,14 @@ export function advanceColony(colony: Colony, now: number): Colony {
     }
     return { ...building, status: statuses.get(building.id) ?? building.status };
   });
-  return freezeColony(recalculateColonyWorkforce({ ...colony, stocks, deposits, buildings }));
+  const next = { ...colony, stocks, deposits, buildings, growthHalfStep };
+  const workforce = ColonyWorkforce.colonyWorkforce(next);
+  const satisfaction = colony.stocks.population === 0
+    ? NEUTRAL_SATISFACTION
+    : ColonySatisfaction.advanceSatisfaction(
+        colony.satisfaction, stocks, workforce.employed, { waterSupplied, foodSupplied }, colony.taxRate,
+      );
+  return freezeColony(recalculateColonyWorkforce({ ...next, satisfaction }, workforce));
 }
 
 function runIndustry(
@@ -189,7 +259,9 @@ function runIndustry(
       continue;
     statuses.set(
       building.id,
-      definition.produce(colony.planet, stocks, deposits, workforce.efficiency(building)),
+      definition.produce(
+        colony.planet, stocks, deposits, productionEfficiency(colony, definition, workforce.efficiency(building)),
+      ),
     );
   }
 }
@@ -199,8 +271,8 @@ function runLifeSupport(
   stocks: PlanetStockpile,
   deposits: Pick<PlanetStockpile, 'minerals' | 'gas'>,
   statuses: Map<number, BuildingStatus>,
+  workforce = ColonyWorkforce.colonyWorkforce(colony),
 ) {
-  const workforce = ColonyWorkforce.colonyWorkforce(colony);
   const active = colony.buildings
     .filter((building) => {
       const status = workforce.status(building);

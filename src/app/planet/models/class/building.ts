@@ -37,15 +37,17 @@ export abstract class Building implements BuildingDefinition {
     return Math.ceil((planet.resourses[this.production] / 100) * this.productionAmount);
   }
 
-  availableYield(
+  productionFor(
     planet: Colony['planet'],
     deposits: Readonly<Pick<PlanetStockpile, 'minerals' | 'gas'>>,
+    efficiency: number,
   ): number {
     const resource = this.production;
-    const amount = this.yieldFor(planet);
-    return resource === ProducedResource.Minerals || resource === ProducedResource.Gas
-      ? Math.min(amount, deposits[resource])
-      : amount;
+    const amount = this.yieldFor(planet) * efficiency;
+    if (resource !== ProducedResource.Minerals && resource !== ProducedResource.Gas) return amount;
+    // Multiplying staffing and satisfaction can leave a half-tenth just below the rounding boundary.
+    const rounded = Math.round((amount + Number.EPSILON * amount) * 10) / 10;
+    return Math.min(rounded, deposits[resource]);
   }
 
   complete(stocks: PlanetStockpile): void {
@@ -73,19 +75,28 @@ export abstract class Building implements BuildingDefinition {
   ): BuildingStatus {
     const resource = this.production;
     if (!resource) return BuildingStatus.Working;
-    const extracted = Math.min(
-      this.availableYield(planet, deposits),
-      this.yieldFor(planet) * efficiency,
-    );
+    const extracted = this.productionFor(planet, deposits, efficiency);
     if (efficiency === 0) return BuildingStatus.NoWorkers;
     if (extracted === 0) return BuildingStatus.Depleted;
     if (stocks.water < this.waterUse) return BuildingStatus.NoWater;
     stocks.water = Math.round((stocks.water - this.waterUse) * 10) / 10;
-    stocks[resource] = Math.round((stocks[resource] + extracted) * 10) / 10;
+    if (resource === ProducedResource.Minerals || resource === ProducedResource.Gas) {
+      stocks[resource] = adjustExtraction(stocks[resource], extracted);
+      deposits[resource] = adjustExtraction(deposits[resource], -extracted);
+    } else {
+      stocks[resource] = Math.round((stocks[resource] + extracted) * 10) / 10;
+    }
     stocks.water = Math.round(stocks.water * 10) / 10;
     stocks.food = Math.round(stocks.food * 10) / 10;
-    if (resource === ProducedResource.Minerals || resource === ProducedResource.Gas)
-      deposits[resource] = Math.round((deposits[resource] - extracted) * 10) / 10;
     return BuildingStatus.Working;
   }
-}
+  }
+
+  function adjustExtraction(amount: number, delta: number): number {
+    const tenths = Math.round(amount * 10);
+    const deltaTenths = Math.round(delta * 10);
+    // Older snapshots may have reserves or stockpiles off the tenths grid.
+    return tenths / 10 === amount && deltaTenths / 10 === delta
+      ? (tenths + deltaTenths) / 10
+      : amount + delta;
+  }

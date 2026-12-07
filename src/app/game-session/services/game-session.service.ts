@@ -10,6 +10,8 @@ import { BuildingOperationError } from '../../planet/models/enum/building-operat
 import { BuildingStatus } from '../../planet/models/enum/building-status';
 import { BuildingType } from '../../planet/models/enum/building-type';
 import { DemolitionError } from '../../planet/models/enum/demolition-error';
+import { WorkerPriority, isWorkerPriority } from '../../planet/models/enum/worker-priority';
+import { isTaxRate } from '../../planet/models/enum/tax-rate';
 import { BuildingDefinition } from '../../planet/models/interface/building-definition';
 import { Colony } from '../../planet/models/interface/colony';
 import { GAME_SAVE_VERSION, GameSave } from '../../game-save/models/interface/game-save';
@@ -18,6 +20,7 @@ import { Planet } from '../../shared/models/interface/planet';
 import { PlanetService } from '../../shared/services/planet.service';
 import * as ColonyFinance from '../../planet/domain/colony-finances';
 import * as SessionMaintenance from '../domain/session-maintenance';
+import * as SessionJournal from '../domain/session-journal';
 
 interface SessionState {
   readonly credits: number;
@@ -25,6 +28,7 @@ interface SessionState {
   readonly maintenanceShortfall: number;
   readonly planets: readonly Colony['planet'][];
   readonly colonies: Readonly<Record<string, Colony>>;
+  readonly journal: SessionJournal.Journal;
   readonly gameTime: number;
   readonly lastProductionTick: number;
   readonly nextBuildingId: number;
@@ -52,6 +56,7 @@ export class GameSessionService {
   );
   readonly planets = computed(() => this.sessionState().planets);
   readonly colonies = computed(() => this.sessionState().colonies);
+  readonly journal = computed(() => this.sessionState().journal.entries);
   readonly clock = computed(() => this.sessionState().gameTime);
   readonly manualPaused = computed(() => this.sessionState().manualPaused);
   readonly tabHidden = this.hiddenState.asReadonly();
@@ -79,6 +84,18 @@ export class GameSessionService {
     this.sessionState.update((state) => ({ ...state, manualPaused: paused }));
   }
 
+  setTaxRate(planet: Planet, rate: string): 'paused' | 'colony-missing' | 'invalid-tax-rate' | null {
+    this.tick();
+    if (this.paused()) return 'paused';
+    const colony = this.colonies()[planet.id];
+    if (!colony) return 'colony-missing';
+    if (!isTaxRate(rate)) return 'invalid-tax-rate';
+    if (colony.taxRate === rate) return null;
+    const next = Object.freeze({ ...colony, taxRate: rate });
+    this.sessionState.update((state) => this.withColony(state, next));
+    return null;
+  }
+
   setSystemPaused(paused: boolean): void {
     this.tick();
     this.systemPausedState.set(paused);
@@ -91,6 +108,7 @@ export class GameSessionService {
       maintenanceShortfall: 0,
       planets: Object.freeze(this.planetFactory.getPlanets().map(ColonySimulation.freezePlanet)),
       colonies: Object.freeze({}),
+      journal: SessionJournal.initialize({}),
       gameTime: 0,
       lastProductionTick: 0,
       nextBuildingId: 1,
@@ -140,6 +158,13 @@ export class GameSessionService {
       })),
       colonies: colonies.map((colony) => ({
         planetId: colony.planet.id,
+        taxRate: colony.taxRate,
+        growthHalfStep: colony.growthHalfStep,
+        satisfaction: {
+          current: colony.satisfaction.current,
+          waterShortage: colony.satisfaction.waterShortage,
+          foodShortage: colony.satisfaction.foodShortage,
+        },
         stocks: {
           minerals: colony.stocks.minerals,
           water: colony.stocks.water,
@@ -156,9 +181,11 @@ export class GameSessionService {
           completesAt: building.completesAt,
           completed: building.completed,
           enabled: building.enabled,
+          workerPriority: building.workerPriority,
           disabledByFinance: building.disabledByFinance ?? false,
         })),
       })),
+      journal: state.journal.entries.map((entry) => SessionJournal.copyEntry(entry)),
       nextBuildingId: state.nextBuildingId,
       manualPaused: state.manualPaused,
     };
@@ -177,6 +204,9 @@ export class GameSessionService {
         if (!planet) throw new Error(`Missing validated planet: ${saved.planetId}`);
         const colony = ColonySimulation.recalculateColony({
           planet,
+          taxRate: saved.taxRate,
+          growthHalfStep: saved.growthHalfStep,
+          satisfaction: saved.satisfaction,
           stocks: {
             minerals: saved.stocks.minerals,
             water: saved.stocks.water,
@@ -195,6 +225,7 @@ export class GameSessionService {
             completesAt: building.completesAt,
             completed: building.completed,
             enabled: building.enabled,
+            workerPriority: building.workerPriority,
             disabledByFinance: building.disabledByFinance,
             status: BuildingStatus.Working,
           })),
@@ -207,6 +238,7 @@ export class GameSessionService {
         maintenanceShortfall: save.maintenanceShortfall,
         planets,
         colonies: Object.freeze(colonies),
+        journal: SessionJournal.initialize(colonies, save.journal),
         gameTime: save.gameTime,
         lastProductionTick: save.lastProductionTick,
         nextBuildingId: save.nextBuildingId,
@@ -226,12 +258,16 @@ export class GameSessionService {
     const source = state.planets.find((known) => known.id === planet.id) ?? ColonySimulation.freezePlanet(planet);
     const colony = ColonySimulation.createColony(source);
     this.sessionState.set({
-      ...state,
+      ...this.withColony(state, colony),
       planets: state.planets.includes(source)
         ? state.planets
         : Object.freeze([...state.planets, source]),
-      colonies: Object.freeze({ ...state.colonies, [planet.id]: colony }),
     });
+  }
+
+  private withColony(state: SessionState, colony: Colony): SessionState {
+    const colonies = Object.freeze({ ...state.colonies, [colony.planet.id]: colony });
+    return { ...state, colonies, journal: SessionJournal.advance(state.journal, colonies, state.gameTime) };
   }
 
   definition(type: BuildingType): BuildingDefinition {
@@ -268,6 +304,7 @@ export class GameSessionService {
       completesAt: now + definition.buildTime * 1000,
       completed: false,
       enabled: true,
+      workerPriority: WorkerPriority.Normal,
       disabledByFinance: false,
       status: BuildingStatus.Construction,
     };
@@ -284,10 +321,9 @@ export class GameSessionService {
       }),
     );
     this.sessionState.set({
-      ...state,
+      ...this.withColony(state, next),
       credits: state.credits - definition.costCredits,
       nextBuildingId: state.nextBuildingId + 1,
-      colonies: Object.freeze({ ...state.colonies, [planet.id]: next }),
     });
     return null;
   }
@@ -318,10 +354,32 @@ export class GameSessionService {
         ),
       }),
     );
-    this.sessionState.update((state) => ({
-      ...state,
-      colonies: Object.freeze({ ...state.colonies, [planet.id]: next }),
-    }));
+    this.sessionState.update((state) => this.withColony(state, next));
+    return null;
+  }
+
+  setWorkerPriority(
+    planet: Planet,
+    buildingId: number,
+    priority: string,
+  ): BuildingOperationError | null {
+    this.tick();
+    if (this.paused()) return BuildingOperationError.Paused;
+    if (!isWorkerPriority(priority)) return BuildingOperationError.InvalidWorkerPriority;
+    const colony = this.colonies()[planet.id];
+    if (!colony) return BuildingOperationError.ColonyMissing;
+    const building = colony.buildings.find((placed) => placed.id === buildingId);
+    if (!building) return BuildingOperationError.BuildingMissing;
+    if (building.workerPriority === priority) return null;
+    const next = ColonySimulation.freezeColony(
+      ColonySimulation.recalculateColonyWorkforce({
+        ...colony,
+        buildings: colony.buildings.map((placed) =>
+          placed === building ? { ...placed, workerPriority: priority } : placed,
+        ),
+      }),
+    );
+    this.sessionState.update((state) => this.withColony(state, next));
     return null;
   }
 
@@ -341,10 +399,7 @@ export class GameSessionService {
         buildings: colony.buildings.filter((placed) => placed.id !== buildingId),
       }),
     );
-    this.sessionState.update((state) => ({
-      ...state,
-      colonies: Object.freeze({ ...state.colonies, [planet.id]: next }),
-    }));
+    this.sessionState.update((state) => this.withColony(state, next));
     return null;
   }
 
@@ -356,6 +411,7 @@ export class GameSessionService {
     const state = this.sessionState();
     const effectiveNow = state.gameTime + elapsed;
     let colonies = state.colonies;
+    let journal = state.journal;
     let lastTick = state.lastProductionTick;
     let ledger = {
       credits: state.credits,
@@ -373,11 +429,13 @@ export class GameSessionService {
       colonies = Object.fromEntries(
         step.colonies.map((colony) => [colony.planet.id, ColonySimulation.advanceColony(colony, lastTick)]),
       );
+      journal = SessionJournal.advance(journal, colonies, lastTick);
     }
     this.sessionState.set({
       ...state,
       ...ledger,
       colonies: Object.freeze(colonies),
+      journal,
       gameTime: effectiveNow,
       lastProductionTick: lastTick,
     });

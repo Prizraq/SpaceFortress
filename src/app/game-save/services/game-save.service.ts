@@ -2,21 +2,11 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import * as GameSaveValidation from '../domain/game-save-validation';
 import { GameSave } from '../models/interface/game-save';
+import type { ImportOperation } from '../models/interface/import-operation';
+import type { ImportPreview } from '../models/interface/import-preview';
 import { GameSessionService } from '../../game-session/services/game-session.service';
 import { GameSaveStorageService } from './game-save-storage.service';
 import { GameSaveFileService } from './game-save-file.service';
-
-interface ImportOperation {
-  readonly previousSystemPause: boolean;
-  readonly controller: AbortController;
-  saved?: GameSave;
-}
-
-interface ImportPreview {
-  readonly fileName: string;
-  readonly savedAt: string;
-  readonly gameTime: number;
-}
 
 @Injectable({ providedIn: 'root' })
 export class GameSaveService {

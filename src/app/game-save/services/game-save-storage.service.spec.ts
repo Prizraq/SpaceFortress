@@ -1,13 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlanetService } from '../../shared/services/planet.service';
-import { GAME_SAVE_VERSION, GameSave } from '../models/interface/game-save';
-import { GAME_SAVE_STORAGE_KEY, GameSaveStorageService } from './game-save-storage.service';
+import { GAME_SAVE_STORAGE_KEY, GAME_SAVE_VERSION } from '../models/class/game-save-constants';
+import type { GameSave } from '../models/interface/game-save';
+import { GameSaveStorageService } from './game-save-storage.service';
 
 function snapshot(): GameSave {
   return {
     version: GAME_SAVE_VERSION,
     journal: [],
+    research: { completed: [], projects: [] },
     savedAt: '2030-01-01T00:00:00.000Z',
     gameTime: 1500,
     lastProductionTick: 0,

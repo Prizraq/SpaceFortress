@@ -6,10 +6,11 @@ import { BuildingStatus } from '../../planet/models/enum/building-status';
 import { BuildingType } from '../../planet/models/enum/building-type';
 import { WorkerPriority } from '../../planet/models/enum/worker-priority';
 import { TaxRate } from '../../planet/models/enum/tax-rate';
-import { NEUTRAL_SATISFACTION } from '../../planet/models/interface/colony-satisfaction-state';
+import { NEUTRAL_SATISFACTION } from '../../planet/models/class/colony-constants';
 import { GameSave } from '../models/interface/game-save';
 import { GameSessionService } from '../../game-session/services/game-session.service';
-import { GAME_SAVE_STORAGE_KEY, GameSaveStorageService } from './game-save-storage.service';
+import { GAME_SAVE_STORAGE_KEY } from '../models/class/game-save-constants';
+import { GameSaveStorageService } from './game-save-storage.service';
 import { GameSaveService } from './game-save.service';
 import { GameSaveFileService } from './game-save-file.service';
 
@@ -477,7 +478,7 @@ describe('GameSaveService', () => {
     vi.advanceTimersByTime(3000);
     const exported = game.createSave(new Date());
     expect(exported).toMatchObject({
-      version: 7, credits: 11, creditRemainder: 33, gameTime: 13000, lastProductionTick: 12000,
+      version: 8, credits: 11, creditRemainder: 33, gameTime: 13000, lastProductionTick: 12000,
     });
     const create = vi.fn<(blob: Blob | MediaSource) => string>().mockReturnValue('blob:tax-save');
     vi.stubGlobal('URL', class extends URL {
@@ -518,7 +519,7 @@ describe('GameSaveService', () => {
     });
   });
 
-  it('imports v1 without scaling credits and writes the migrated v7 snapshot locally', async () => {
+  it('imports v1 without scaling credits and writes the migrated v8 snapshot locally', async () => {
     start();
     game.openPlanet(game.planets()[1]);
     const legacy = { ...game.createSave(new Date()), version: 1, credits: 777 };
@@ -532,7 +533,7 @@ describe('GameSaveService', () => {
     expect(saves.fileError()).toBeNull();
     expect(game.credits()).toBe(777);
     expect(storage.read()).toMatchObject({
-      version: 7, credits: 777, creditRemainder: 0, maintenanceShortfall: 0, gameTime: 0,
+      version: 8, credits: 777, creditRemainder: 0, maintenanceShortfall: 0, gameTime: 0,
     });
   });
 

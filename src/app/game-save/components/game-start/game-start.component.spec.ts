@@ -3,10 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuildError } from '../../../planet/models/enum/build-error';
 import { BuildingType } from '../../../planet/models/enum/building-type';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
-import {
-  GAME_SAVE_STORAGE_KEY,
-  GameSaveStorageService,
-} from '../../services/game-save-storage.service';
+import { GAME_SAVE_STORAGE_KEY } from '../../models/class/game-save-constants';
+import { GameSaveStorageService } from '../../services/game-save-storage.service';
 import { GameStartComponent } from './game-start.component';
 
 describe('GameStartComponent', () => {

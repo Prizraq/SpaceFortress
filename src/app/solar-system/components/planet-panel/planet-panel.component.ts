@@ -14,7 +14,8 @@ export class PlanetPanelComponent {
   readonly finances = computed(() =>
     this.game.colonyFinances().find((colony) => colony.planetId === this.planet().id),
   );
-  readonly numbers = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+  readonly numbers = HUNDREDTHS_FORMAT;
   readonly closed = output<void>();
   readonly opened = output<void>();
 }
+import { HUNDREDTHS_FORMAT } from '../../../shared/models/class/number-format-constants';

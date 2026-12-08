@@ -1,37 +1,27 @@
 import { Component, ElementRef, computed, inject, input, output, signal, viewChild, viewChildren } from '@angular/core';
 import * as ColonyDiagnostics from '../../../planet/domain/colony-diagnostics';
+import { formatEnergy } from '../../../planet/helpers/format-energy';
 import { BuildingType } from '../../../planet/models/enum/building-type';
 import { Colony } from '../../../planet/models/interface/colony';
+import type { ColonyProblem } from '../../../planet/models/interface/colony-problem';
 import { Planet } from '../../../shared/models/interface/planet';
-import { ColonyIssue, JournalEntry } from '../../models/interface/journal-entry';
+import { formatDuration } from '../../../shared/helpers/format-duration';
+import { HUNDREDTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
+import type { JournalEntry } from '../../models/interface/journal-entry';
+import {
+  DEPOSIT_MINES, DEPOSIT_NAMES, ISSUE_NAMES, SUMMARY_SIGNED_NUMBERS,
+  SUMMARY_TABS, SUMMARY_TRENDS, SUPPLY_NAMES,
+} from '../../models/class/game-session-constants';
 import { GameSessionService } from '../../services/game-session.service';
 import { FinancialSummaryComponent } from '../financial-summary/financial-summary.component';
+import { ResearchSummaryComponent } from '../../../research/components/research-summary/research-summary.component';
 
-const SUPPLY_NAMES = { water: 'Вода', food: 'Пища' };
-const DEPOSIT_NAMES = { minerals: 'Минеральное месторождение', gas: 'Газовое месторождение' };
-const DEPOSIT_MINES = { minerals: BuildingType.Minerals, gas: BuildingType.Gas };
-const ISSUE_NAMES: Record<ColonyIssue['code'], string> = {
-  'water-shortage': 'нехватка воды для жителей',
-  'food-shortage': 'нехватка пищи для жителей',
-  'water-risk': 'риск исчерпания запаса воды',
-  'food-risk': 'риск исчерпания запаса пищи',
-  'minerals-depleted': 'истощение минерального месторождения',
-  'gas-depleted': 'истощение газового месторождения',
-  'minerals-risk': 'риск исчерпания минерального месторождения',
-  'gas-risk': 'риск исчерпания газового месторождения',
-  'negative-finances': 'местные расходы превышают доходы',
-  'minerals-blocked': 'не хватает минералов для первой шахты',
-  'water-blocked': 'не хватает материалов для водной станции и газовой шахты',
-  understaffed: 'нехватка работников',
-  disabled: 'здание отключено вручную',
-  'financially-disabled': 'финансовое отключение',
-};
 type Overview = ReturnType<typeof ColonyDiagnostics.inspectColony>;
 
 @Component({
   selector: 'app-colony-advisor',
   standalone: true,
-  imports: [FinancialSummaryComponent],
+  imports: [FinancialSummaryComponent, ResearchSummaryComponent],
   templateUrl: './colony-advisor.component.html',
   styleUrls: ['./colony-advisor.component.scss'],
   host: { '(document:keydown)': 'onKeydown($event)' },
@@ -43,12 +33,9 @@ export class ColonyAdvisorComponent {
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
   readonly currentPlanetId = input<string>();
   readonly visit = output<Planet>();
+  readonly openResearch = output<void>();
   readonly expanded = signal(false);
-  readonly tabs = [
-    { id: 'advisor', label: 'Помощник' },
-    { id: 'journal', label: 'Журнал' },
-    { id: 'finances', label: 'Финансы' },
-  ] as const;
+  readonly tabs = SUMMARY_TABS;
   readonly activeTab = signal<(typeof this.tabs)[number]['id']>('advisor');
   private readonly overviews = computed(() => Object.values(this.game.colonies()).map((colony) => ({
     colony, overview: ColonyDiagnostics.inspectColony(colony),
@@ -71,13 +58,12 @@ export class ColonyAdvisorComponent {
       warnings: overview.problems.map((problem) => this.describe(problem, colony, overview)),
     })).sort((a, b) => Number(b.planet.id === current) - Number(a.planet.id === current));
   });
-  readonly numbers = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-  readonly signed = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2, signDisplay: 'exceptZero' });
-  readonly trends = { rising: 'растёт', falling: 'снижается', stable: 'стабильна' };
+  readonly numbers = HUNDREDTHS_FORMAT;
+  readonly formatEnergy = formatEnergy;
+  readonly signed = SUMMARY_SIGNED_NUMBERS;
+  readonly trends = SUMMARY_TRENDS;
 
-  time(seconds: number): string {
-    return seconds < 60 ? `${seconds} с` : `${Math.floor(seconds / 60)} мин ${seconds % 60} с`;
-  }
+  readonly time = formatDuration;
 
   openColony(planet: Planet): void {
     this.toggle().nativeElement.focus();
@@ -87,6 +73,7 @@ export class ColonyAdvisorComponent {
 
   onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || !this.expanded() || event.defaultPrevented || event.isComposing) return;
+    if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
     if (event.target instanceof Node && this.host.nativeElement.contains(event.target))
       this.toggle().nativeElement.focus();
     this.expanded.set(false);
@@ -128,7 +115,7 @@ export class ColonyAdvisorComponent {
     return `${this.game.definition(type).name} #${id}`;
   }
 
-  private describe(problem: ColonyDiagnostics.ColonyProblem, colony: Colony, overview: Overview) {
+  private describe(problem: ColonyProblem, colony: Colony, overview: Overview) {
     switch (problem.kind) {
       case 'supply-shortage':
       case 'supply-risk':
@@ -155,6 +142,12 @@ export class ColonyAdvisorComponent {
           action: problem.financial
             ? 'Включите здание вручную, когда общий бюджет сможет покрыть его содержание.'
             : 'Если здание нужно, включите его в инспекторе.',
+        };
+      case 'no-energy':
+        return {
+          key: `energy:${problem.buildingId}`,
+          title: `${this.buildingName(problem.buildingType, problem.buildingId)}: недостаточно энергии`,
+          action: 'Восстановите выработку энергостанций или сократите нагрузку.',
         };
       case 'deposit-depleted':
         return {

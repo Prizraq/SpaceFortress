@@ -4,7 +4,7 @@ import * as GameSaveValidation from '../domain/game-save-validation';
 import { GameSave } from '../models/interface/game-save';
 import { GameSaveFileService } from './game-save-file.service';
 
-export const GAME_SAVE_STORAGE_KEY = 'space-fortress.save';
+import { GAME_SAVE_STORAGE_KEY } from '../models/class/game-save-constants';
 
 @Injectable({ providedIn: 'root' })
 export class GameSaveStorageService {

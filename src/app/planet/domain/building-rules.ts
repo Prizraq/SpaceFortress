@@ -4,6 +4,7 @@ import { BuildingDefinition } from '../models/interface/building-definition';
 import { Colony } from '../models/interface/colony';
 import * as ColonySimulation from './colony-simulation';
 import * as ColonyWorkforce from './colony-workforce';
+import { ENERGY_SCALE } from '../models/class/colony-constants';
 
 export function buildProblem(
   colony: Colony | undefined,
@@ -31,7 +32,10 @@ export function buildProblem(
   if (colony.stocks.minerals < definition.costMinerals) return BuildError.Minerals;
   if (colony.stocks.water < definition.costWater) return BuildError.Water;
   if (colony.stocks.gas < definition.costGas) return BuildError.Gas;
-  if (definition.costEnergy > 0 && ColonyWorkforce.colonyWorkforce(colony).energy < definition.costEnergy)
+  if (
+    definition.costEnergy > 0 &&
+    ColonyWorkforce.colonyWorkforce(colony).energyUnits < BigInt(definition.costEnergy) * ENERGY_SCALE
+  )
     return BuildError.Energy;
   return null;
 }

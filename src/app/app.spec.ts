@@ -6,7 +6,7 @@ import { App } from './app';
 import { routes } from './app.routes';
 import { SolarSystemComponent } from './solar-system/components/solar-system/solar-system.component';
 import { GameSessionService } from './game-session/services/game-session.service';
-import { GAME_SAVE_STORAGE_KEY } from './game-save/services/game-save-storage.service';
+import { GAME_SAVE_STORAGE_KEY } from './game-save/models/class/game-save-constants';
 
 describe('App', () => {
   beforeEach(async () => {

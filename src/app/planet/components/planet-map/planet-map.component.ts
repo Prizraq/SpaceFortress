@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   AfterViewInit,
   Component,
@@ -16,15 +17,19 @@ import * as ColonySimulation from '../../domain/colony-simulation';
 import * as ColonySatisfaction from '../../domain/colony-satisfaction';
 import * as ColonyTaxes from '../../domain/colony-taxes';
 import * as ColonyWorkforce from '../../domain/colony-workforce';
+import { afterDemolition } from '../../domain/demolition-rules';
+import { housingClusters, isClusterProducer, isMine, MiningType, productionClusters } from '../../domain/building-clusters';
 import { BuildingType } from '../../models/enum/building-type';
 import { WorkerPriority } from '../../models/enum/worker-priority';
 import { TaxRate } from '../../models/enum/tax-rate';
 import { BuildingDefinition } from '../../models/interface/building-definition';
+import { Colony } from '../../models/interface/colony';
 import { PlacedBuilding } from '../../models/interface/placed-building';
 import { Planet } from '../../../shared/models/interface/planet';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import { GameIconComponent } from '../../../shared/components/game-icon/game-icon.component';
-import { formatCredits } from '../../../game-session/components/financial-summary/format-credits';
+import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
+import { formatCredits } from '../../../game-session/helpers/format-credits';
 import * as ColonyFinance from '../../domain/colony-finances';
 import {
   BUILD_ERROR_LABELS,
@@ -32,21 +37,24 @@ import {
   BUILDING_STATUS_LABELS,
   DEMOLITION_ERROR_LABELS,
   WORKER_PRIORITY_LABELS,
-} from './building-labels';
-import { MAP_VERTICAL_SCALE, createHexMap } from './hex-map';
-import { createSurfaceTexture } from './surface-texture';
+} from '../../models/class/building-label-constants';
+import {
+  BUILDING_IMAGES, CLUSTER_REASONS, CLUSTER_TYPES as clusterTypes, CONTRIBUTION_NUMBERS,
+  HEADER_BALANCE, HEADER_NUMBERS, HORIZON_CURVE, INSPECTOR_TABS, MAP_VERTICAL_SCALE, MAX_PANEL_WIDTH,
+  MIN_PANEL_WIDTH, SATISFACTION_FACTORS, SATISFACTION_TRENDS, SKY_HEIGHT, TAX_OPTIONS,
+  WORKER_PRIORITIES,
+} from '../../models/class/planet-map-constants';
+import { clusterOutline, createHexMap } from '../../helpers/hex-map';
+import { formatEnergy } from '../../helpers/format-energy';
+import { createSurfaceTexture } from '../../helpers/surface-texture';
 
-const HORIZON_CURVE = 12;
-const SKY_HEIGHT = 24;
-const MIN_PANEL_WIDTH = 200;
-const MAX_PANEL_WIDTH = 480;
 type SidePanel = 'catalogue' | 'inspector';
 type InspectorTab = 'overview' | 'building';
 
 @Component({
   selector: 'app-planet-map',
   standalone: true,
-  imports: [GameIconComponent],
+  imports: [GameIconComponent, NgTemplateOutlet],
   templateUrl: './planet-map.component.html',
   styleUrls: ['./planet-map.component.scss'],
 })
@@ -55,38 +63,30 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly surfacePatternId = `planet-surface-${PlanetMapComponent.nextSurfaceId++}`;
   readonly planet = input.required<Planet>();
   readonly back = output<void>();
+  readonly openResearch = output<number>();
   readonly game = inject(GameSessionService);
   readonly catalogue: readonly BuildingDefinition[] = this.game.catalogue;
   readonly colony = computed(() => this.game.colonies()[this.planet().id]);
-  readonly water = computed(() => ColonySimulation.waterEconomy(this.colony()));
-  readonly food = computed(() => ColonySimulation.foodEconomy(this.colony()));
+  readonly water = computed(() => ColonySimulation.waterEconomy(this.colony(), this.workforce()));
+  readonly food = computed(() => ColonySimulation.foodEconomy(this.colony(), this.workforce()));
   readonly workforce = computed(() => ColonyWorkforce.colonyWorkforce(this.colony()));
   readonly satisfaction = computed(() => {
     const { stocks, satisfaction, taxRate } = this.colony();
     return ColonySatisfaction.satisfaction(satisfaction, stocks, this.workforce().employed, taxRate);
   });
-  readonly satisfactionTrends = { rising: 'Растёт', falling: 'Снижается', stable: 'Стабильна' };
-  readonly satisfactionFactors = [
-    { key: 'water', label: 'Вода' },
-    { key: 'food', label: 'Пища' },
-    { key: 'housing', label: 'Жильё' },
-    { key: 'employment', label: 'Занятость' },
-    { key: 'taxes', label: 'Налоги' },
-  ] as const;
-  readonly contributionNumbers = new Intl.NumberFormat('ru-RU', {
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-  });
+  readonly satisfactionTrends = SATISFACTION_TRENDS;
+  readonly satisfactionFactors = SATISFACTION_FACTORS;
+  readonly contributionNumbers = CONTRIBUTION_NUMBERS;
   readonly foodLevel = computed(() => {
     const balance = this.food().balance;
     return balance < 0 ? 'deficit' : balance <= 0.2 ? 'balanced' : 'surplus';
   });
-  readonly resourceNumbers = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
-  readonly taxOptions = [
-    { rate: TaxRate.Low, label: 'Низкая' },
-    { rate: TaxRate.Normal, label: 'Обычная' },
-    { rate: TaxRate.High, label: 'Высокая' },
-  ].map((option) => ({
+  readonly resourceNumbers = TENTHS_FORMAT;
+  readonly headerNumbers = HEADER_NUMBERS;
+  readonly headerBalance = HEADER_BALANCE;
+  readonly formatEnergy = formatEnergy;
+  readonly clusterReasons = CLUSTER_REASONS;
+  readonly taxOptions = TAX_OPTIONS.map((option) => ({
     ...option, credits: this.resourceNumbers.format(ColonyTaxes.taxDetails(option.rate).centsPerMinute / 100),
   }));
   readonly creditText = computed(() => formatCredits(this.game.wholeCredits(), this.game.creditRemainder()));
@@ -96,28 +96,18 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly blueprint = signal<BuildingType | null>(null);
   readonly dragging = signal<BuildingType | null>(null);
   readonly statusLabels = BUILDING_STATUS_LABELS;
-  readonly workerPriorities = Object.values(WorkerPriority);
+  readonly workerPriorities = WORKER_PRIORITIES;
   readonly workerPriorityLabels = WORKER_PRIORITY_LABELS;
   readonly buildingTypes = BuildingType;
+  readonly solarBonus = computed(() => this.colony().researchBonuses?.[BuildingType.Power] ?? 0);
   readonly demolitionTarget = signal<number | null>(null);
-  readonly buildingImages: Readonly<Record<BuildingType, string>> = {
-    [BuildingType.Base]: 'assets/buildings/MainBase.png',
-    [BuildingType.Power]: 'assets/buildings/SolarPower.png',
-    [BuildingType.Water]: 'assets/buildings/WaterPurification.png',
-    [BuildingType.Minerals]: 'assets/buildings/MineralExtractionFacility.png',
-    [BuildingType.Gas]: 'assets/buildings/GasExtractor.png',
-    [BuildingType.Housing]: 'assets/buildings/ResidentialHabitat.png',
-    [BuildingType.Farm]: 'assets/buildings/Farm.png',
-  };
+  readonly buildingImages = BUILDING_IMAGES;
   readonly selectedTile = signal<number | null>(null);
   readonly message = signal('');
   readonly zoom = signal(1.5);
   readonly mapOffset = signal({ x: 0, y: 0 });
   readonly panning = signal(false);
-  readonly tabs: readonly { id: InspectorTab; label: string }[] = [
-    { id: 'overview', label: 'Планета' },
-    { id: 'building', label: 'Здание' },
-  ];
+  readonly tabs = INSPECTOR_TABS;
   readonly activeTab = signal<InspectorTab>('overview');
   readonly panelWidths = signal({ catalogue: 264, inspector: 320 });
   readonly minimumPanelWidth = MIN_PANEL_WIDTH;
@@ -148,6 +138,69 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       ),
   );
   readonly inspected = computed(() => this.tileBuildings().get(this.selectedTile() ?? -1));
+  readonly inspectedPower = computed(() =>
+    this.workforce().power.stations.get(this.inspected()?.id ?? -1),
+  );
+  readonly housing = computed(() => housingClusters(this.colony()));
+  readonly production = computed(() => {
+    const colony = this.colony();
+    const { efficiency, staffing } = this.workforce();
+    return new Map(clusterTypes.filter(isClusterProducer)
+      .filter((type) => colony.buildings.some((building) => building.type === type))
+      .map((type) => [type, productionClusters(colony, type, efficiency, staffing).entries]));
+  });
+  readonly inspectedCluster = computed(() => {
+    const building = this.inspected();
+    if (!building) return;
+    if (building.type === BuildingType.Housing) return this.housing().entries.get(building.id);
+    if (isClusterProducer(building.type)) {
+      return this.production().get(building.type)?.get(building.id);
+    }
+    return undefined;
+  });
+  readonly constructionForecast = computed(() => {
+    const tile = this.selectedTile();
+    const type = this.blueprint();
+    if (!type || !clusterTypes.includes(type) || tile === null || this.inspected()) return null;
+    const site = this.game.constructionForecast(this.planet(), type, tile);
+    if (!site) return null;
+    const projected = ColonyWorkforce.colonyWorkforce(site.colony);
+    const housing = type === BuildingType.Housing ? housingClusters(site.colony) : null;
+    const cluster = type === BuildingType.Power ? projected.power.stations.get(site.id) :
+      isClusterProducer(type) ?
+        productionClusters(site.colony, type, projected.efficiency, projected.staffing).entries.get(site.id) :
+        housing?.entries.get(site.id);
+    const impact = isClusterProducer(type) ? this.productionImpact(type, site.colony, projected) : housing ? {
+      label: 'Лимит населения', before: this.colony().stocks.populationCapacity,
+      after: this.colony().stocks.populationCapacity + this.game.definition(type).populationCapacity +
+        housing.bonus - this.housing().bonus,
+    } : null;
+    return {
+      type, projected, tiles: cluster?.tiles ?? [], impact,
+    };
+  });
+  readonly clusterDemolition = computed(() => {
+    const building = this.inspected();
+    if (!building) return null;
+    const type = building.type;
+    if (type !== BuildingType.Housing && !isClusterProducer(type)) return null;
+    const colony = this.colony();
+    const remaining = { ...colony, buildings: colony.buildings.filter(({ id }) => id !== building.id) };
+    if (isClusterProducer(type)) return this.productionImpact(type, remaining, this.demolitionForecast() ?? undefined);
+    return {
+      before: colony.stocks.populationCapacity,
+      after: colony.stocks.populationCapacity -
+        (building.completed ? this.game.definition(building.type).populationCapacity : 0) +
+        housingClusters(remaining).bonus - this.housing().bonus,
+      label: 'Лимит населения',
+    };
+  });
+  readonly demolitionForecast = computed(() => {
+    const building = this.inspected();
+    return building && building.type !== BuildingType.Base
+      ? afterDemolition(this.colony(), building.id)
+      : null;
+  });
   readonly demolitionProblem = computed(() => {
     const building = this.inspected();
     if (!building) return null;
@@ -155,6 +208,17 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     return problem ? DEMOLITION_ERROR_LABELS[problem] : null;
   });
   readonly geometry = computed(() => createHexMap(this.side()));
+  readonly clusterOutlines = computed(() => {
+    const groups = new Set<readonly number[]>();
+    for (const entries of [this.workforce().power.stations, this.housing().entries, ...this.production().values()]) {
+      for (const { tiles } of entries.values()) if (tiles.length > 1) groups.add(tiles);
+    }
+    return [...groups].map((tiles) => clusterOutline(this.geometry().vertices, tiles));
+  });
+  readonly forecastOutline = computed(() => {
+    const tiles = this.constructionForecast()?.tiles;
+    return tiles && tiles.length > 1 ? clusterOutline(this.geometry().vertices, tiles) : null;
+  });
   readonly surfaceBounds = computed(() => ({
     x: -96,
     y: -96 * MAP_VERTICAL_SCALE,
@@ -223,7 +287,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.blueprint.set(definition.type);
     this.message.set('');
     const tile = this.selectedTile();
-    if (tile !== null && !this.tileBuildings().has(tile)) this.place(definition.type, tile);
+    if (tile !== null && !this.tileBuildings().has(tile)) this.preparePlacement(definition.type, tile);
   }
 
   selectTile(tile: number, event?: MouseEvent): void {
@@ -236,7 +300,17 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.demolitionTarget.set(null);
     this.message.set('');
     const type = this.blueprint();
-    if (type && !this.tileBuildings().has(tile)) this.place(type, tile);
+    if (type && !this.tileBuildings().has(tile)) this.preparePlacement(type, tile);
+  }
+
+  confirmClusterConstruction(): void {
+    const tile = this.selectedTile();
+    const forecast = this.constructionForecast();
+    if (forecast && tile !== null) this.place(forecast.type, tile);
+  }
+
+  clusterTileNumbers(tiles: readonly number[]): string {
+    return tiles.map((tile) => tile + 1).join(', ');
   }
 
   navigateTabs(event: KeyboardEvent, index: number): void {
@@ -318,7 +392,32 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   buildingYield(building: PlacedBuilding): number {
     const definition = this.game.definition(building.type);
-    return ColonySimulation.projectedProduction(this.colony(), definition, this.workforce().efficiency(building));
+    const rate = building.id === this.inspected()?.id ? this.inspectedCluster()?.rate ?? 0 : 0;
+    return ColonySimulation.projectedProduction(this.colony(), definition, this.workforce().efficiency(building) * (1 + rate));
+  }
+
+  private productionImpact(
+    type: BuildingType.Farm | BuildingType.Water | MiningType,
+    projected: Colony,
+    workforce?: ReturnType<typeof ColonyWorkforce.colonyWorkforce>,
+  ) {
+    if (type === BuildingType.Water) return {
+      label: 'Выработка воды / 2 с', before: this.water().production,
+      after: ColonySimulation.waterEconomy(projected, workforce).production,
+    };
+    if (type === BuildingType.Farm) return {
+      label: 'Выработка пищи / 2 с', before: this.food().production,
+      after: ColonySimulation.foodEconomy(projected, workforce).production,
+    };
+    const colony = this.colony();
+    const resource = type === BuildingType.Minerals ? 'minerals' : 'gas';
+    const before = ColonySimulation.projectResourceSupply(colony, this.workforce()).deposits[resource];
+    const after = ColonySimulation.projectResourceSupply(projected, workforce).deposits[resource];
+    return {
+      before: colony.deposits[resource] - before,
+      after: projected.deposits[resource] - after,
+      label: type === BuildingType.Minerals ? 'Добыча минералов / 2 с' : 'Добыча газа / 2 с',
+    };
   }
 
   changeTaxRate(select: HTMLSelectElement): void {
@@ -402,7 +501,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       this.demolitionTarget.set(null);
       this.selectedTile.set(tile);
       this.activeTab.set('building');
-      this.place(definition.type, tile);
+      this.preparePlacement(definition.type, tile);
     }
   }
 
@@ -531,6 +630,17 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.zoom.update((zoom) => Math.max(zoom, this.minimumZoom(viewport.getBoundingClientRect())));
     const offset = this.mapOffset();
     this.setMapOffset(offset.x, offset.y, viewport);
+  }
+
+  private preparePlacement(type: BuildingType, tile: number): void {
+    if (!clusterTypes.includes(type) || this.tileBuildings().has(tile) ||
+      !Number.isInteger(tile) || tile < 0 || tile >= this.geometry().tiles.length) {
+      this.place(type, tile);
+      return;
+    }
+    this.activeTab.set('building');
+    this.blueprint.set(type);
+    this.message.set(this.buildProblem(type) ?? '');
   }
 
   private place(type: BuildingType, tile: number): void {

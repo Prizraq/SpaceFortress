@@ -4,6 +4,3 @@ export enum TaxRate {
   High = 'high',
 }
 
-export function isTaxRate(value: unknown): value is TaxRate {
-  return value === TaxRate.Low || value === TaxRate.Normal || value === TaxRate.High;
-}

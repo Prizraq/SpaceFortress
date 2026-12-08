@@ -1,18 +1,13 @@
 import * as ColonyDiagnostics from '../../planet/domain/colony-diagnostics';
 import { Colony } from '../../planet/models/interface/colony';
-import { ColonyIssue, JOURNAL_LIMIT, JournalEntry } from '../models/interface/journal-entry';
+import type { ColonyProblem } from '../../planet/models/interface/colony-problem';
+import { JOURNAL_LIMIT } from '../models/class/game-session-constants';
+import type { ColonyIssue } from '../models/interface/colony-issue';
+import type { Journal } from '../models/interface/journal';
+import type { JournalEntry } from '../models/interface/journal-entry';
+import type { JournalObservation } from '../models/interface/journal-observation';
 
 type Colonies = Readonly<Record<string, Colony>>;
-
-interface Observation {
-  readonly colony: Colony;
-  readonly issues: ReadonlyMap<string, ColonyIssue>;
-}
-
-export interface Journal {
-  readonly entries: readonly JournalEntry[];
-  readonly observed: ReadonlyMap<string, Observation>;
-}
 
 export function initialize(colonies: Colonies, entries: readonly JournalEntry[] = []): Journal {
   return {
@@ -65,7 +60,7 @@ export function advance(journal: Journal, colonies: Colonies, gameTime: number):
   };
 }
 
-function observe(colonies: Colonies, previous?: ReadonlyMap<string, Observation>) {
+function observe(colonies: Colonies, previous?: ReadonlyMap<string, JournalObservation>) {
   return new Map(Object.keys(colonies).sort().map((id) => {
     const colony = colonies[id];
     const prior = previous?.get(id);
@@ -80,7 +75,7 @@ function observe(colonies: Colonies, previous?: ReadonlyMap<string, Observation>
   }));
 }
 
-function describe(problem: ColonyDiagnostics.ColonyProblem): ColonyIssue {
+function describe(problem: ColonyProblem): ColonyIssue {
   switch (problem.kind) {
     case 'supply-shortage': return { code: `${problem.resource}-shortage` };
     case 'supply-risk':
@@ -89,6 +84,7 @@ function describe(problem: ColonyDiagnostics.ColonyProblem): ColonyIssue {
     case 'bootstrap-blocked': return { code: `${problem.resource}-blocked` };
     case 'negative-finances': return { code: problem.kind };
     case 'understaffed':
+    case 'no-energy':
     case 'disabled':
       return {
         code: problem.kind === 'disabled' && problem.financial ? 'financially-disabled' : problem.kind,

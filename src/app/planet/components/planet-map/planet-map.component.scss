@@ -388,6 +388,12 @@ h2 {
   stroke: #f0cc81;
   stroke-width: 2;
 }
+.hex-tile.power-cluster > polygon:first-child {
+  fill: #f0cc812f;
+}
+.hex-tile.power-forecast > polygon:first-child {
+  fill: #8ad9cb24;
+}
 .hex-tile.constructing > polygon:first-child {
   stroke: #e9c483;
   stroke-dasharray: 4 3;

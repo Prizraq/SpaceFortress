@@ -19,9 +19,11 @@ Application code is grouped by feature under `src/app/`:
 - `shared/` contains the `Planet` and `PlanetResourses` interfaces, `PlanetService`,
   and the reusable game icon component. Shared code must not depend on either feature.
 
-Each area has `components/`, `models/` (with `class/`, `enum/`, and `interface/`),
-and `services/`. Empty model folders are retained with `.gitkeep` until needed;
-do not add placeholder models or move feature-specific models into `shared/`.
+Keep interfaces and model classes in separate files under `models/interface/`
+and `models/class/`. Keep named configuration in feature-specific `*-constants.ts`
+files under `models/class/`. Put utility functions in `helpers/` and game rules
+in `domain/`; keep Angular classes in `components/` and `services/`.
+Do not add placeholder models or move feature-specific models into `shared/`.
 Tests stay alongside the code they cover. The solar-system screen composes the planet
 surface component; colony code does not depend on solar-system internals.
 Pure colony rules do not depend on session management or save formats.
@@ -169,7 +171,7 @@ repeated or extended every production step. Recovery distinguishes an eliminated
 deficit from buildings that still require manual reactivation. Starting a new game
 clears notifications. No history charts, assistant screen, loans or emergency grants are added.
 
-Snapshots use v7: `credits` holds whole credits, `creditRemainder` holds 0–99
+In save snapshots, `credits` holds whole credits, `creditRemainder` holds 0–99
 hundredths. `maintenanceShortfall` is retained for compatibility with earlier v2
 snapshots, but successful financial steps reset it to zero. Arithmetic retains exact
 cents without multiplying the entire balance by 100; per-resident tax cents are
@@ -190,10 +192,10 @@ Compatibility tests cover unchanged v1 purchasing power, v2 cents saved both on
 and between production boundaries, repeated loading after a stopped interval,
 continuation matching uninterrupted play, reset of nonzero financial fields,
 and export/import through a real JSON Blob and FileReader. Importing v1 writes
-the migrated v7 snapshot to local storage. Derived financial forecasts are
+the migrated v8 snapshot to local storage. Derived financial forecasts are
 discarded on input and never serialized.
 
-For v2–v7, `credits` and historical
+Since v2, `credits` and historical
 `maintenanceShortfall` must be nonnegative safe integers; `creditRemainder`
 must be an integer from 0 through 99. Unsupported versions and corrupted values
 fail before state replacement or file download. Loading restores source values
@@ -304,8 +306,8 @@ Completed enabled buildings receive whole workers in High, Normal, then Low prio
 with lower building IDs first at equal priority. Partial staffing remains possible.
 The building inspector changes priority next to assigned/required workers, even for a construction
 site or disabled building; neither receives workers until completed and enabled.
-Main bases and housing need no workers; water stations need 3, and mines, farms, and power stations
-need 6 each. Power is still allocated by ascending building ID, not worker priority.
+Main bases and housing need no workers; water stations need 3; mines, farms, and power stations
+need 6 each; research labs need 8. Power is still allocated by ascending building ID, not worker priority.
 Since v4, saves store `workerPriority`, not worker assignments. New buildings and buildings loaded
 from v1–v3 default to Normal. Assignments are recalculated from the colony state.
 
@@ -365,7 +367,7 @@ The catalogue, inspector, and demolition checks use this same planet-specific ca
 demolition accounts for the station's actual capacity and the resulting worker reallocation.
 Base power remains 10 on every planet.
 Starting construction reserves 5 energy for a water station,
-mineral mine, gas mine, or farm, and 10 for housing. Insufficient free energy blocks construction;
+mineral mine, gas mine, or farm, 10 for housing, and 20 for a research lab. Insufficient free energy blocks construction;
 already powered buildings keep producing when exactly zero free energy remains.
 Staffing, power capacity, and free energy are recalculated after population changes, completion,
 placement, switching, and demolition. If capacity drops below reserved demand, free energy becomes negative;
@@ -373,6 +375,8 @@ construction reservations are retained and completed consumers shut down newest-
 fits. They restart automatically oldest-first when capacity recovers. A newer consumer stays off if
 an older one cannot be powered, even if the newer one would fit. Unpowered buildings retain workers.
 Zero-energy construction, especially replacement power stations, remains possible during a deficit.
+A research lab costs 280 credits, 60 minerals, 20 water, and 35 gas and takes 10 seconds to build.
+It keeps its 20-energy reservation while enabled.
 The completed base starts with 5 residents and a capacity of 5. Each completed residential complex
 adds 20 capacity, not residents. Population grows by 1 every 2 seconds up to the current capacity
 when food and water are sufficient. New residents start consuming on the following tick;
@@ -382,7 +386,7 @@ and completion is processed on the production tick. A newly completed building f
 on the following tick. `GameSessionService` handles the timer and publishes readonly signals with frozen
 snapshots; pure simulation and construction rules live under `src/app/planet/domain/`.
 Each building has a class under `src/app/planet/models/class/`, with its balancing values and inherited
-resource-effect methods (`complete`, `provideLifeSupport`, `produce`, and `demolish`). `building-catalogue.ts` registers frozen class
+resource-effect methods (`complete`, `provideLifeSupport`, `produce`, and `demolish`). `building-constants.ts` registers frozen class
 instances; placed-building snapshots remain plain serializable data.
 domain status and error codes are translated by the map UI, not the simulation.
 
@@ -401,11 +405,37 @@ Colony model interfaces live in `src/app/planet/models/interface/`, one interfac
 `BuildingType`, `ProducedResource`, `BuildingStatus`, `BuildError`, `BuildingOperationError`, and `DemolitionError` are string enums
 in `src/app/planet/models/enum/`; their values preserve the existing serialized codes.
 
+## Research
+
+Research models live in `src/app/research/models/interface/`, one per file. Technology
+classes and `research-constants.ts` live in `models/class/`; pure utilities for the
+technology graph and immutable research snapshots live in `src/app/research/helpers/`.
+The shared duration formatter lives in `src/app/shared/helpers/`.
+
+Open the technology tree from “Сводка → Исследование” or the laboratory inspector.
+The tree has three branches; life support and industry grant colony-wide production improvements.
+Space technologies are visible previews and cannot be started until their gameplay is implemented.
+
+Several technologies can run in parallel, with one assignment per laboratory. Each assignment
+deducts minerals, water, and gas once, from that laboratory's own colony. A project's labs share
+progress; assigning two fully staffed labs gives 1.8× speed before adjacency. The strongest lab
+contributes at full rate, others at 80%. Each directly adjacent powered laboratory with workers
+adds 5%; a neighbor working on the same project adds another 10%. Each bonus counts up to
+three neighbors. Progress advances on game production ticks, proportionally to staffing.
+Disabled or unpowered labs and labs with no staff stop contributing without losing progress.
+The displayed time is an estimate assuming the current conditions.
+
+Stopping a lab from the summary requires confirmation and refunds the unfinished fraction
+of its paid local materials, rounded down to tenths. Other labs continue; if the last one
+withdraws, any accumulated progress remains available for resumption. Assigned labs must
+be withdrawn before demolition. Save v8 includes completed technologies, projects and their
+laboratory assignments; v1–v7 migrate with empty research. Bonuses are derived on restoration.
+
 ## Building artwork
 
-The seven building types, including the farm, use the supplied PNG artwork in the catalogue, on the hex map,
+All eight building types use the supplied PNG artwork in the catalogue, on the hex map,
 and in the building inspector. Original PNG/JPEG files stay unchanged in
-`SpaceFortressAssets/SpaceFortressAssets/`; only optimized PNG copies from
+`SpaceFortressAssets/SpaceFortressAssets/` and `SpaceFortressAssets2/`; only optimized PNG copies from
 `public/assets/buildings/` are served by the application.
 
 To regenerate these copies after replacing the source PNG files, run:

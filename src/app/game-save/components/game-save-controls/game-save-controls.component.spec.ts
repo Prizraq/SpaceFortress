@@ -4,10 +4,8 @@ import { BuildingType } from '../../../planet/models/enum/building-type';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import { GameSaveService } from '../../services/game-save.service';
 import { GameSaveFileService } from '../../services/game-save-file.service';
-import {
-  GAME_SAVE_STORAGE_KEY,
-  GameSaveStorageService,
-} from '../../services/game-save-storage.service';
+import { GAME_SAVE_STORAGE_KEY } from '../../models/class/game-save-constants';
+import { GameSaveStorageService } from '../../services/game-save-storage.service';
 import { GameSaveControlsComponent } from './game-save-controls.component';
 
 describe('GameSaveControlsComponent', () => {

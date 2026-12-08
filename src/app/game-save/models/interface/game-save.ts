@@ -1,8 +1,9 @@
 import { SavedColony } from './saved-colony';
 import { SavedPlanet } from './saved-planet';
 import { JournalEntry } from '../../../game-session/models/interface/journal-entry';
+import type { ResearchState } from '../../../research/models/interface/research-state';
 
-export const GAME_SAVE_VERSION = 7;
+import type { GAME_SAVE_VERSION } from '../class/game-save-constants';
 
 export interface GameSave {
   readonly version: typeof GAME_SAVE_VERSION;
@@ -15,6 +16,7 @@ export interface GameSave {
   readonly planets: readonly SavedPlanet[];
   readonly colonies: readonly SavedColony[];
   readonly journal: readonly JournalEntry[];
+  readonly research: ResearchState;
   readonly nextBuildingId: number;
   readonly manualPaused: boolean;
 }

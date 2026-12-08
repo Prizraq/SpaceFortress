@@ -4,4 +4,5 @@ export enum DemolitionError {
   BuildingMissing = 'building-missing',
   BaseProtected = 'base-protected',
   Energy = 'energy',
+  ResearchActive = 'research-active',
 }

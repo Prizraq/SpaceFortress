@@ -1,19 +1,25 @@
 import { BuildingType } from '../../planet/models/enum/building-type';
-import { WorkerPriority, isWorkerPriority } from '../../planet/models/enum/worker-priority';
-import { TaxRate, isTaxRate } from '../../planet/models/enum/tax-rate';
+import { WorkerPriority } from '../../planet/models/enum/worker-priority';
+import { TaxRate } from '../../planet/models/enum/tax-rate';
+import { isTaxRate, isWorkerPriority } from '../../planet/helpers/colony-option-guards';
 import {
-  ColonySatisfactionState,
-  MAX_SATISFACTION,
-  MAX_SHORTAGE_MEMORY,
-  NEUTRAL_SATISFACTION,
-} from '../../planet/models/interface/colony-satisfaction-state';
-import { GAME_SAVE_VERSION, GameSave } from '../models/interface/game-save';
+  MAX_SATISFACTION, MAX_SHORTAGE_MEMORY, NEUTRAL_SATISFACTION, PRODUCTION_INTERVAL_MS,
+} from '../../planet/models/class/colony-constants';
+import type { ColonySatisfactionState } from '../../planet/models/interface/colony-satisfaction-state';
+import { GAME_SAVE_VERSION } from '../models/class/game-save-constants';
+import type { GameSave } from '../models/interface/game-save';
 import { SavedBuilding } from '../models/interface/saved-building';
 import { SavedColony } from '../models/interface/saved-colony';
 import { SavedPlanet } from '../models/interface/saved-planet';
-import * as BuildingCatalogue from '../../planet/domain/building-catalogue';
+import * as BuildingCatalogue from '../../planet/models/class/building-constants';
 import * as ColonySimulation from '../../planet/domain/colony-simulation';
-import { COLONY_ISSUES, ColonyIssue, JOURNAL_LIMIT, JournalEntry } from '../../game-session/models/interface/journal-entry';
+import { COLONY_ISSUES, JOURNAL_LIMIT } from '../../game-session/models/class/game-session-constants';
+import type { ColonyIssue } from '../../game-session/models/interface/colony-issue';
+import type { JournalEntry } from '../../game-session/models/interface/journal-entry';
+import { isResearchId, technology } from '../../research/domain/research-catalogue';
+import { EMPTY_RESEARCH } from '../../research/models/class/research-constants';
+import type { ResearchId } from '../../research/models/interface/research-id';
+import type { ResearchState } from '../../research/models/interface/research-state';
 
 function invalid(path: string, reason: string): never {
   throw new Error(`Сохранение: ${path} — ${reason}.`);
@@ -230,7 +236,7 @@ function readColony(
     if (
       !base?.completed ||
       building.startedAt <
-        Math.ceil(base.completesAt / ColonySimulation.PRODUCTION_INTERVAL_MS) * ColonySimulation.PRODUCTION_INTERVAL_MS
+        Math.ceil(base.completesAt / PRODUCTION_INTERVAL_MS) * PRODUCTION_INTERVAL_MS
     )
       invalid(`${path}.buildings`, 'здания требуют ранее завершённую главную базу');
   }
@@ -287,7 +293,7 @@ function readJournal(input: unknown, gameTime: number, colonyIds: Set<string>, n
       const issuePath = `${path}.issue`;
       const issue = record(field(value, 'issue', path), issuePath);
       const code = field(issue, 'code', issuePath);
-      if (code === 'understaffed' || code === 'disabled' || code === 'financially-disabled') {
+      if (code === 'understaffed' || code === 'no-energy' || code === 'disabled' || code === 'financially-disabled') {
         if (code === 'financially-disabled' && kind === 'problem-started')
           invalid(`${issuePath}.code`, 'финансовое отключение должно быть отдельной записью');
         return { ...common, kind, issue: { code, ...readJournalBuilding(issue, issuePath, nextBuildingId) } };
@@ -306,6 +312,58 @@ function readJournalBuilding(value: Record<string, unknown>, path: string, nextB
   return { buildingId, buildingType: readBuildingType(field(value, 'buildingType', path), `${path}.buildingType`) };
 }
 
+function readResearch(input: unknown, colonies: readonly SavedColony[], gameTime: number): ResearchState {
+  const value = record(input, 'research');
+  const readId = (id: unknown, path: string) => {
+    if (!isResearchId(id) || !technology(id).research) invalid(path, 'неизвестная или недоступная технология');
+    return id;
+  };
+  const completed = Array.from(array(field(value, 'completed', 'research'), 'research.completed'), (id, index) =>
+    readId(id, `research.completed[${index}]`));
+  const completedIds = new Set(completed);
+  if (completed.length !== completedIds.size || completed.some((id) => technology(id).requires.some(
+    (required) => !completedIds.has(required),
+  ))) invalid('research.completed', 'дубликат или не выполнены условия открытия');
+
+  const labs = new Map(colonies.flatMap((colony) => colony.buildings
+    .filter((building) => building.type === BuildingType.ResearchLab && building.completed)
+    .map((building) => [building.id, building] as const)));
+  const assigned = new Set<number>();
+  const projectsSeen = new Set<ResearchId>();
+  const projects = Array.from(array(field(value, 'projects', 'research'), 'research.projects'), (item, index) => {
+    const path = `research.projects[${index}]`;
+    const project = record(item, path);
+    const technologyId = readId(field(project, 'technologyId', path), `${path}.technologyId`);
+    const definition = technology(technologyId);
+    if (projectsSeen.has(technologyId) || completedIds.has(technologyId) ||
+      definition.requires.some((id) => !completedIds.has(id)))
+      invalid(`${path}.technologyId`, 'дубликат, технология завершена или не выполнены условия открытия');
+    projectsSeen.add(technologyId);
+    const progress = number(field(project, 'progress', path), `${path}.progress`);
+    if (!definition.research || progress >= definition.research.seconds * 1000)
+      invalid(`${path}.progress`, 'проект уже завершён');
+    const assignments = Array.from(array(field(project, 'labs', path), `${path}.labs`), (entry, labIndex) => {
+      const labPath = `${path}.labs[${labIndex}]`;
+      const assignment = record(entry, labPath);
+      const labId = integer(field(assignment, 'labId', labPath), `${labPath}.labId`, 1);
+      const lab = labs.get(labId);
+      if (!lab || assigned.has(labId)) invalid(`${labPath}.labId`, 'лаборатория не построена или уже назначена');
+      assigned.add(labId);
+      const startedAt = number(field(assignment, 'startedAt', labPath), `${labPath}.startedAt`, lab.completesAt, gameTime);
+      const paidPath = `${labPath}.paid`;
+      const paid = record(field(assignment, 'paid', labPath), paidPath);
+      return { labId, startedAt, paid: {
+        minerals: integer(field(paid, 'minerals', paidPath), `${paidPath}.minerals`, 1),
+        water: integer(field(paid, 'water', paidPath), `${paidPath}.water`, 1),
+        gas: integer(field(paid, 'gas', paidPath), `${paidPath}.gas`, 1),
+      } };
+    });
+    if (!progress && !assignments.length) invalid(path, 'у проекта нет прогресса или лабораторий');
+    return { technologyId, progress, labs: assignments };
+  });
+  return { completed, projects };
+}
+
 function readSnapshot(value: Record<string, unknown>, version: number): GameSave {
   const savedAt = text(field(value, 'savedAt'), 'savedAt');
   const date = new Date(savedAt);
@@ -314,9 +372,9 @@ function readSnapshot(value: Record<string, unknown>, version: number): GameSave
   const gameTime = number(field(value, 'gameTime'), 'gameTime');
   const lastTick = integer(field(value, 'lastProductionTick'), 'lastProductionTick');
   if (
-    lastTick % ColonySimulation.PRODUCTION_INTERVAL_MS !== 0 ||
+    lastTick % PRODUCTION_INTERVAL_MS !== 0 ||
     gameTime < lastTick ||
-    gameTime - lastTick >= ColonySimulation.PRODUCTION_INTERVAL_MS
+    gameTime - lastTick >= PRODUCTION_INTERVAL_MS
   )
     invalid('lastProductionTick', 'граница шага не согласована с игровым временем');
   const planets = Array.from(array(field(value, 'planets'), 'planets'), (planet, index) =>
@@ -356,6 +414,7 @@ function readSnapshot(value: Record<string, unknown>, version: number): GameSave
     planets,
     colonies,
     journal: version < 7 ? [] : readJournal(field(value, 'journal'), gameTime, colonyIds, nextBuildingId),
+    research: version < 8 ? EMPTY_RESEARCH : readResearch(field(value, 'research'), colonies, gameTime),
     nextBuildingId,
     manualPaused: boolean(field(value, 'manualPaused'), 'manualPaused'),
   };
@@ -380,6 +439,7 @@ export function readGameSave(input: unknown): GameSave {
     case 4:
     case 5:
     case 6:
+    case 7:
     case GAME_SAVE_VERSION:
       return readSnapshot(value, version);
     default:

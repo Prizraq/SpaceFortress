@@ -1,17 +1,9 @@
 import { Injectable } from '@angular/core';
 import { Application, Circle, Container, Graphics, Sprite, Text, Texture, Ticker } from 'pixi.js';
 import { Planet } from '../../shared/models/interface/planet';
-import { createPlanetPixels } from './planet-texture';
-import { createSunPixels } from './sun-texture';
-
-interface PlanetView {
-  data: Planet;
-  container: Container;
-  label: Text;
-  reticle: Graphics;
-  orbitRadius: number;
-  angle: number;
-}
+import { createPlanetPixels } from '../helpers/planet-texture';
+import { createSunPixels } from '../helpers/sun-texture';
+import type { PlanetView } from '../models/interface/planet-view';
 
 @Injectable()
 export class SolarSystemRendererService {

@@ -4,13 +4,14 @@ import { BuildingType } from '../../planet/models/enum/building-type';
 import { WorkerPriority } from '../../planet/models/enum/worker-priority';
 import { TaxRate } from '../../planet/models/enum/tax-rate';
 import { JournalEntry } from '../../game-session/models/interface/journal-entry';
-import { NEUTRAL_SATISFACTION } from '../../planet/models/interface/colony-satisfaction-state';
+import { NEUTRAL_SATISFACTION } from '../../planet/models/class/colony-constants';
 import * as GameSaveValidation from './game-save-validation';
 
 function validSave() {
   return {
-    version: 7,
+    version: 8,
     journal: [],
+    research: { completed: [], projects: [] },
     savedAt: '2030-01-01T00:00:00.000Z',
     gameTime: 101000,
     lastProductionTick: 100000,
@@ -84,9 +85,10 @@ describe('game save validation', () => {
     });
   });
 
-  it('preserves exact cents and the historical unpaid step in v7', () => {
+  it('preserves exact cents and the historical unpaid step on v7 migration', () => {
     const source = { ...validSave(), creditRemainder: 25, maintenanceShortfall: 110 };
-    expect(GameSaveValidation.readGameSave(JSON.stringify(source))).toEqual(source);
+    const { research, ...legacy } = source;
+    expect(GameSaveValidation.readGameSave({ ...legacy, version: 7 })).toEqual({ ...source, research });
   });
 
   it('retains historical building entries even when the building no longer exists', () => {
@@ -95,6 +97,20 @@ describe('game save validation', () => {
       buildingId: 2, buildingType: BuildingType.Water,
     };
     expect(GameSaveValidation.readGameSave({ ...validSave(), journal: [entry] }).journal).toEqual([entry]);
+  });
+
+  it('rejects a laboratory assigned twice or a project without its prerequisites', () => {
+    const source = validSave();
+    const lab = source.colonies[0].buildings[1];
+    Object.assign(lab, { type: BuildingType.ResearchLab, completed: true, completesAt: 100000 });
+    const assignment = { labId: lab.id, startedAt: 100000, paid: { minerals: 20, water: 15, gas: 10 } };
+    const project = { technologyId: 'water-recycling', progress: 0, labs: [assignment] };
+    expect(() => GameSaveValidation.readGameSave({
+      ...source, research: { completed: [], projects: [project, { ...project, technologyId: 'precision-mining' }] },
+    })).toThrow('research.projects[1].labs[0].labId');
+    expect(() => GameSaveValidation.readGameSave({
+      ...source, research: { completed: [], projects: [{ ...project, technologyId: 'closed-farming' }] },
+    })).toThrow('research.projects[0].technologyId');
   });
 
   it.each([

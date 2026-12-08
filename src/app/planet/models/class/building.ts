@@ -1,3 +1,4 @@
+import { adjustExtraction } from '../../helpers/adjust-extraction';
 import { BuildingStatus } from '../enum/building-status';
 import { BuildingType } from '../enum/building-type';
 import { ProducedResource } from '../enum/produced-resource';
@@ -90,13 +91,4 @@ export abstract class Building implements BuildingDefinition {
     stocks.food = Math.round(stocks.food * 10) / 10;
     return BuildingStatus.Working;
   }
-  }
-
-  function adjustExtraction(amount: number, delta: number): number {
-    const tenths = Math.round(amount * 10);
-    const deltaTenths = Math.round(delta * 10);
-    // Older snapshots may have reserves or stockpiles off the tenths grid.
-    return tenths / 10 === amount && deltaTenths / 10 === delta
-      ? (tenths + deltaTenths) / 10
-      : amount + delta;
-  }
+}

@@ -1,10 +1,23 @@
+import { Grid, defineHex, rectangle } from 'honeycomb-grid';
 import { describe, expect, it } from 'vitest';
-import { PlanetService } from '../../../shared/services/planet.service';
+import { PlanetService } from '../../shared/services/planet.service';
 import { createSurfacePixels } from './surface-texture';
-import { MAP_VERTICAL_SCALE, createHexMap } from './hex-map';
+import { createHexMap } from './hex-map';
+import { MAP_VERTICAL_SCALE } from '../models/class/planet-map-constants';
 
 describe('Planet surface terrain', () => {
   const planets = new PlanetService().getPlanets();
+
+  it('preserves saved tile IDs and positions from the original grid traversal', () => {
+    const side = 9;
+    const Hex = defineHex({ dimensions: 30, origin: 'topLeft' });
+    const original = new Grid(Hex, rectangle({ width: side, height: side }));
+    const byId = [...createHexMap(side).tiles].sort((a, b) => a.id - b.id);
+
+    expect(byId.map(({ id, x, y }) => ({ id, x, y }))).toEqual(
+      Array.from(original, ({ x, y }, id) => ({ id, x: x + 16, y: (y + 16) * 0.75 })),
+    );
+  });
 
   it('keeps terrain stable across repeated visits and renaming, but distinct for different ids', () => {
     const planet = planets[1];

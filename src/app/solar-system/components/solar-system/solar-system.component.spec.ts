@@ -82,7 +82,10 @@ describe('SolarSystemComponent', () => {
     toggle.click();
     fixture.detectChanges();
     root.querySelector<HTMLButtonElement>('#colony-advisor-tab')!
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('#colony-research-tab')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     fixture.detectChanges();
     expect(summary.hidden).toBe(false);
     expect(summary.querySelector('[data-financial-credits]')?.textContent?.trim()).toBe('1602');

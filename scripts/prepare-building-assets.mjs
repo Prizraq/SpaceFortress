@@ -1,4 +1,5 @@
 import { mkdir } from 'node:fs/promises';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
@@ -13,10 +14,16 @@ const filenames = [
   'ResidentialHabitat.png',
   'Farm.png',
 ];
+const sources = [
+  ...filenames.map((filename) => new URL(filename, sourceDirectory)),
+  new URL('../SpaceFortressAssets2/ScienseLaboratory.png', import.meta.url),
+];
 
 await mkdir(outputDirectory, { recursive: true });
-for (const filename of filenames) {
-  const { data, info } = await sharp(fileURLToPath(new URL(filename, sourceDirectory)))
+for (const source of sources) {
+  const sourcePath = fileURLToPath(source);
+  const filename = basename(sourcePath);
+  const { data, info } = await sharp(sourcePath)
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });

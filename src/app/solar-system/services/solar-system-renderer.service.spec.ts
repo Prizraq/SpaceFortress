@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Application as PixiApplication, Circle, Sprite, Text, Texture } from 'pixi.js';
 import { SolarSystemRendererService } from './solar-system-renderer.service';
 import { PlanetService } from '../../shared/services/planet.service';
-import { createPlanetPixels } from './planet-texture';
-import { createSunPixels } from './sun-texture';
+import { createPlanetPixels } from '../helpers/planet-texture';
+import { createSunPixels } from '../helpers/sun-texture';
 
 const mocks = vi.hoisted(() => ({
   applications: [] as PixiApplication[],

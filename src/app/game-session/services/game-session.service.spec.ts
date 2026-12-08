@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as BuildingCatalogue from '../../planet/domain/building-catalogue';
+import * as BuildingCatalogue from '../../planet/models/class/building-constants';
 import * as BuildingRules from '../../planet/domain/building-rules';
 import * as ColonyWorkforce from '../../planet/domain/colony-workforce';
+import { ENERGY_SCALE, NEUTRAL_SATISFACTION } from '../../planet/models/class/colony-constants';
 import * as ColonySatisfaction from '../../planet/domain/colony-satisfaction';
 import * as ColonyDiagnostics from '../../planet/domain/colony-diagnostics';
 import * as DemolitionRules from '../../planet/domain/demolition-rules';
@@ -15,10 +16,11 @@ import { DemolitionError } from '../../planet/models/enum/demolition-error';
 import { WorkerPriority } from '../../planet/models/enum/worker-priority';
 import { TaxRate } from '../../planet/models/enum/tax-rate';
 import { Colony } from '../../planet/models/interface/colony';
-import { NEUTRAL_SATISFACTION } from '../../planet/models/interface/colony-satisfaction-state';
 import { GameSave } from '../../game-save/models/interface/game-save';
 import { GameSessionService } from './game-session.service';
 import { PlanetService } from '../../shared/services/planet.service';
+import { advanceResearch, assignLab, estimateSeconds, laboratories, researchRate } from '../../research/domain/research-rules';
+import { EMPTY_RESEARCH } from '../../research/models/class/research-constants';
 
 describe('GameSessionService and simulation', () => {
   let service: GameSessionService;
@@ -82,7 +84,7 @@ describe('GameSessionService and simulation', () => {
     service.restoreSave(JSON.stringify(legacy));
     service.setSystemPaused(false);
     expect(service.createSave(date)).toMatchObject({
-      version: 7, credits: 150, creditRemainder: 0, gameTime: 7000, lastProductionTick: 6000,
+      version: 8, credits: 150, creditRemainder: 0, gameTime: 7000, lastProductionTick: 6000,
     });
     expect(service.build(planet, BuildingType.Power, 1)).toBeNull();
     expect(service.credits()).toBe(50);
@@ -149,6 +151,160 @@ describe('GameSessionService and simulation', () => {
     expect(service.credits()).toBe(2);
     expect(service.finances()).toMatchObject({ income: 30, maintenance: 0, balance: 30 });
     expect(service.colonies()[planet.id].buildings[1].disabledByFinance).toBe(false);
+  });
+
+  it('builds and saves a research lab with a persistent 20-energy reservation', () => {
+    const planet = planets()[1];
+    service.openPlanet(planet);
+    const colony = () => service.colonies()[planet.id];
+    const lab = () => colony().buildings.find((building) => building.type === BuildingType.ResearchLab)!;
+    const build = (type: BuildingType, tile: number, duration: number) => {
+      expect(service.build(planet, type, tile)).toBeNull();
+      vi.advanceTimersByTime(duration);
+    };
+
+    build(BuildingType.Base, 0, 4000);
+    build(BuildingType.Power, 1, 4000);
+    build(BuildingType.Housing, 2, 6000);
+    expect(service.build(planet, BuildingType.ResearchLab, 4)).toBe(BuildError.Energy);
+    vi.advanceTimersByTime(14000);
+    build(BuildingType.Power, 3, 4000);
+
+    const before = colony().stocks;
+    const credits = service.credits();
+    expect(service.build(planet, BuildingType.ResearchLab, 4)).toBeNull();
+    expect(colony().stocks).toMatchObject({
+      energy: before.energy - 20,
+      minerals: before.minerals - 60,
+      water: before.water - 20,
+      gas: before.gas - 35,
+    });
+    expect(service.credits()).toBeCloseTo(credits - 280);
+    expect(lab().status).toBe(BuildingStatus.Construction);
+
+    vi.advanceTimersByTime(10000);
+    expect(lab().status).toBe(BuildingStatus.Working);
+    expect(colony().stocks.energy).toBe(before.energy - 20);
+
+    service.restoreSave(JSON.stringify(service.createSave(new Date())));
+    expect(lab()).toMatchObject({ tile: 4, completed: true, status: BuildingStatus.Working });
+    expect(colony().stocks.energy).toBe(before.energy - 20);
+
+    const station = colony().buildings.find((building) => building.tile === 3)!;
+    expect(service.toggleBuilding(planet, station.id)).toBeNull();
+    expect(lab().status).toBe(BuildingStatus.NoEnergy);
+    expect(service.toggleBuilding(planet, station.id)).toBeNull();
+    expect(lab().status).toBe(BuildingStatus.Working);
+  });
+
+  it('runs parallel research, joins across colonies, refunds one assignment, and applies the completed technology globally', () => {
+    const known = planets().slice(0, 2);
+    for (const planet of known) service.openPlanet(planet);
+    const date = new Date('2030-01-01T00:00:00.000Z');
+    const seed = service.createSave(date);
+    service.restoreSave({
+      ...seed, gameTime: 10000, lastProductionTick: 10000, nextBuildingId: 13,
+      colonies: seed.colonies.map((colony, index) => ({
+        ...colony,
+        stocks: { minerals: 500, water: 500, food: 500, gas: 500, population: 25 },
+        buildings: [BuildingType.Base, BuildingType.Housing, BuildingType.Power, BuildingType.Power,
+          BuildingType.ResearchLab, BuildingType.Water].map((type, tile) => ({
+          ...completedColony(type).buildings[0], id: index * 6 + tile + 1, tile,
+          startedAt: tile === 0 ? 0 : 4000, completesAt: tile === 0 ? 4000 : 10000,
+          disabledByFinance: false,
+        })),
+      })),
+    });
+    const [first, second] = known;
+    const stocks = (index: number) => service.colonies()[known[index].id].stocks;
+    const waterStation = service.definition(BuildingType.Water);
+    const originalYield = known.map((planet) => service.yieldFor(planet, waterStation));
+
+    expect(service.startResearch('closed-farming', 5)).toContain('необходимые исследования');
+    expect(service.startResearch('spaceport', 5)).toContain('ещё не реализована');
+    expect(stocks(0).minerals).toBe(500);
+    expect(service.startResearch('water-recycling', 5)).toBeNull();
+    expect(stocks(0)).toMatchObject({ minerals: 480, water: 485, gas: 490 });
+    expect(stocks(1)).toMatchObject({ minerals: 500, water: 500, gas: 500 });
+    expect(service.startResearch('precision-mining', 11)).toBeNull();
+    expect(service.research().projects.map((project) => project.technologyId)).toEqual([
+      'water-recycling', 'precision-mining',
+    ]);
+    expect(service.startResearch('water-recycling', 11)).toContain('уже занята');
+    expect(service.stopResearch(11)).toBeNull();
+    expect(stocks(1)).toMatchObject({ minerals: 500, water: 500, gas: 500 });
+    expect(service.startResearch('water-recycling', 11)).toBeNull();
+    expect(estimateSeconds('water-recycling', service.research().projects[0], service.laboratories())).toBe(34);
+    expect(service.demolitionProblem(first, 5)).toBe(DemolitionError.ResearchActive);
+
+    vi.advanceTimersByTime(10000);
+    expect(service.research().projects[0].progress).toBe(18000);
+    service.setManualPaused(true);
+    vi.advanceTimersByTime(20000);
+    expect(service.research().projects[0].progress).toBe(18000);
+    service.setManualPaused(false);
+    const snapshot = service.createSave(date);
+    service.restoreSave(JSON.stringify(snapshot));
+    expect(service.research()).toEqual(snapshot.research);
+
+    const before = stocks(1);
+    expect(service.stopResearch(11)).toBeNull();
+    expect(stocks(1).minerals - before.minerals).toBe(14);
+    expect(stocks(1).water - before.water).toBeCloseTo(10.5);
+    expect(stocks(1).gas - before.gas).toBe(7);
+    expect(service.research().projects[0].labs.map((lab) => lab.labId)).toEqual([5]);
+
+    vi.advanceTimersByTime(42000);
+    expect(service.research()).toEqual({ completed: ['water-recycling'], projects: [] });
+    expect(known.map((planet) => service.yieldFor(planet, waterStation))).toEqual(
+      originalYield.map((value) => value * 1.2),
+    );
+    const terra = service.colonies()[second.id];
+    expect(ColonySimulation.waterEconomy(terra).production).toBeCloseTo(
+      waterStation.yieldFor(second) * 1.2 + 0.5, 1,
+    );
+    expect(service.startResearch('closed-farming', 5)).toBeNull();
+  });
+
+  it('pauses research without power and resumes at half speed with half the lab staff', () => {
+    const initial = completedColony(BuildingType.Base, BuildingType.Power, BuildingType.ResearchLab);
+    const colony = { ...initial, stocks: { ...initial.stocks, population: 14 } };
+    const cost = { minerals: 20, water: 15, gas: 10 };
+    const project = assignLab(EMPTY_RESEARCH, 'water-recycling', 2, cost, 0);
+    const started = advanceResearch(project, [colony], 2000, 2000);
+    expect(started.projects[0].progress).toBe(2000);
+
+    const unpowered = {
+      ...colony,
+      buildings: colony.buildings.map((building) =>
+        building.type === BuildingType.Power ? { ...building, enabled: false } : building),
+    };
+    expect(laboratories([unpowered])[0].status).toBe(BuildingStatus.NoEnergy);
+    const paused = advanceResearch(started, [unpowered], 4000, 2000);
+    expect(paused.projects[0].progress).toBe(2000);
+
+    const halfStaffed = { ...colony, stocks: { ...colony.stocks, population: 10 } };
+    const resumed = advanceResearch(paused, [halfStaffed], 6000, 2000);
+    expect(resumed.projects[0].progress).toBe(3000);
+  });
+
+  it('adds local adjacency bonuses without backdating the same-project bonus to before a lab joined', () => {
+    const initial = completedColony(BuildingType.Base, BuildingType.Power, BuildingType.Power,
+      BuildingType.Power, BuildingType.ResearchLab, BuildingType.ResearchLab);
+    const colony = { ...initial, stocks: { ...initial.stocks, population: 40 } };
+    const labs = laboratories([colony]);
+    const sum = (ids: number[]) => [...researchRate(labs, ids).values()].reduce((total, rate) => total + rate, 0);
+    expect(sum([4])).toBeCloseTo(1.05);
+    expect(sum([4, 5])).toBeCloseTo(2.07);
+    const cost = { minerals: 20, water: 15, gas: 10 };
+    const solo = assignLab(EMPTY_RESEARCH, 'water-recycling', 4, cost, 0);
+    const joined = assignLab(solo, 'water-recycling', 5, cost, 1000);
+    expect(advanceResearch(joined, [colony], 2000, 2000).projects[0].progress).toBeCloseTo(3120);
+    const offline = {
+      ...colony,
+      buildings: colony.buildings.map((building) => building.id === 5 ? { ...building, enabled: false } : building),
+    };
+    expect(advanceResearch(joined, [offline], 2000, 2000).projects[0].progress).toBe(2000);
   });
 
   it('demonstrates a reachable local-resource dead end after cancelling first mines in every colony', () => {
@@ -381,7 +537,7 @@ describe('GameSessionService and simulation', () => {
     vi.advanceTimersByTime(savedTime - 4000);
     const saved = service.createSave(date);
     expect(saved).toMatchObject({
-      version: 7, credits: 11, creditRemainder: 33,
+      version: 8, credits: 11, creditRemainder: 33,
       lastProductionTick: 6000, gameTime: savedTime,
     });
     expect(saved).not.toHaveProperty('finances');
@@ -1341,9 +1497,9 @@ describe('GameSessionService and simulation', () => {
     };
     colony = ColonySimulation.advanceColony(colony, 86000);
     expect(colony.stocks.population).toBe(25);
-    expect(colony.stocks.populationCapacity).toBe(45);
+    expect(colony.stocks.populationCapacity).toBe(47);
     for (let now = 88000; now <= 140000; now += 2000) colony = ColonySimulation.advanceColony(colony, now);
-    expect(colony.stocks.population).toBe(45);
+    expect(colony.stocks.population).toBe(47);
   });
 
   it('supplies residents before mines, loses a resident on shortage, and resumes when supplied', () => {
@@ -1544,7 +1700,7 @@ describe('GameSessionService and simulation', () => {
     expect(service.colonies()[planet.id].stocks.population).toBe(5);
     expect(service.build(planet, BuildingType.Housing, 3)).toBeNull();
     vi.advanceTimersByTime(6000);
-    expect(service.colonies()[planet.id].stocks.populationCapacity).toBe(45);
+    expect(service.colonies()[planet.id].stocks.populationCapacity).toBe(47);
     expect(service.colonies()[planet.id].stocks.population).toBe(5);
     expect(service.colonies()[planet.id].stocks.food).toBe(0);
   });
@@ -1937,7 +2093,8 @@ describe('GameSessionService and simulation', () => {
     const save = service.createSave(new Date('2030-01-02T03:04:05.000Z'));
 
     expect(save).toEqual({
-      version: 7,
+      version: 8,
+      research: { completed: [], projects: [] },
       journal: [{
         gameTime: 4000, planetId: planet.id, kind: 'construction-completed',
         buildingId: 1, buildingType: BuildingType.Base,
@@ -2750,6 +2907,186 @@ describe('GameSessionService and simulation', () => {
     expect(BuildingRules.buildProblem(short, 2000, BuildingCatalogue.BUILDINGS_BY_TYPE[BuildingType.Gas])).toBeNull();
   });
 
+  it.each([
+    { count: 1, population: 6, base: 16, bonus: 0 },
+    { count: 2, population: 12, base: 32, bonus: 1152 },
+    { count: 2, population: 9, base: 24, bonus: 576 },
+    { count: 3, population: 18, base: 48, bonus: 3456 },
+    { count: 3, population: 15, base: 40, bonus: 2304 },
+    { count: 5, population: 30, base: 80, bonus: 8640 },
+  ])('uses the exact cluster bonus for $count stations and $population residents', ({
+    count, population, base, bonus,
+  }) => {
+    const colony = completedColony(...Array<BuildingType>(count).fill(BuildingType.Power));
+    colony.stocks.population = population;
+    // Staff the middle of the three-station chain last.
+    const buildings = colony.buildings.map((building) => ({
+      ...building,
+      workerPriority: building.tile === 1 && count === 3 ? WorkerPriority.Low : WorkerPriority.Normal,
+    }));
+    const workforce = ColonyWorkforce.colonyWorkforce({ ...colony, buildings });
+    expect(workforce.power.base).toBe(BigInt(base) * ENERGY_SCALE);
+    expect(workforce.power.bonus).toBe(BigInt(bonus));
+    expect(workforce.power.stations.get(0)?.tiles).toEqual(buildings.map(({ tile }) => tile));
+    const reversed = ColonyWorkforce.colonyWorkforce({ ...colony, buildings: [...buildings].reverse() });
+    expect(reversed.power).toEqual(workforce.power);
+  });
+
+  it('does not connect stations across a row boundary or through a building under construction', () => {
+    const colony = completedColony(BuildingType.Power, BuildingType.Power, BuildingType.Power);
+    colony.stocks.population = 18;
+    const lastInRow = ColonySimulation.gridSize(colony.planet.radius) - 1;
+    const workforce = ColonyWorkforce.colonyWorkforce({
+      ...colony,
+      buildings: colony.buildings.map((building, index) => ({
+        ...building, tile: lastInRow + index, completed: index !== 2,
+      })),
+    });
+    expect(workforce.power.bonus).toBe(0n);
+    expect(workforce.power.stations.get(0)?.tiles).toEqual([lastInRow]);
+    expect(workforce.power.stations.get(2)?.reason).toBe('construction');
+  });
+
+  it('accepts a building at an exact energy threshold but not after a worker leaves the cluster', () => {
+    const colony = completedColony(
+      BuildingType.Base, BuildingType.Power, BuildingType.Power, BuildingType.Power,
+      BuildingType.Housing, BuildingType.Housing, BuildingType.Housing, BuildingType.Housing,
+      BuildingType.Farm,
+    );
+    colony.stocks.population = 14;
+    const water = BuildingCatalogue.BUILDINGS_BY_TYPE[BuildingType.Water];
+    expect(ColonyWorkforce.colonyWorkforce(colony).energyUnits).toBe(5n * ENERGY_SCALE);
+    expect(BuildingRules.buildProblem(colony, 2000, water)).toBeNull();
+    const short = { ...colony, stocks: { ...colony.stocks, population: 13 } };
+    expect(BuildingRules.buildProblem(short, 2000, water)).toBe(BuildError.Energy);
+  });
+
+  it('sheds and restores a consumer when a station breaks a chain that cannot be demolished', () => {
+    const colony = completedColony(
+      BuildingType.Base, BuildingType.Power, BuildingType.Power, BuildingType.Power,
+      BuildingType.Housing, BuildingType.Housing, BuildingType.Housing,
+      BuildingType.Housing, BuildingType.Housing, BuildingType.Farm, BuildingType.Water,
+    );
+    colony.stocks.population = 25;
+    const bridge = colony.buildings[2];
+    const consumer = colony.buildings[10];
+    const connected = ColonySimulation.recalculateColonyWorkforce(colony);
+    expect(connected.stocks.energy).toBe(2.8);
+    expect(connected.buildings[10].status).toBe(BuildingStatus.Working);
+    expect(DemolitionRules.demolitionProblem(connected, bridge.id)).toBe(DemolitionError.Energy);
+    const disconnected = ColonySimulation.recalculateColonyWorkforce({
+      ...connected,
+      buildings: connected.buildings.map((building) =>
+        building.id === bridge.id ? { ...building, enabled: false } : building,
+      ),
+    });
+    expect(disconnected.stocks.energy).toBe(-18);
+    expect(disconnected.buildings.find(({ id }) => id === consumer.id)?.status).toBe(BuildingStatus.NoEnergy);
+    const restored = ColonySimulation.recalculateColonyWorkforce({
+      ...disconnected,
+      buildings: disconnected.buildings.map((building) =>
+        building.id === bridge.id ? { ...building, enabled: true } : building,
+      ),
+    });
+    expect(restored.buildings[10].status).toBe(BuildingStatus.Working);
+  });
+
+  it('updates cluster power on session actions and records real power transitions once, including across reload', () => {
+    const planet = planets()[1];
+    const date = new Date();
+    const types = [
+      BuildingType.Base, BuildingType.Power, BuildingType.Power,
+      BuildingType.Housing, BuildingType.Housing, BuildingType.Housing,
+      BuildingType.Housing, BuildingType.Housing, BuildingType.Farm, BuildingType.Water,
+    ];
+    const bridgeId = types.length + 1;
+    const consumerId = types.length;
+    const seed: GameSave = {
+      ...service.createSave(date),
+      gameTime: 10000,
+      lastProductionTick: 10000,
+      nextBuildingId: bridgeId,
+      colonies: [{
+        planetId: planet.id,
+        taxRate: TaxRate.Normal,
+        growthHalfStep: false,
+        satisfaction: NEUTRAL_SATISFACTION,
+        stocks: { population: 27, water: 160, food: 100, minerals: 240, gas: 120 },
+        deposits: { minerals: 1000, gas: 1000 },
+        buildings: types.map((type, index) => ({
+          id: index + 1, tile: index < 2 ? index : index + 1, type,
+          startedAt: index === 0 ? 0 : 4000, completesAt: index === 0 ? 4000 : 10000,
+          completed: true, enabled: true,
+          disabledByFinance: false, workerPriority: WorkerPriority.Normal,
+        })),
+      }],
+    };
+    const colony = () => service.colonies()[planet.id];
+    const power = () => ColonyWorkforce.colonyWorkforce(colony()).power;
+    const consumer = () => colony().buildings.find(({ id }) => id === consumerId);
+    const transitions = () => service.journal().flatMap((entry) =>
+      'issue' in entry && entry.issue.code === 'no-energy' &&
+      entry.issue.buildingId === consumerId ? [entry.kind] : [],
+    );
+    const advisor = () => ColonyDiagnostics.inspectColony(colony()).problems;
+    const warning = { kind: 'no-energy', buildingId: consumerId, buildingType: BuildingType.Water };
+
+    service.restoreSave(seed);
+    expect(colony().stocks.energy).toBe(-18);
+    expect(advisor()).toContainEqual(warning);
+    expect(transitions()).toEqual([]);
+    expect(service.build(planet, BuildingType.Power, 2)).toBeNull();
+    expect(power().stations.get(bridgeId)?.reason).toBe('construction');
+    expect(colony().stocks.energy).toBe(-18);
+    vi.advanceTimersByTime(4000);
+    expect(ColonyWorkforce.colonyWorkforce(colony()).baseCapacity).toBe(58n * ENERGY_SCALE);
+    expect(colony().stocks.energy).toBe(2.8);
+    expect(consumer()?.status).not.toBe(BuildingStatus.NoEnergy);
+    expect(advisor()).not.toContainEqual(warning);
+    expect(transitions()).toEqual(['problem-resolved']);
+
+    const before = colony();
+    expect(service.demolish(planet, bridgeId)).toBe(DemolitionError.Energy);
+    expect(colony()).toBe(before);
+    expect(service.toggleBuilding(planet, bridgeId)).toBeNull();
+    expect(power().bonus).toBe(0n);
+    expect(consumer()?.status).toBe(BuildingStatus.NoEnergy);
+    expect(advisor()).toContainEqual(warning);
+    vi.advanceTimersByTime(2000);
+    expect(transitions()).toEqual(['problem-resolved', 'problem-started']);
+
+    service.restoreSave(JSON.stringify(service.createSave(date)));
+    expect(consumer()?.status).toBe(BuildingStatus.NoEnergy);
+    expect(transitions()).toEqual(['problem-resolved', 'problem-started']);
+    expect(service.toggleBuilding(planet, bridgeId)).toBeNull();
+    expect(advisor()).not.toContainEqual(warning);
+    expect(transitions()).toEqual(['problem-resolved', 'problem-started', 'problem-resolved']);
+
+    const online = service.createSave(date);
+    service.restoreSave({
+      ...online, colonies: online.colonies.map((saved) => ({
+        ...saved, satisfaction: NEUTRAL_SATISFACTION, stocks: { ...saved.stocks, population: 26 },
+      })),
+    });
+    expect(colony().stocks.energy).toBeLessThan(0);
+    expect(consumer()?.status).toBe(BuildingStatus.NoEnergy);
+    expect(service.setWorkerPriority(planet, bridgeId, WorkerPriority.High)).toBeNull();
+    expect(colony().stocks.energy).toBe(2.8);
+    expect(consumer()?.status).not.toBe(BuildingStatus.NoEnergy);
+    expect(service.setWorkerPriority(planet, bridgeId, WorkerPriority.Normal)).toBeNull();
+    expect(consumer()?.status).toBe(BuildingStatus.NoEnergy);
+    vi.advanceTimersByTime(2000);
+    expect(colony().stocks.population).toBe(27);
+    expect(colony().stocks.energy).toBe(2.8);
+    expect(consumer()?.status).not.toBe(BuildingStatus.NoEnergy);
+
+    expect(service.demolish(planet, 4)).toBeNull();
+    expect(service.demolish(planet, 5)).toBeNull();
+    expect(service.demolish(planet, bridgeId)).toBeNull();
+    expect(power().bonus).toBe(0n);
+    expect(colony().stocks.energy).toBe(2);
+  });
+
   it('projects partial farm output consistently and keeps base supplies independent of workers', () => {
     const colony = completedColony(BuildingType.Base, BuildingType.Farm);
     colony.stocks.population = 1;
@@ -2771,6 +3108,137 @@ describe('GameSessionService and simulation', () => {
         2000,
       ).stocks.food,
     ).toBe(102.5);
+  });
+
+  it('boosts adjacent powered farms without extra water and stops production when water runs out', () => {
+    const adjacent = completedColony(BuildingType.Base, BuildingType.Farm, BuildingType.Farm);
+    adjacent.stocks.population = 12;
+    adjacent.stocks.populationCapacity = 12;
+    const distant = {
+      ...adjacent, buildings: adjacent.buildings.map((building) =>
+        building.id === 2 ? { ...building, tile: 4 } : building,
+      ),
+    };
+    expect(ColonySimulation.foodEconomy(adjacent).production).toBe(9.4);
+    expect(ColonySimulation.foodEconomy(distant).production).toBe(9);
+    const boosted = ColonySimulation.advanceColony(adjacent, 2000);
+    const ordinary = ColonySimulation.advanceColony(distant, 2000);
+    expect(boosted.stocks.water).toBe(ordinary.stocks.water);
+    expect(boosted.stocks.energy).toBe(ordinary.stocks.energy);
+    expect(boosted.stocks.food - ordinary.stocks.food).toBeCloseTo(0.4);
+    const dry = { ...adjacent, stocks: { ...adjacent.stocks, water: 0 } };
+    expect(ColonySimulation.foodEconomy(dry).production).toBe(1);
+    const partial = { ...adjacent, stocks: { ...adjacent.stocks, population: 9 } };
+    expect(ColonySimulation.foodEconomy(partial).production).toBe(7.2);
+    const unpowered = {
+      ...adjacent,
+      stocks: { ...adjacent.stocks, population: 18, populationCapacity: 18 },
+      buildings: [...adjacent.buildings, { ...adjacent.buildings[1], id: 3, tile: 3 }],
+    };
+    expect(ColonySimulation.foodEconomy(unpowered).production).toBe(9.4);
+    const result = ColonySimulation.advanceColony(unpowered, 2000);
+    expect(result.buildings[3].status).toBe(BuildingStatus.NoEnergy);
+  });
+
+  it.each([
+    { type: BuildingType.Minerals, resource: 'minerals', regular: 22, boosted: 23.2, partial: 17.1, limited: 11.2 },
+    { type: BuildingType.Gas, resource: 'gas', regular: 10, boosted: 10.6, partial: 7.7, limited: 5.2 },
+  ] as const)('boosts adjacent $resource mines without raising operating costs or exceeding reserves', ({
+    type, resource, regular, boosted, partial, limited,
+  }) => {
+    const initial = completedColony(BuildingType.Base, type, type);
+    const adjacent = { ...initial, deposits: { ...initial.deposits, [resource]: 100 } };
+    adjacent.stocks.population = 12;
+    adjacent.stocks.populationCapacity = 12;
+    const distant = {
+      ...adjacent, buildings: adjacent.buildings.map((building) =>
+        building.id === 2 ? { ...building, tile: 4 } : building,
+      ),
+    };
+    const before = ColonySimulation.advanceColony(distant, 2000);
+    const after = ColonySimulation.advanceColony(adjacent, 2000);
+    expect(100 - before.deposits[resource]).toBeCloseTo(regular);
+    expect(100 - after.deposits[resource]).toBeCloseTo(boosted);
+    expect(after.stocks.water).toBe(before.stocks.water);
+    expect(after.stocks.energy).toBe(before.stocks.energy);
+    expect(ColonySimulation.projectResourceSupply(adjacent).deposits[resource]).toBe(after.deposits[resource]);
+    const short = { ...adjacent, stocks: { ...adjacent.stocks, population: 9 } };
+    expect(100 - ColonySimulation.projectResourceSupply(short).deposits[resource]).toBeCloseTo(partial);
+
+    const depleted = ColonySimulation.advanceColony({
+      ...adjacent, deposits: { ...adjacent.deposits, [resource]: limited },
+    }, 2000);
+    expect(depleted.deposits[resource]).toBe(0);
+    expect(depleted.buildings[2].status).toBe(BuildingStatus.Depleted);
+  });
+
+  it('uses the same water cluster output in the balance and in production, even from an empty stock', () => {
+    const adjacent = completedColony(BuildingType.Base, BuildingType.Water, BuildingType.Water);
+    adjacent.stocks.population = 6;
+    adjacent.stocks.populationCapacity = 6;
+    adjacent.stocks.water = 0;
+    const distant = {
+      ...adjacent, buildings: adjacent.buildings.map((building) =>
+        building.id === 2 ? { ...building, tile: 4 } : building,
+      ),
+    };
+    expect(ColonySimulation.waterEconomy(distant).production).toBe(24.5);
+    expect(ColonySimulation.waterEconomy(adjacent).production).toBeCloseTo(25.7);
+    const result = ColonySimulation.advanceColony(adjacent, 2000);
+    expect(result.stocks.water).toBe(25.1);
+    expect(result.stocks.energy).toBe(0);
+    expect(ColonySimulation.projectResourceSupply(adjacent).water.remaining).toBe(result.stocks.water);
+
+    const short = { ...adjacent, stocks: { ...adjacent.stocks, population: 4 } };
+    expect(ColonySimulation.waterEconomy(short).production).toBeCloseTo(16.9);
+    const overloaded = {
+      ...adjacent,
+      stocks: { ...adjacent.stocks, population: 9 },
+      buildings: [...adjacent.buildings, { ...adjacent.buildings[2], id: 3, tile: 3 }],
+    };
+    expect(ColonySimulation.waterEconomy(overloaded).production).toBeCloseTo(25.7);
+    expect(ColonySimulation.advanceColony(overloaded, 2000).buildings[3].status).toBe(BuildingStatus.NoEnergy);
+  });
+
+  it('does not form mixed clusters from adjacent mineral and gas mines', () => {
+    const colony = completedColony(BuildingType.Base, BuildingType.Minerals, BuildingType.Gas);
+    colony.stocks.population = 12;
+    const { deposits } = ColonySimulation.projectResourceSupply(colony);
+    expect(colony.deposits.minerals - deposits.minerals).toBe(11);
+    expect(colony.deposits.gas - deposits.gas).toBe(5);
+  });
+
+  it('rebuilds passive housing capacity on load, adds the bonus at completion and removes it on demolition', () => {
+    const planet = planets()[1];
+    const date = new Date();
+    const seed: GameSave = {
+      ...service.createSave(date),
+      gameTime: 10000,
+      lastProductionTick: 10000,
+      nextBuildingId: 5,
+      colonies: [{
+        planetId: planet.id, taxRate: TaxRate.Normal, growthHalfStep: false,
+        satisfaction: NEUTRAL_SATISFACTION,
+        stocks: { population: 12, water: 160, food: 100, minerals: 240, gas: 120 },
+        deposits: { minerals: 1000, gas: 1000 },
+        buildings: [BuildingType.Base, BuildingType.Housing, BuildingType.Housing, BuildingType.Housing]
+          .map((type, index) => ({
+            id: index + 1, tile: index, type, enabled: true, completed: index !== 3,
+            startedAt: index === 0 ? 0 : 4000, completesAt: index === 0 ? 4000 : index === 3 ? 12000 : 10000,
+            disabledByFinance: false, workerPriority: WorkerPriority.Normal,
+          })),
+      }],
+    };
+    const colony = () => service.colonies()[planet.id];
+    service.restoreSave(seed);
+    expect(colony().stocks.populationCapacity).toBe(47);
+    expect(colony().buildings[2].status).toBe(BuildingStatus.NoEnergy);
+    vi.advanceTimersByTime(2000);
+    expect(colony().stocks.populationCapacity).toBe(71);
+    service.restoreSave(JSON.stringify(service.createSave(date)));
+    expect(colony().stocks.populationCapacity).toBe(71);
+    expect(service.demolish(planet, 3)).toBeNull();
+    expect(colony().stocks.populationCapacity).toBe(45);
   });
 
   it('scales power with staffing, sheds newest consumers, and restores them automatically', () => {

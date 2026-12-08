@@ -1,32 +1,31 @@
 import { BuildingStatus } from '../models/enum/building-status';
+import { BuildingType } from '../models/enum/building-type';
 import { ProducedResource } from '../models/enum/produced-resource';
 import { TaxRate } from '../models/enum/tax-rate';
 import { BuildingDefinition } from '../models/interface/building-definition';
 import { Colony } from '../models/interface/colony';
-import { NEUTRAL_SATISFACTION } from '../models/interface/colony-satisfaction-state';
+import { NEUTRAL_SATISFACTION } from '../models/class/colony-constants';
 import { PlanetStockpile } from '../models/interface/planet-stockpile';
 import { Planet } from '../../shared/models/interface/planet';
-import * as BuildingCatalogue from './building-catalogue';
+import * as BuildingCatalogue from '../models/class/building-constants';
 import * as ColonySatisfaction from './colony-satisfaction';
 import * as ColonyWorkforce from './colony-workforce';
+import { housingClusters, isMine, productionClusters } from './building-clusters';
 
-export const PRODUCTION_INTERVAL_MS = 2000;
+export { gridSize } from './colony-grid';
 
-export function gridSize(radius: number): number {
-  return Math.max(5, Math.min(15, Math.round(radius / 1000) + 3));
-}
-
-export function productionYield(planet: Colony['planet'], definition: BuildingDefinition): number {
-  return definition.yieldFor(planet);
+export function productionYield(planet: Colony['planet'], definition: BuildingDefinition, bonus = 0): number {
+  return definition.yieldFor(planet) * (1 + bonus / 100);
 }
 
 function productionEfficiency(
   colony: Colony, definition: BuildingDefinition, efficiency: number,
 ): number {
+  const withResearch = efficiency * (1 + (colony.researchBonuses?.[definition.type] ?? 0) / 100);
   return definition.production === ProducedResource.Minerals ||
     definition.production === ProducedResource.Gas
-    ? efficiency * ColonySatisfaction.extractionMultiplier(colony.satisfaction.current)
-    : efficiency;
+    ? withResearch * ColonySatisfaction.extractionMultiplier(colony.satisfaction.current)
+    : withResearch;
 }
 
 export function projectedProduction(
@@ -45,13 +44,14 @@ export function populationFoodDemand(population: number): number {
   return population / 5;
 }
 
-export function foodEconomy(colony: Colony) {
+export function foodEconomy(colony: Colony, workforce = ColonyWorkforce.colonyWorkforce(colony)) {
   const stocks = { ...colony.stocks };
   const { foodProduction } = runLifeSupport(
     colony,
     stocks,
     { ...colony.deposits },
     new Map<number, BuildingStatus>(),
+    workforce,
   );
   return foodBalance(colony.stocks.population, foodProduction);
 }
@@ -69,12 +69,14 @@ export function waterEconomy(colony: Colony, workforce = ColonyWorkforce.colonyW
   let production = 0;
   let consumption = populationWaterDemand(colony.stocks.population);
   const populationDemand = consumption;
+  const stations = productionClusters(colony, BuildingType.Water, workforce.efficiency, workforce.staffing);
   for (const building of colony.buildings) {
     if (!building.completed || !building.enabled) continue;
     const definition = BuildingCatalogue.BUILDINGS_BY_TYPE[building.type];
     production += definition.waterSupply;
-    const amount = projectedProduction(colony, definition, workforce.efficiency(building));
-    if (definition.production === ProducedResource.Water) production += amount;
+    const efficiency = workforce.efficiency(building) * (1 + (stations.entries.get(building.id)?.rate ?? 0));
+    const amount = projectedProduction(colony, definition, efficiency);
+    if (definition.production === ProducedResource.Water) production += Math.round(amount * 10) / 10;
     if (amount > 0) consumption += definition.waterUse;
   }
   return {
@@ -174,7 +176,7 @@ export function recalculateColony(colony: Colony): Colony {
       (capacity, building) =>
         capacity + (building.completed ? BuildingCatalogue.BUILDINGS_BY_TYPE[building.type].populationCapacity : 0),
       0,
-    ),
+    ) + housingClusters(colony).bonus,
   };
   const restored = { ...colony, stocks };
   const projectedStocks = { ...stocks };
@@ -234,6 +236,11 @@ export function advanceColony(colony: Colony, now: number): Colony {
     return { ...building, status: statuses.get(building.id) ?? building.status };
   });
   const next = { ...colony, stocks, deposits, buildings, growthHalfStep };
+  if (buildings.some((building, index) =>
+    building.type === BuildingType.Housing && building.completed && !colony.buildings[index].completed,
+  )) {
+    stocks.populationCapacity += housingClusters(next).bonus - housingClusters(colony).bonus;
+  }
   const workforce = ColonyWorkforce.colonyWorkforce(next);
   const satisfaction = colony.stocks.population === 0
     ? NEUTRAL_SATISFACTION
@@ -250,6 +257,11 @@ function runIndustry(
   statuses: Map<number, BuildingStatus>,
   { active, workforce }: ReturnType<typeof runLifeSupport>,
 ): void {
+  const mines = new Map(
+    ([BuildingType.Minerals, BuildingType.Gas] as const)
+      .filter((type) => active.some((building) => building.type === type))
+      .map((type) => [type, productionClusters(colony, type, workforce.efficiency, workforce.staffing)]),
+  );
   for (const building of active) {
     const definition = BuildingCatalogue.BUILDINGS_BY_TYPE[building.type];
     if (
@@ -257,10 +269,12 @@ function runIndustry(
       definition.production === ProducedResource.Food
     )
       continue;
+    const rate = isMine(building.type) ? mines.get(building.type)?.entries.get(building.id)?.rate ?? 0 : 0;
     statuses.set(
       building.id,
       definition.produce(
-        colony.planet, stocks, deposits, productionEfficiency(colony, definition, workforce.efficiency(building)),
+        colony.planet, stocks, deposits,
+        productionEfficiency(colony, definition, workforce.efficiency(building) * (1 + rate)),
       ),
     );
   }
@@ -285,24 +299,32 @@ function runLifeSupport(
   for (const building of active) {
     BuildingCatalogue.BUILDINGS_BY_TYPE[building.type].provideLifeSupport(stocks);
   }
+  const stations = productionClusters(colony, BuildingType.Water, workforce.efficiency, workforce.staffing);
   for (const building of active) {
     const definition = BuildingCatalogue.BUILDINGS_BY_TYPE[building.type];
     if (definition.production !== ProducedResource.Water) continue;
     statuses.set(
       building.id,
-      definition.produce(colony.planet, stocks, deposits, workforce.efficiency(building)),
+      definition.produce(
+        colony.planet, stocks, deposits,
+        productionEfficiency(colony, definition, workforce.efficiency(building) * (1 + (stations.entries.get(building.id)?.rate ?? 0))),
+      ),
     );
   }
   const waterProduction = Math.round((stocks.water - initialWater) * 10) / 10;
   const waterSupplied = stocks.water >= populationWaterDemand(stocks.population);
   // Keep tenths exact so repeated consumption cannot leave floating-point residue.
   stocks.water = Math.max(0, Math.round(stocks.water * 10) - stocks.population) / 10;
+  const farms = productionClusters(colony, BuildingType.Farm, workforce.efficiency, workforce.staffing);
   for (const building of active) {
     const definition = BuildingCatalogue.BUILDINGS_BY_TYPE[building.type];
     if (definition.production !== ProducedResource.Food) continue;
     statuses.set(
       building.id,
-      definition.produce(colony.planet, stocks, deposits, workforce.efficiency(building)),
+      definition.produce(
+        colony.planet, stocks, deposits,
+        productionEfficiency(colony, definition, workforce.efficiency(building) * (1 + (farms.entries.get(building.id)?.rate ?? 0))),
+      ),
     );
   }
   return {

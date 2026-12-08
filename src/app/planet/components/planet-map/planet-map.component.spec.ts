@@ -206,11 +206,13 @@ describe('PlanetMapComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('[data-catalogue-maintenance]')[3].textContent).toContain('оплачиваются: 0');
   });
 
-  it('displays the exact large credit balance in the surface resource bar', () => {
+  it('shows whole credits without losing the exact balance in the tooltip', () => {
     const game = component.game;
     game.restoreSave({ ...game.createSave(new Date()), credits: Number.MAX_SAFE_INTEGER, creditRemainder: 65 });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[data-resource="credits"]').textContent).toBe('9007199254740991,65');
+    const credits = fixture.nativeElement.querySelector('[data-resource="credits"]');
+    expect(credits.textContent).toBe('9007199254740991');
+    expect(credits.title).toBe('9007199254740991,65');
   });
 
   it('shows the financial disable reason without pretending unpaid mines keep working', () => {
@@ -236,7 +238,7 @@ describe('PlanetMapComponent', () => {
       .toContain('Отключено: недостаточно кредитов');
     expect(fixture.nativeElement.querySelector('[data-building-financial-disable]').textContent).toContain('Включение — вручную');
     expect(fixture.nativeElement.querySelectorAll('[data-catalogue-financial-disable]')).toHaveLength(2);
-    expect(fixture.nativeElement.querySelector('[data-resource="credits"]').textContent).toBe('0,2');
+    expect(fixture.nativeElement.querySelector('[data-resource="credits"]').textContent).toBe('0');
   });
 
   it('shows free upkeep and updates the paid building count after demolition', () => {
@@ -664,7 +666,6 @@ describe('PlanetMapComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-resource="minerals"]').textContent).toBe(
       '240',
     );
-    expect(fixture.nativeElement.querySelectorAll('.building-option')).toHaveLength(7);
     const images = fixture.nativeElement.querySelectorAll(
       '.building-option img',
     ) as NodeListOf<HTMLImageElement>;
@@ -676,6 +677,7 @@ describe('PlanetMapComponent', () => {
       'assets/buildings/GasExtractor.png',
       'assets/buildings/ResidentialHabitat.png',
       'assets/buildings/Farm.png',
+      'assets/buildings/ScienseLaboratory.png',
     ]);
   });
 
@@ -740,10 +742,10 @@ describe('PlanetMapComponent', () => {
   });
 
   it.each([
-    { index: 0, power: 25, water: 1 },
-    { index: 1, power: 16, water: 12 },
-    { index: 2, power: 10, water: 8 },
-  ])('shows planet-specific station output for planet $index', ({ index, power, water }) => {
+    { index: 0, power: 25, water: 1, balance: '30' },
+    { index: 1, power: 16, water: 12, balance: '23' },
+    { index: 2, power: 10, water: 8, balance: '18' },
+  ])('shows planet-specific station output for planet $index', ({ index, power, water, balance }) => {
     fixture.componentRef.setInput('planet', new PlanetService().getPlanets()[index]);
     fixture.detectChanges();
     const options = fixture.nativeElement.querySelectorAll('.building-option');
@@ -758,7 +760,7 @@ describe('PlanetMapComponent', () => {
     vi.advanceTimersByTime(4000);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-resource="energy"]').textContent).toBe(
-      component.resourceNumbers.format(10 + power * 5 / 6),
+      balance,
     );
     component.game.build(component.planet(), BuildingType.Water, 2);
     component.selectTile(2);
@@ -770,11 +772,84 @@ describe('PlanetMapComponent', () => {
         ...colony, stocks: { ...colony.stocks, population: 9 },
       })),
     });
+
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.inspector').textContent).toContain(`+${water}`);
     expect(fixture.nativeElement.querySelector('[data-water-balance]').textContent.trim()).toBe(
-      `+${component.resourceNumbers.format(water - 0.4)} / цикл`,
+      `+${water} / цикл`,
     );
+  });
+
+  it('previews a station cluster before committing and highlights the actual cluster after completion', () => {
+    const planet = component.planet();
+    component.game.build(planet, BuildingType.Base, 0);
+    vi.advanceTimersByTime(4000);
+    component.game.build(planet, BuildingType.Power, 1);
+    vi.advanceTimersByTime(4000);
+    component.game.build(planet, BuildingType.Housing, 4);
+    vi.advanceTimersByTime(6000);
+    const save = component.game.createSave(new Date());
+    component.game.restoreSave({
+      ...save,
+      colonies: save.colonies.map((colony) => ({
+        ...colony, stocks: { ...colony.stocks, population: 12 },
+      })),
+    });
+    const before = component.colony();
+    component.choose(component.game.definition(BuildingType.Power));
+    component.selectTile(2);
+    fixture.detectChanges();
+
+    expect(component.colony()).toBe(before);
+    expect(component.game.createSave(new Date()).nextBuildingId).toBe(save.nextBuildingId);
+    const projectedBalance = component.constructionForecast()?.projected.energyUnits;
+    expect(fixture.nativeElement.querySelector('[data-energy-forecast]').textContent).toContain('0 → 1,6');
+    expect(fixture.nativeElement.querySelectorAll('.power-forecast')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('.forecast-outline').getAttribute('stroke-dasharray')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.cluster-outline')).toBeNull();
+    (fixture.nativeElement.querySelector('[data-confirm-cluster-construction]') as HTMLButtonElement).click();
+    vi.advanceTimersByTime(4000);
+    fixture.detectChanges();
+
+    expect(component.workforce().energyUnits).toBe(projectedBalance);
+    expect(fixture.nativeElement.querySelectorAll('.power-cluster')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.power-forecast')).toHaveLength(0);
+    component.selectTile(0);
+    fixture.detectChanges();
+    const outlines = fixture.nativeElement.querySelectorAll('.cluster-outline');
+    expect(outlines).toHaveLength(1);
+    expect(outlines[0].getAttribute('d').match(/M/g)).toHaveLength(10);
+    component.selectTile(2);
+    component.toggleBuilding();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.cluster-outline')).toBeNull();
+  });
+
+  it('previews extra housing slots, then shows the cluster and the full capacity loss on demolition', () => {
+    const planet = component.planet();
+    expect(component.game.build(planet, BuildingType.Base, 0)).toBeNull();
+    vi.advanceTimersByTime(4000);
+    expect(component.game.build(planet, BuildingType.Power, 1)).toBeNull();
+    vi.advanceTimersByTime(4000);
+    expect(component.game.build(planet, BuildingType.Housing, 3)).toBeNull();
+    vi.advanceTimersByTime(6000);
+
+    component.selectTile(4);
+    component.choose(component.game.definition(BuildingType.Housing));
+    fixture.detectChanges();
+    const inspector = () => fixture.nativeElement.querySelector('.inspector');
+    expect(inspector().textContent).toContain('25 → 47');
+    expect(fixture.nativeElement.querySelectorAll('.power-forecast')).toHaveLength(2);
+    (fixture.nativeElement.querySelector('[data-confirm-cluster-construction]') as HTMLButtonElement).click();
+    vi.advanceTimersByTime(6000);
+    fixture.detectChanges();
+
+    expect(component.colony().stocks.populationCapacity).toBe(47);
+    expect(fixture.nativeElement.querySelectorAll('.power-cluster')).toHaveLength(2);
+    expect(inspector().textContent).toContain('47 → 25');
+    component.requestDemolition();
+    fixture.detectChanges();
+    expect(inspector().textContent).toContain('Лимит населения уменьшится на 22');
   });
 
   it('shows colony employment, per-building staffing, and fractional production', () => {
@@ -815,7 +890,7 @@ describe('PlanetMapComponent', () => {
     fixture.detectChanges();
     expect(component.colony().stocks.gas).toBe(gas + 2.5);
     expect(fixture.nativeElement.querySelector('[data-resource="gas"]').textContent).toBe(
-      component.resourceNumbers.format(gas + 2.5),
+      component.resourceNumbers.format(gas + 3),
     );
     const mine = component.colony().buildings.find((building) => building.tile === 2)!;
     expect(component.game.demolish(planet, mine.id)).toBeNull();
@@ -1011,18 +1086,18 @@ describe('PlanetMapComponent', () => {
     fixture.detectChanges();
     expect(component.colony().stocks.population).toBe(23);
     expect(indicator().classList.contains('food-surplus')).toBe(true);
-    expect(balance()).toBe('+0,4 / цикл');
+    expect(balance()).toBe('0 / цикл');
     vi.advanceTimersByTime(2000);
     fixture.detectChanges();
     expect(indicator().classList.contains('food-balanced')).toBe(true);
-    expect(balance()).toBe('+0,2 / цикл');
+    expect(balance()).toBe('0 / цикл');
     vi.advanceTimersByTime(2000);
     fixture.detectChanges();
     expect(balance()).toBe('0 / цикл');
     vi.advanceTimersByTime(2000);
     fixture.detectChanges();
     expect(indicator().classList.contains('food-deficit')).toBe(true);
-    expect(balance()).toBe('-0,2 / цикл');
+    expect(balance()).toBe('0 / цикл');
     expect(indicator().querySelector('.hunger')).toBeNull();
     vi.advanceTimersByTime(400000);
     fixture.detectChanges();
@@ -1104,6 +1179,10 @@ describe('PlanetMapComponent', () => {
       fixture.detectChanges();
     };
     drop('minerals', 1);
+    expect(component.colony().buildings).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('.inspector').textContent).toContain('Добыча минералов / 2 с');
+    (fixture.nativeElement.querySelector('[data-confirm-cluster-construction]') as HTMLButtonElement).click();
+    fixture.detectChanges();
     expect(component.colony().buildings).toHaveLength(2);
     const credits = component.game.credits();
     drop('gas', 1);
@@ -1164,6 +1243,28 @@ describe('PlanetMapComponent', () => {
     component.dragEnd();
     expect(component.blueprint()).toBe('water');
     component.selectTile(1);
+    component.confirmClusterConstruction();
     expect(component.colony().buildings[1].type).toBe('water');
+  });
+
+  it('previews boosted water output before building a second station and loses the bonus on removal', () => {
+    const planet = component.planet();
+    expect(component.game.build(planet, BuildingType.Base, 0)).toBeNull();
+    vi.advanceTimersByTime(4000);
+    expect(component.game.build(planet, BuildingType.Water, 1)).toBeNull();
+    vi.advanceTimersByTime(4000);
+    component.selectTile(2);
+    component.choose(component.game.definition(BuildingType.Water));
+    fixture.detectChanges();
+
+    const inspector = () => fixture.nativeElement.querySelector('.inspector');
+    expect(inspector().textContent).toContain('12,5 → 21,3');
+    expect(fixture.nativeElement.querySelectorAll('.power-forecast')).toHaveLength(2);
+    (fixture.nativeElement.querySelector('[data-confirm-cluster-construction]') as HTMLButtonElement).click();
+    vi.advanceTimersByTime(4000);
+    fixture.detectChanges();
+    expect(component.water().production).toBeCloseTo(21.3);
+    expect(fixture.nativeElement.querySelectorAll('.power-cluster')).toHaveLength(2);
+    expect(inspector().textContent).toContain('21,3 → 12,5');
   });
 });

@@ -1,8 +1,8 @@
-import { BuildError } from '../../models/enum/build-error';
-import { BuildingOperationError } from '../../models/enum/building-operation-error';
-import { BuildingStatus } from '../../models/enum/building-status';
-import { DemolitionError } from '../../models/enum/demolition-error';
-import { WorkerPriority } from '../../models/enum/worker-priority';
+import { BuildError } from '../enum/build-error';
+import { BuildingOperationError } from '../enum/building-operation-error';
+import { BuildingStatus } from '../enum/building-status';
+import { DemolitionError } from '../enum/demolition-error';
+import { WorkerPriority } from '../enum/worker-priority';
 
 export const BUILDING_OPERATION_ERROR_LABELS: Readonly<Record<BuildingOperationError, string>> = {
   [BuildingOperationError.Paused]: 'Игра на паузе: изменение зданий недоступно',
@@ -25,6 +25,7 @@ export const DEMOLITION_ERROR_LABELS: Readonly<Record<DemolitionError, string>> 
   [DemolitionError.BuildingMissing]: 'Здание не найдено',
   [DemolitionError.BaseProtected]: 'Главную базу нельзя снести',
   [DemolitionError.Energy]: 'Сначала освободите энергию или постройте другую энергостанцию',
+  [DemolitionError.ResearchActive]: 'Сначала снимите лабораторию с исследования во вкладке «Исследование»',
 };
 
 export const BUILD_ERROR_LABELS: Readonly<Record<BuildError, string>> = {

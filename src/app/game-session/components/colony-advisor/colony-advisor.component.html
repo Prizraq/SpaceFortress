@@ -49,7 +49,7 @@
             <dd>{{ card.residents ? numbers.format(card.satisfaction.current) + ' / 100 · ' + trends[card.satisfaction.trend] : 'Нет жителей' }}</dd>
             <dt>Вода · запас / баланс за 2 с</dt><dd>{{ numbers.format(card.water.stock) }} / {{ signed.format(card.water.balance) }}</dd>
             <dt>Пища · запас / баланс за 2 с</dt><dd>{{ numbers.format(card.food.stock) }} / {{ signed.format(card.food.balance) }}</dd>
-            <dt>Свободная энергия</dt><dd>{{ numbers.format(card.energy) }}</dd>
+            <dt>Свободная энергия</dt><dd>{{ formatEnergy(card.energyUnits, true) }}</dd>
           </dl>
           @if (card.warnings.length) {
             <ul aria-label="Предупреждения: {{ card.planet.name }}">
@@ -94,6 +94,17 @@
     </section>
     <section id="colony-finances-panel" role="tabpanel" aria-labelledby="colony-finances-tab" tabindex="0" [hidden]="activeTab() !== 'finances'">
       <app-financial-summary [currentPlanetId]="currentPlanetId()" />
+    </section>
+    <section id="colony-research-panel" role="tabpanel" aria-labelledby="colony-research-tab" tabindex="0" [hidden]="activeTab() !== 'research'">
+      @defer (when activeTab() === 'research') {
+        @if (activeTab() === 'research') {
+          <app-research-summary (openResearch)="openResearch.emit()" />
+        }
+      } @loading {
+        <p role="status">Загрузка исследований…</p>
+      } @error {
+        <p role="alert">Не удалось загрузить исследования. Перезагрузите страницу.</p>
+      }
     </section>
   </div>
 </div>

@@ -13,12 +13,12 @@
     <div class="resource-bar" aria-label="Ресурсы колонии">
       <div class="credits">
         <app-game-icon name="credits" /><span>Кредиты <small>ОБЩИЙ СЧЁТ</small></span
-        ><strong data-resource="credits">{{ creditText() }}</strong>
+        ><strong data-resource="credits" [title]="creditText()">{{ game.wholeCredits() }}</strong>
       </div>
       <div>
         <app-game-icon name="minerals" /><span>Минералы</span
         ><strong data-resource="minerals">{{
-          resourceNumbers.format(colony.stocks.minerals)
+          headerNumbers.format(colony.stocks.minerals)
         }}</strong>
       </div>
       <div>
@@ -34,10 +34,10 @@
               resourceNumbers.format(water().consumption) +
               ' за 2 с'
             "
-            >{{ water().balance > 0 ? '+' : '' }}{{ resourceNumbers.format(water().balance) }} /
+            >{{ headerBalance.format(water().balance) }} /
             цикл</small
           ></span
-        ><strong data-resource="water">{{ resourceNumbers.format(colony.stocks.water) }}</strong>
+        ><strong data-resource="water">{{ headerNumbers.format(colony.stocks.water) }}</strong>
       </div>
       <div
         class="food"
@@ -56,11 +56,11 @@
               resourceNumbers.format(food().consumption) +
               ' за 2 с'
             "
-            >{{ food().balance > 0 ? '+' : '' }}{{ resourceNumbers.format(food().balance) }} /
+            >{{ headerBalance.format(food().balance) }} /
             цикл</small
           ></span
         ><strong data-resource="food"
-          >{{ resourceNumbers.format(colony.stocks.food) }}
+          >{{ headerNumbers.format(colony.stocks.food) }}
           @if (colony.stocks.food === 0) {
             <small class="hunger" role="status">Голод!</small>
           }
@@ -68,11 +68,11 @@
       </div>
       <div>
         <app-game-icon name="gas" /><span>Газ</span
-        ><strong data-resource="gas">{{ resourceNumbers.format(colony.stocks.gas) }}</strong>
+        ><strong data-resource="gas">{{ headerNumbers.format(colony.stocks.gas) }}</strong>
       </div>
       <div class="energy">
         <app-game-icon name="power" /><span>Свободная энергия</span
-        ><strong data-resource="energy">{{ resourceNumbers.format(colony.stocks.energy) }}</strong>
+        ><strong data-resource="energy" [title]="formatEnergy(workforce().energyUnits, true)">{{ formatEnergy(workforce().energyUnits, true, 0) }}</strong>
       </div>
       <div>
         <app-game-icon name="housing" /><span
@@ -121,8 +121,10 @@
                     definition.production
                       ? '+' + game.yieldFor(planet(), definition) + ' / 2 с'
                       : definition.energyGain
-                        ? '+' + definition.energyGainFor(planet()) + ' энергии'
-                        : '+' + definition.populationCapacity + ' к лимиту населения'
+                        ? '+' + (definition.energyGainFor(planet()) + (definition.type === buildingTypes.Power ? solarBonus() : 0)) + ' энергии'
+                        : definition.populationCapacity
+                          ? '+' + definition.populationCapacity + ' к лимиту населения'
+                          : 'Научные исследования'
                   }}</span
                 >
               </div>
@@ -297,6 +299,8 @@
               <g
                 class="hex-tile"
                 [class.selected]="selectedTile() === tile.id"
+                [class.power-cluster]="((inspectedPower() ?? inspectedCluster())?.tiles?.length ?? 0) > 1 && (inspectedPower() ?? inspectedCluster())?.tiles?.includes(tile.id)"
+                [class.power-forecast]="constructionForecast()?.tiles?.includes(tile.id)"
                 [class.occupied]="!!building"
                 [class.constructing]="building && !building.completed"
                 role="button"
@@ -352,6 +356,14 @@
                 }
               </g>
             }
+            <g fill="none" stroke-linecap="round" pointer-events="none" aria-hidden="true">
+              @for (outline of clusterOutlines(); track outline) {
+                <path class="cluster-outline" [attr.d]="outline" stroke="#ffe0a0" stroke-width="2.5" />
+              }
+              @if (forecastOutline(); as outline) {
+                <path class="forecast-outline" [attr.d]="outline" stroke="#8ad9cb" stroke-width="3" stroke-dasharray="4 3" />
+              }
+            </g>
           </svg>
         </div>
         <div class="surface-footer">
@@ -429,7 +441,10 @@
             <div><dt>Безработные</dt><dd>{{ colony.stocks.population - workforce().employed }}</dd></div>
             <div><dt>Постройки / участки</dt><dd>{{ colony.buildings.length }} / {{ geometry().tiles.length }}</dd></div>
             <div><dt>Размер сетки</dt><dd>{{ side() }} × {{ side() }}</dd></div>
-            <div><dt>Свободная энергия</dt><dd>{{ resourceNumbers.format(colony.stocks.energy) }}</dd></div>
+            <div><dt>Базовая генерация</dt><dd>{{ formatEnergy(workforce().baseCapacity) }}</dd></div>
+            <div><dt>Бонус кластеров</dt><dd>{{ formatEnergy(workforce().power.bonus) }}</dd></div>
+            <div><dt>Итоговая генерация</dt><dd>{{ formatEnergy(workforce().capacity) }}</dd></div>
+            <div><dt>Свободная энергия</dt><dd>{{ formatEnergy(workforce().energyUnits, true) }}</dd></div>
             <div><dt>Минеральные запасы</dt><dd>{{ resourceNumbers.format(colony.deposits.minerals) }}</dd></div>
             <div><dt>Газовые запасы</dt><dd>{{ resourceNumbers.format(colony.deposits.gas) }}</dd></div>
             <div><dt>Баланс воды / цикл</dt><dd>{{ water().balance > 0 ? '+' : '' }}{{ resourceNumbers.format(water().balance) }}</dd></div>
@@ -570,11 +585,24 @@
                 <dd>{{ remaining(building) }} с</dd>
               </div>
             }
-            @if (definition.production) {
+            @if (definition.production && building.type !== buildingTypes.Farm) {
               <div>
                 <dt>Производство / 2 с</dt>
                 <dd>+{{ resourceNumbers.format(buildingYield(building)) }}</dd>
               </div>
+            }
+            @if (inspectedCluster(); as cluster) {
+              @let farm = building.type === buildingTypes.Farm;
+              @let housing = building.type === buildingTypes.Housing;
+              @let waterStation = building.type === buildingTypes.Water;
+              <div><dt>{{ housing ? 'Базовые места' : waterStation ? 'Базовая выработка воды / 2 с' : farm ? 'Базовая выработка при наличии воды / 2 с' : 'Базовая добыча при наличии воды и запасов / 2 с' }}</dt><dd>{{ resourceNumbers.format(cluster.base) }}</dd></div>
+              <div><dt>Бонус кластера</dt><dd>{{ resourceNumbers.format(cluster.bonus) }}</dd></div>
+              <div><dt>{{ housing ? 'Итого мест' : 'Потенциальная выработка / 2 с' }}</dt><dd>{{ resourceNumbers.format(cluster.base + cluster.bonus) }}</dd></div>
+              @if (cluster.reason; as reason) {
+                <div><dt>Без бонуса</dt><dd>{{ clusterReasons[reason] }}</dd></div>
+              } @else {
+                <div><dt>Участки кластера</dt><dd>{{ clusterTileNumbers(cluster.tiles) }}</dd></div>
+              }
             }
             @if (definition.waterSupply || definition.foodSupply) {
               <div>
@@ -586,7 +614,19 @@
                 <dd>+{{ resourceNumbers.format(definition.foodSupply) }}</dd>
               </div>
             }
-            @if (definition.energyGain) {
+            @if (inspectedPower(); as power) {
+              @if (!building.completed) {
+                <div><dt>Номинал после постройки (полный штат)</dt><dd>+{{ definition.energyGainFor(planet()) + solarBonus() }}</dd></div>
+              }
+              <div><dt>Базовая мощность</dt><dd>{{ formatEnergy(power.base) }}</dd></div>
+              <div><dt>Бонус кластера</dt><dd>{{ formatEnergy(power.bonus) }}</dd></div>
+              <div><dt>Итоговая мощность</dt><dd>{{ formatEnergy(power.total) }}</dd></div>
+              @if (power.reason; as reason) {
+                <div><dt>Без бонуса</dt><dd>{{ clusterReasons[reason] }}</dd></div>
+              } @else {
+                <div><dt>Участки кластера</dt><dd>{{ clusterTileNumbers(power.tiles) }}</dd></div>
+              }
+            } @else if (definition.energyGain) {
               <div>
                 <dt>{{ building.completed ? 'Выработка энергии' : 'Энергия после постройки' }}</dt>
                 <dd>
@@ -636,6 +676,10 @@
               <span [style.width.%]="progress(building)"></span>
             </div>
           }
+          @if (building.type === buildingTypes.ResearchLab) {
+            <button class="build-button" type="button" data-building-research
+              [disabled]="!building.completed" (click)="openResearch.emit(building.id)">Начать исследование</button>
+          }
           @if (building.type !== buildingTypes.Base && building.type !== buildingTypes.Housing) {
             <button
               class="build-button"
@@ -660,7 +704,7 @@
                 <p>Снести здание без возврата материалов и кредитов?</p>
                 @if (building.completed && definition.populationCapacity) {
                   <p>
-                    Лимит населения уменьшится на {{ definition.populationCapacity }}. Лишнее
+                    Лимит населения уменьшится на {{ (clusterDemolition()?.before ?? 0) - (clusterDemolition()?.after ?? 0) }}. Лишнее
                     население будет убывать на 1 жителя каждые 2 секунды.
                   </p>
                 }
@@ -689,6 +733,35 @@
             @if (demolitionProblem(); as problem) {
               <p class="availability">{{ problem }}</p>
             }
+            @if (demolitionForecast(); as forecast) {
+              <h3>{{ demolitionProblem() ? 'Недоступный прогноз сноса' : 'Прогноз сноса' }}</h3>
+              <ng-container *ngTemplateOutlet="energyForecast; context: { $implicit: forecast }" />
+              @if (clusterDemolition(); as cluster) {
+                <dl><div><dt>{{ cluster.label }}</dt><dd>{{ resourceNumbers.format(cluster.before) }} → {{ resourceNumbers.format(cluster.after) }}</dd></div></dl>
+              }
+            }
+          }
+        } @else if (constructionForecast(); as forecast) {
+          <h3>Прогноз: {{ game.definition(forecast.type).name }}</h3>
+          <p>Оценка после завершения при текущем населении и приоритетах работников.</p>
+          @if (forecast.tiles.length > 1) {
+            <p>Будущие участки кластера: {{ clusterTileNumbers(forecast.tiles) }}</p>
+          }
+          <ng-container *ngTemplateOutlet="energyForecast; context: { $implicit: forecast.projected }" />
+          @if (forecast.impact; as impact) {
+            <dl><div><dt>{{ impact.label }}</dt><dd>{{ resourceNumbers.format(impact.before) }} → {{ resourceNumbers.format(impact.after) }}</dd></div></dl>
+          }
+          <button
+            class="build-button"
+            type="button"
+            data-confirm-cluster-construction
+            [disabled]="!!buildProblem(forecast.type)"
+            (click)="confirmClusterConstruction()"
+          >
+            Подтвердить строительство
+          </button>
+          @if (buildProblem(forecast.type); as problem) {
+            <p class="availability">{{ problem }}</p>
           }
         } @else {
           <span class="eyebrow">{{
@@ -697,6 +770,13 @@
           <h3>{{ selectedTile() === null ? 'Выберите здание на карте' : 'Свободный участок' }}</h3>
           <p>Выберите существующее здание для просмотра и управления или постройте новое из каталога слева.</p>
         }
+        <ng-template #energyForecast let-forecast>
+          <dl data-energy-forecast>
+            <div><dt>Базовая генерация</dt><dd>{{ formatEnergy(workforce().baseCapacity) }} → {{ formatEnergy(forecast.baseCapacity) }}</dd></div>
+            <div><dt>Бонус кластеров</dt><dd>{{ formatEnergy(workforce().power.bonus) }} → {{ formatEnergy(forecast.power.bonus) }}</dd></div>
+            <div><dt>Свободная энергия</dt><dd>{{ formatEnergy(workforce().energyUnits, true) }} → {{ formatEnergy(forecast.energyUnits, true) }}</dd></div>
+          </dl>
+        </ng-template>
         </section>
       </aside>
     </div>

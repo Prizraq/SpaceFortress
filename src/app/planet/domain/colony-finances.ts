@@ -1,8 +1,8 @@
 import { BuildingType } from '../models/enum/building-type';
 import { Colony } from '../models/interface/colony';
 import { PlacedBuilding } from '../models/interface/placed-building';
-import * as BuildingCatalogue from './building-catalogue';
-import * as ColonySimulation from './colony-simulation';
+import * as BuildingCatalogue from '../models/class/building-constants';
+import { PRODUCTION_INTERVAL_MS } from '../models/class/colony-constants';
 import * as ColonyTaxes from './colony-taxes';
 
 export function maintenancePerMinute(type: BuildingType): number {
@@ -20,7 +20,7 @@ export function creditDepletionSeconds(credits: number, balancePerMinute: number
 export function colonyFinances(colony: Colony) {
   const { centsPerMinute } = ColonyTaxes.taxDetails(colony.taxRate);
   const income = colony.stocks.population * (centsPerMinute / 100);
-  const centsPerResidentPerStep = (centsPerMinute * ColonySimulation.PRODUCTION_INTERVAL_MS) / 60000;
+  const centsPerResidentPerStep = (centsPerMinute * PRODUCTION_INTERVAL_MS) / 60000;
   const incomeCentsPerStep = colony.stocks.population * centsPerResidentPerStep;
   const buildings = colony.buildings.map((building) => {
     const maintenance = buildingMaintenancePerMinute(building);
@@ -28,7 +28,7 @@ export function colonyFinances(colony: Colony) {
       buildingId: building.id,
       type: building.type,
       maintenance,
-      maintenanceCentsPerStep: (maintenance * ColonySimulation.PRODUCTION_INTERVAL_MS) / 600,
+      maintenanceCentsPerStep: (maintenance * PRODUCTION_INTERVAL_MS) / 600,
     };
   });
   const maintenance = buildings.reduce((total, building) => total + building.maintenance, 0);

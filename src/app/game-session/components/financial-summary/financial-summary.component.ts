@@ -1,6 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { GameSessionService } from '../../services/game-session.service';
-import { formatCredits } from './format-credits';
+import { formatCredits } from '../../helpers/format-credits';
+import { FINANCIAL_NUMBERS } from '../../models/class/game-session-constants';
 import * as ColonyFinance from '../../../planet/domain/colony-finances';
 import * as ColonyTaxes from '../../../planet/domain/colony-taxes';
 
@@ -30,10 +31,7 @@ export class FinancialSummaryComponent {
         })),
     ),
   );
-  readonly numbers = new Intl.NumberFormat('ru-RU', {
-    useGrouping: false,
-    maximumFractionDigits: 2,
-  });
+  readonly numbers = FINANCIAL_NUMBERS;
 
   taxPerResident(colonyId: string): string {
     return this.numbers.format(ColonyTaxes.taxDetails(this.game.colonies()[colonyId].taxRate).centsPerMinute / 100);

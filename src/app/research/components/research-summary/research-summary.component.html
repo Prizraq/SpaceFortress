@@ -1,0 +1,48 @@
+<h2>Исследования колоний</h2>
+@for (group of groups(); track group.planet.id) {
+  <article>
+    <h3>{{ group.planet.name }}</h3>
+    <ul>
+      @for (lab of group.labs; track lab.id) {
+        <li>
+          <div>
+            <strong>Лаборатория #{{ lab.id }}</strong>
+            @if (lab.project; as project) {
+              <div>{{ project.name }} · {{ project.progress }}%</div>
+              <div>До завершения: {{ paused() ? 'игра на паузе' : project.eta === null ? 'исследование приостановлено' : time(project.eta) }}</div>
+              @if (lab.status) {
+                <div>{{ lab.status }} — нет вклада</div>
+              } @else if (!paused()) {
+                <div>Вклад: {{ numbers.format(project.rate * 100) }}% от скорости одной лаборатории</div>
+              }
+            } @else {
+              <div>{{ lab.status ?? 'Свободна' }}</div>
+            }
+          </div>
+          @if (lab.project; as project) {
+            <button type="button" class="danger" [disabled]="paused()"
+              [attr.aria-label]="'Снять лабораторию #' + lab.id + ' с исследования «' + project.name + '»'"
+              (click)="ask(lab.id)">×</button>
+          }
+        </li>
+      }
+    </ul>
+  </article>
+} @empty {
+  <p>Нет лабораторий. Постройте исследовательскую лабораторию в одной из колоний.</p>
+}
+<button type="button" [disabled]="!groups().length" (click)="openResearch.emit()">Начать исследование</button>
+
+<dialog #confirmation aria-labelledby="research-stop-title"
+  [attr.data-pause-blocker]="pending() === null ? null : ''" (close)="pending.set(null)">
+  <h3 id="research-stop-title">Снять лабораторию #{{ pending() }} с исследования?</h3>
+  @if (selected(); as project) {
+    <p>«{{ project.name }}»: общий прогресс сохранится, другие лаборатории продолжат работу.</p>
+    <p>Возврат в колонию на данный момент: {{ refunds() }}.</p>
+  } @else {
+    <p>Лаборатория больше не участвует в проекте.</p>
+  }
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  <button type="button" autofocus (click)="close()">Назад</button>
+  <button type="button" class="danger" [disabled]="!selected() || paused()" (click)="cancelAssignment()">Остановить</button>
+</dialog>

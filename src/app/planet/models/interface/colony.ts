@@ -3,6 +3,7 @@ import { Planet } from '../../../shared/models/interface/planet';
 import { PlanetStockpile } from './planet-stockpile';
 import { ColonySatisfactionState } from './colony-satisfaction-state';
 import { TaxRate } from '../enum/tax-rate';
+import type { ResearchBonuses } from '../../../research/models/interface/research-bonuses';
 
 export interface Colony {
   readonly planet: Readonly<Omit<Planet, 'resourses'>> & {
@@ -14,4 +15,5 @@ export interface Colony {
   readonly growthHalfStep: boolean;
   readonly deposits: Readonly<{ minerals: number; gas: number }>;
   readonly buildings: readonly PlacedBuilding[];
+  readonly researchBonuses?: ResearchBonuses;
 }

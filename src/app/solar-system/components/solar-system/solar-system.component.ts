@@ -20,11 +20,12 @@ import { GameSaveControlsComponent } from '../../../game-save/components/game-sa
 import { GameIconComponent } from '../../../shared/components/game-icon/game-icon.component';
 import { FinancialWarningsComponent } from '../../../game-session/components/financial-warnings/financial-warnings.component';
 import { ColonyAdvisorComponent } from '../../../game-session/components/colony-advisor/colony-advisor.component';
+import { ResearchDialogComponent } from '../../../research/components/research-dialog/research-dialog.component';
 
 @Component({
   selector: 'app-solar-system',
   standalone: true,
-  imports: [PlanetPanelComponent, PlanetMapComponent, GameSaveControlsComponent, GameIconComponent, FinancialWarningsComponent, ColonyAdvisorComponent],
+  imports: [PlanetPanelComponent, PlanetMapComponent, GameSaveControlsComponent, GameIconComponent, FinancialWarningsComponent, ColonyAdvisorComponent, ResearchDialogComponent],
   templateUrl: './solar-system.component.html',
   styleUrls: ['./solar-system.component.scss'],
   providers: [SolarSystemRendererService],
@@ -51,6 +52,7 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
   readonly selectedPlanet = signal<Planet | null>(null);
   readonly renderError = signal(false);
   readonly surfacePlanet = signal<Planet | null>(null);
+  readonly researchDialog = signal<{ labId?: number } | null>(null);
 
   constructor() {
     effect(() => {
@@ -61,6 +63,7 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
       untracked(() => {
         this.selectedPlanet.set(null);
         this.surfacePlanet.set(null);
+        this.researchDialog.set(null);
         this.renderer.selectPlanet(null);
         try {
           this.renderer.updatePlanets(planets);
@@ -131,7 +134,7 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
     if (
       event.target instanceof Element &&
       event.target.closest(
-        'button, a, input, textarea, select, summary, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="alertdialog"]',
+        'button, a, input, textarea, select, summary, dialog, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="alertdialog"]',
       )
     ) return;
     if (this.element.nativeElement.querySelector('[data-pause-blocker]:not([hidden])')) return;

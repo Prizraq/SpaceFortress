@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TaxRate } from '../models/enum/tax-rate';
-import { NEUTRAL_SATISFACTION } from '../models/interface/colony-satisfaction-state';
+import { NEUTRAL_SATISFACTION } from '../models/class/colony-constants';
 import * as ColonySatisfaction from './colony-satisfaction';
 
 const conditions = { population: 20, populationCapacity: 20 };

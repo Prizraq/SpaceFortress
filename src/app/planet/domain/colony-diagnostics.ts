@@ -1,29 +1,14 @@
 import { BuildingType } from '../models/enum/building-type';
+import { BuildingStatus } from '../models/enum/building-status';
 import { Colony } from '../models/interface/colony';
-import * as BuildingCatalogue from './building-catalogue';
+import type { ColonyProblem } from '../models/interface/colony-problem';
+import type { DepletionForecast } from '../models/interface/depletion-forecast';
+import * as BuildingCatalogue from '../models/class/building-constants';
+import { PRODUCTION_INTERVAL_MS } from '../models/class/colony-constants';
 import * as ColonyFinance from './colony-finances';
 import * as ColonySatisfaction from './colony-satisfaction';
 import * as ColonySimulation from './colony-simulation';
 import * as ColonyWorkforce from './colony-workforce';
-
-type SupplyResource = 'water' | 'food';
-type DepositResource = 'minerals' | 'gas';
-
-interface DepletionForecast {
-  readonly stock: number;
-  readonly balance: number;
-  readonly seconds: number;
-}
-
-export type ColonyProblem =
-  | { readonly kind: 'supply-shortage'; readonly resource: SupplyResource }
-  | { readonly kind: 'supply-risk'; readonly resource: SupplyResource; readonly forecast: DepletionForecast }
-  | { readonly kind: 'understaffed'; readonly buildingId: number; readonly buildingType: BuildingType; readonly assigned: number; readonly required: number }
-  | { readonly kind: 'disabled'; readonly buildingId: number; readonly buildingType: BuildingType; readonly financial: boolean }
-  | { readonly kind: 'deposit-depleted'; readonly resource: DepositResource }
-  | { readonly kind: 'deposit-risk'; readonly resource: DepositResource; readonly forecast: DepletionForecast }
-  | { readonly kind: 'negative-finances' }
-  | { readonly kind: 'bootstrap-blocked'; readonly resource: 'minerals' | 'water' };
 
 export function inspectColony(colony: Colony) {
   const workforce = ColonyWorkforce.colonyWorkforce(colony);
@@ -54,6 +39,9 @@ export function inspectColony(colony: Colony) {
     if (assigned < required) {
       problems.push({ kind: 'understaffed', buildingId: building.id, buildingType: building.type, assigned, required });
     }
+    if (workforce.status(building) === BuildingStatus.NoEnergy) {
+      problems.push({ kind: 'no-energy', buildingId: building.id, buildingType: building.type });
+    }
   }
   for (const [resource, type] of [['minerals', BuildingType.Minerals], ['gas', BuildingType.Gas]] as const) {
     if (!buildings.some((building) => building.completed && building.type === type)) continue;
@@ -77,7 +65,7 @@ export function inspectColony(colony: Colony) {
     satisfaction: ColonySatisfaction.satisfaction(colony.satisfaction, stocks, workforce.employed, colony.taxRate),
     water: { stock: stocks.water, balance: supply.water.balance },
     food: { stock: stocks.food, balance: supply.food.balance },
-    energy: workforce.energy,
+    energyUnits: workforce.energyUnits,
     finances,
     problems,
   };
@@ -85,7 +73,7 @@ export function inspectColony(colony: Colony) {
 
 function depletion(stock: number, balance: number): DepletionForecast | undefined {
   if (stock <= 0 || balance >= 0) return undefined;
-  const stepSeconds = ColonySimulation.PRODUCTION_INTERVAL_MS / 1000;
+  const stepSeconds = PRODUCTION_INTERVAL_MS / 1000;
   return { stock, balance, seconds: Math.ceil(stock * stepSeconds / -balance) };
 }
 

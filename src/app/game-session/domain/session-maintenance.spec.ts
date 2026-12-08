@@ -213,7 +213,7 @@ describe('session maintenance', () => {
       stocks: { ...source.stocks, populationCapacity: 25, water: 0, food: 0 },
     };
     let ledger = { credits: 100, creditRemainder: 0 };
-    expect(colony.stocks.energy).toBeCloseTo(-27 - 1 / 3);
+    expect(colony.stocks.energy).toBeCloseTo(-27 - 1 / 3 + 16 / 15);
     for (let tick = 1; tick <= 100; tick++) {
       const step = SessionMaintenance.applySessionMaintenance([colony], ledger.credits, ledger.creditRemainder);
       ledger = step;

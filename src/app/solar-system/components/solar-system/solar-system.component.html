@@ -16,7 +16,8 @@
     ><app-game-icon [name]="game.paused() ? 'play' : 'pause'" /></button>
   </div>
   <app-game-save-controls />
-  <app-colony-advisor [currentPlanetId]="surfacePlanet()?.id" (visit)="openPlanet($event)" />
+  <app-colony-advisor [currentPlanetId]="surfacePlanet()?.id" (visit)="openPlanet($event)"
+    (openResearch)="researchDialog.set({})" />
 </div>
 <app-financial-warnings />
 @if (game.paused()) {
@@ -52,5 +53,18 @@
 </div>
 
 @if (surfacePlanet(); as planet) {
-  <app-planet-map [planet]="planet" (back)="returnToSystem()" />
+  <app-planet-map [planet]="planet" (back)="returnToSystem()" (openResearch)="researchDialog.set({ labId: $event })" />
+}
+
+@defer (when researchDialog() !== null) {
+  @if (researchDialog(); as request) {
+    <app-research-dialog [preferredLab]="request.labId" (closed)="researchDialog.set(null)" />
+  }
+} @loading {
+  @if (researchDialog()) { <span role="status">Загрузка дерева технологий…</span> }
+} @error {
+  @if (researchDialog()) {
+    <p role="alert">Не удалось загрузить дерево технологий. Перезагрузите страницу.</p>
+    <button type="button" (click)="researchDialog.set(null)">Закрыть</button>
+  }
 }

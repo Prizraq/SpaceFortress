@@ -1,39 +1,35 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import * as BuildingCatalogue from '../../planet/domain/building-catalogue';
+import * as BuildingCatalogue from '../../planet/models/class/building-constants';
+import { PRODUCTION_INTERVAL_MS } from '../../planet/models/class/colony-constants';
 import * as BuildingRules from '../../planet/domain/building-rules';
 import * as DemolitionRules from '../../planet/domain/demolition-rules';
 import * as GameSaveValidation from '../../game-save/domain/game-save-validation';
 import * as ColonySimulation from '../../planet/domain/colony-simulation';
+import { housingClusters } from '../../planet/domain/building-clusters';
 import { BuildError } from '../../planet/models/enum/build-error';
 import { BuildingOperationError } from '../../planet/models/enum/building-operation-error';
 import { BuildingStatus } from '../../planet/models/enum/building-status';
 import { BuildingType } from '../../planet/models/enum/building-type';
 import { DemolitionError } from '../../planet/models/enum/demolition-error';
-import { WorkerPriority, isWorkerPriority } from '../../planet/models/enum/worker-priority';
-import { isTaxRate } from '../../planet/models/enum/tax-rate';
+import { WorkerPriority } from '../../planet/models/enum/worker-priority';
+import { isTaxRate, isWorkerPriority } from '../../planet/helpers/colony-option-guards';
 import { BuildingDefinition } from '../../planet/models/interface/building-definition';
 import { Colony } from '../../planet/models/interface/colony';
-import { GAME_SAVE_VERSION, GameSave } from '../../game-save/models/interface/game-save';
+import { GAME_SAVE_VERSION } from '../../game-save/models/class/game-save-constants';
+import type { GameSave } from '../../game-save/models/interface/game-save';
 import { PlacedBuilding } from '../../planet/models/interface/placed-building';
 import { Planet } from '../../shared/models/interface/planet';
 import { PlanetService } from '../../shared/services/planet.service';
 import * as ColonyFinance from '../../planet/domain/colony-finances';
 import * as SessionMaintenance from '../domain/session-maintenance';
 import * as SessionJournal from '../domain/session-journal';
-
-interface SessionState {
-  readonly credits: number;
-  readonly creditRemainder: number;
-  readonly maintenanceShortfall: number;
-  readonly planets: readonly Colony['planet'][];
-  readonly colonies: Readonly<Record<string, Colony>>;
-  readonly journal: SessionJournal.Journal;
-  readonly gameTime: number;
-  readonly lastProductionTick: number;
-  readonly nextBuildingId: number;
-  readonly manualPaused: boolean;
-}
+import { researchBonuses, technology } from '../../research/domain/research-catalogue';
+import * as ResearchRules from '../../research/domain/research-rules';
+import { freezeResearch } from '../../research/helpers/research-snapshot';
+import { EMPTY_RESEARCH, RESEARCH_RESOURCE_KEYS } from '../../research/models/class/research-constants';
+import type { ResearchId } from '../../research/models/interface/research-id';
+import type { SessionState } from '../models/interface/session-state';
 
 @Injectable({ providedIn: 'root' })
 export class GameSessionService {
@@ -57,6 +53,8 @@ export class GameSessionService {
   readonly planets = computed(() => this.sessionState().planets);
   readonly colonies = computed(() => this.sessionState().colonies);
   readonly journal = computed(() => this.sessionState().journal.entries);
+  readonly research = computed(() => this.sessionState().research);
+  readonly laboratories = computed(() => ResearchRules.laboratories(Object.values(this.colonies())));
   readonly clock = computed(() => this.sessionState().gameTime);
   readonly manualPaused = computed(() => this.sessionState().manualPaused);
   readonly tabHidden = this.hiddenState.asReadonly();
@@ -64,10 +62,12 @@ export class GameSessionService {
   readonly paused = computed(() => this.manualPaused() || this.tabHidden() || this.systemPaused());
   readonly catalogue = BuildingCatalogue.BUILDING_CATALOGUE;
   readonly gridSize = ColonySimulation.gridSize;
-  readonly yieldFor = ColonySimulation.productionYield;
+  yieldFor(planet: Planet, definition: BuildingDefinition): number {
+    return ColonySimulation.productionYield(planet, definition, this.colonies()[planet.id]?.researchBonuses?.[definition.type]);
+  }
 
   constructor() {
-    const timer = setInterval(() => this.tick(), ColonySimulation.PRODUCTION_INTERVAL_MS);
+    const timer = setInterval(() => this.tick(), PRODUCTION_INTERVAL_MS);
     const visibilityChanged = () => {
       this.tick();
       this.hiddenState.set(this.document.visibilityState === 'hidden');
@@ -109,6 +109,7 @@ export class GameSessionService {
       planets: Object.freeze(this.planetFactory.getPlanets().map(ColonySimulation.freezePlanet)),
       colonies: Object.freeze({}),
       journal: SessionJournal.initialize({}),
+      research: EMPTY_RESEARCH,
       gameTime: 0,
       lastProductionTick: 0,
       nextBuildingId: 1,
@@ -186,6 +187,7 @@ export class GameSessionService {
         })),
       })),
       journal: state.journal.entries.map((entry) => SessionJournal.copyEntry(entry)),
+      research: state.research,
       nextBuildingId: state.nextBuildingId,
       manualPaused: state.manualPaused,
     };
@@ -199,6 +201,7 @@ export class GameSessionService {
       const planets = Object.freeze(save.planets.map(ColonySimulation.freezePlanet));
       const byId = new Map(planets.map((planet) => [planet.id, planet]));
       const colonies: Record<string, Colony> = {};
+      const bonuses = researchBonuses(save.research.completed);
       for (const saved of save.colonies) {
         const planet = byId.get(saved.planetId);
         if (!planet) throw new Error(`Missing validated planet: ${saved.planetId}`);
@@ -207,6 +210,7 @@ export class GameSessionService {
           taxRate: saved.taxRate,
           growthHalfStep: saved.growthHalfStep,
           satisfaction: saved.satisfaction,
+          ...(save.research.completed.length ? { researchBonuses: bonuses } : {}),
           stocks: {
             minerals: saved.stocks.minerals,
             water: saved.stocks.water,
@@ -239,6 +243,7 @@ export class GameSessionService {
         planets,
         colonies: Object.freeze(colonies),
         journal: SessionJournal.initialize(colonies, save.journal),
+        research: freezeResearch(save.research),
         gameTime: save.gameTime,
         lastProductionTick: save.lastProductionTick,
         nextBuildingId: save.nextBuildingId,
@@ -256,7 +261,10 @@ export class GameSessionService {
     if (this.colonies()[planet.id]) return;
     const state = this.sessionState();
     const source = state.planets.find((known) => known.id === planet.id) ?? ColonySimulation.freezePlanet(planet);
-    const colony = ColonySimulation.createColony(source);
+    const initial = ColonySimulation.createColony(source);
+    const colony = state.research.completed.length
+      ? ColonySimulation.freezeColony({ ...initial, researchBonuses: researchBonuses(state.research.completed) })
+      : initial;
     this.sessionState.set({
       ...this.withColony(state, colony),
       planets: state.planets.includes(source)
@@ -294,20 +302,8 @@ export class GameSessionService {
       return BuildError.InvalidTile;
     if (colony.buildings.some((building) => building.tile === tile)) return BuildError.Occupied;
     const definition = this.definition(type);
-    const now = this.clock();
     const state = this.sessionState();
-    const building: PlacedBuilding = {
-      id: state.nextBuildingId,
-      type,
-      tile,
-      startedAt: now,
-      completesAt: now + definition.buildTime * 1000,
-      completed: false,
-      enabled: true,
-      workerPriority: WorkerPriority.Normal,
-      disabledByFinance: false,
-      status: BuildingStatus.Construction,
-    };
+    const building = this.constructionSite(type, tile);
     const next = ColonySimulation.freezeColony(
       ColonySimulation.recalculateColonyWorkforce({
         ...colony,
@@ -328,8 +324,35 @@ export class GameSessionService {
     return null;
   }
 
+  private constructionSite(type: BuildingType, tile: number): PlacedBuilding {
+    const now = this.clock();
+    return {
+      id: this.sessionState().nextBuildingId,
+      type,
+      tile,
+      startedAt: now,
+      completesAt: now + this.definition(type).buildTime * 1000,
+      completed: false,
+      enabled: true,
+      workerPriority: WorkerPriority.Normal,
+      disabledByFinance: false,
+      status: BuildingStatus.Construction,
+    };
+  }
+
+  constructionForecast(planet: Planet, type: BuildingType, tile: number) {
+    const colony = this.colonies()[planet.id];
+    if (!colony || !Number.isInteger(tile) || tile < 0 ||
+      tile >= this.gridSize(planet.radius) ** 2 || colony.buildings.some((building) => building.tile === tile))
+      return null;
+    const site = this.constructionSite(type, tile);
+    return { id: site.id, colony: { ...colony, buildings: [...colony.buildings, { ...site, completed: true }] } };
+  }
+
   demolitionProblem(planet: Planet, buildingId: number): DemolitionError | null {
     if (this.paused()) return DemolitionError.Paused;
+    if (this.colonies()[planet.id]?.buildings.some((building) => building.id === buildingId) &&
+      ResearchRules.assignedProject(this.research(), buildingId)) return DemolitionError.ResearchActive;
     return DemolitionRules.demolitionProblem(this.colonies()[planet.id], buildingId);
   }
 
@@ -392,14 +415,57 @@ export class GameSessionService {
     if (!building) return DemolitionError.BuildingMissing;
     const stocks = { ...colony.stocks };
     this.definition(building.type).demolish(stocks, building.completed);
+    const remaining = { ...colony, stocks, buildings: colony.buildings.filter((placed) => placed.id !== buildingId) };
+    if (building.type === BuildingType.Housing && building.completed) {
+      stocks.populationCapacity += housingClusters(remaining).bonus - housingClusters(colony).bonus;
+    }
     const next = ColonySimulation.freezeColony(
-      ColonySimulation.recalculateColonyWorkforce({
-        ...colony,
-        stocks,
-        buildings: colony.buildings.filter((placed) => placed.id !== buildingId),
-      }),
+      ColonySimulation.recalculateColonyWorkforce(remaining),
     );
     this.sessionState.update((state) => this.withColony(state, next));
+    return null;
+  }
+
+  startResearch(id: ResearchId, labId: number): string | null {
+    this.tick();
+    const state = this.sessionState();
+    const definition = technology(id);
+    const lab = this.laboratories().find((item) => item.id === labId);
+    const problem = ResearchRules.startProblem(state.research, definition, lab, this.paused());
+    if (problem) return problem;
+    if (!lab || !definition.research) throw new Error('Validated research assignment is missing its lab or specification.');
+    const { cost } = definition.research;
+    const stocks = { ...lab.colony.stocks };
+    for (const resource of RESEARCH_RESOURCE_KEYS) stocks[resource] -= cost[resource];
+    const colony = ColonySimulation.freezeColony({ ...lab.colony, stocks });
+    this.sessionState.set({
+      ...this.withColony(state, colony),
+      research: ResearchRules.assignLab(state.research, id, labId, cost, state.gameTime),
+    });
+    return null;
+  }
+
+  stopResearch(labId: number): string | null {
+    this.tick();
+    if (this.paused()) return 'Игра на паузе.';
+    const state = this.sessionState();
+    const project = ResearchRules.assignedProject(state.research, labId);
+    const assignment = project?.labs.find((item) => item.labId === labId);
+    const lab = this.laboratories().find((item) => item.id === labId);
+    if (!project || !assignment || !lab) return 'Эта лаборатория больше не участвует в исследовании.';
+    const refund = ResearchRules.refundFor(project, assignment.paid);
+    const stocks = { ...lab.colony.stocks };
+    for (const resource of RESEARCH_RESOURCE_KEYS) {
+      const current = stocks[resource];
+      const tenths = Math.round(current * 10);
+      stocks[resource] = tenths / 10 === current
+        ? (tenths + Math.round(refund[resource] * 10)) / 10 : current + refund[resource];
+    }
+    const colony = ColonySimulation.freezeColony({ ...lab.colony, stocks });
+    this.sessionState.set({
+      ...this.withColony(state, colony),
+      research: ResearchRules.withdrawLab(state.research, project, labId),
+    });
     return null;
   }
 
@@ -412,14 +478,15 @@ export class GameSessionService {
     const effectiveNow = state.gameTime + elapsed;
     let colonies = state.colonies;
     let journal = state.journal;
+    let research = state.research;
     let lastTick = state.lastProductionTick;
     let ledger = {
       credits: state.credits,
       creditRemainder: state.creditRemainder,
       maintenanceShortfall: state.maintenanceShortfall,
     };
-    while (lastTick + ColonySimulation.PRODUCTION_INTERVAL_MS <= effectiveNow) {
-      lastTick += ColonySimulation.PRODUCTION_INTERVAL_MS;
+    while (lastTick + PRODUCTION_INTERVAL_MS <= effectiveNow) {
+      lastTick += PRODUCTION_INTERVAL_MS;
       const step = SessionMaintenance.applySessionMaintenance(Object.values(colonies), ledger.credits, ledger.creditRemainder);
       ledger = {
         credits: step.credits,
@@ -429,6 +496,14 @@ export class GameSessionService {
       colonies = Object.fromEntries(
         step.colonies.map((colony) => [colony.planet.id, ColonySimulation.advanceColony(colony, lastTick)]),
       );
+      const nextResearch = ResearchRules.advanceResearch(research, step.colonies, lastTick, PRODUCTION_INTERVAL_MS);
+      if (nextResearch.completed.length !== research.completed.length) {
+        const bonuses = researchBonuses(nextResearch.completed);
+        colonies = Object.fromEntries(Object.values(colonies).map((colony) => [
+          colony.planet.id, ColonySimulation.recalculateColony({ ...colony, researchBonuses: bonuses }),
+        ]));
+      }
+      research = nextResearch;
       journal = SessionJournal.advance(journal, colonies, lastTick);
     }
     this.sessionState.set({
@@ -436,6 +511,7 @@ export class GameSessionService {
       ...ledger,
       colonies: Object.freeze(colonies),
       journal,
+      research,
       gameTime: effectiveNow,
       lastProductionTick: lastTick,
     });

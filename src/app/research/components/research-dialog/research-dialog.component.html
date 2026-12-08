@@ -1,0 +1,95 @@
+<dialog #dialog aria-labelledby="research-title" data-pause-blocker (close)="closed.emit()">
+  <header>
+    <div><small>ГЕЛИОС / НАУЧНЫЙ КОНТУР</small><h2 id="research-title">Дерево технологий</h2></div>
+    <button type="button" aria-label="Закрыть окно исследований" (click)="close()">Закрыть</button>
+  </header>
+  <div #panels class="panels" [style.--split]="split() + '%'">
+    <section class="tree-panel" aria-label="Направления исследований">
+      <div class="tabs" role="tablist" aria-label="Направления">
+        @for (item of branches; track item) {
+          <button #branchTab type="button" role="tab" [id]="'research-tab-' + item"
+            [attr.aria-controls]="'research-tree-' + item"
+            [attr.aria-selected]="branch() === item" [attr.tabindex]="branch() === item ? 0 : -1"
+            (click)="selectBranch(item)" (keydown)="tabKey($event, $index)">{{ branchNames[item] }}</button>
+        }
+      </div>
+      <div class="tree-scroll" role="tabpanel" [id]="'research-tree-' + branch()"
+        [attr.aria-labelledby]="'research-tab-' + branch()" tabindex="0">
+        <div class="tree" [style.height.px]="graph().height">
+          <svg [attr.viewBox]="'0 0 480 ' + graph().height" preserveAspectRatio="none" aria-hidden="true">
+            @for (edge of graph().edges; track edge.id) {
+              <path [attr.d]="'M ' + edge.from.x + ' ' + edge.from.y + ' V ' + (edge.from.y + 57)
+                + ' H ' + edge.to.x + ' V ' + edge.to.y" />
+            }
+          </svg>
+          @for (node of graph().nodes; track node.definition.id) {
+            <button type="button" class="node" [class.done]="state(node.definition) === 'Изучено'"
+              [style.left.%]="node.x / 4.8" [style.top.px]="node.y"
+              [attr.aria-pressed]="selected() === node.definition.id"
+              (click)="select(node.definition.id)">
+              <span><strong>{{ node.definition.name }}</strong><small>{{ state(node.definition) }}</small></span>
+            </button>
+          }
+        </div>
+      </div>
+    </section>
+    <div #handle class="splitter" role="separator" aria-orientation="vertical" tabindex="0"
+      aria-label="Ширина дерева технологий" [attr.aria-valuenow]="split()" aria-valuemin="35" aria-valuemax="65"
+      (pointerdown)="resize($event, handle)" (pointermove)="resize($event, handle)"
+      (keydown)="resizeKey($event)"></div>
+    <section class="details" aria-labelledby="technology-title">
+      @let tech = definition();
+      <small>{{ branchNames[tech.branch] }} / {{ state(tech) }}</small>
+      <h3 id="technology-title">{{ tech.name }}</h3>
+      <p>{{ tech.description }}</p>
+      <h4>Результат исследования</h4>
+      <p>{{ tech.result }}</p>
+      @if (missing().length) {
+        <h4>Необходимые незавершённые исследования</h4>
+        <ul>@for (dependency of missing(); track dependency.id) { <li>{{ dependency.name }}</li> }</ul>
+      }
+      @if (tech.research; as spec) {
+        <p>Базовое время: {{ researchTime(spec.seconds) }}</p>
+        @if (project()) { <p>Прогресс: {{ progressLabel() }}</p> }
+        @if (!research().completed.includes(tech.id)) {
+          <label for="research-lab">Лаборатория</label>
+          <select #labSelect id="research-lab" (change)="changeLab(labSelect.value)">
+            <option value="" [selected]="labId() === null">Выбрать лабораторию</option>
+            @for (item of labs(); track item.id) {
+              <option [value]="item.id" [selected]="item.id === labId()">{{ labLabel(item.id) }}</option>
+            }
+          </select>
+          <table>
+            <caption>Цена для одной лаборатории</caption>
+            <thead><tr><th scope="col">Ресурс</th><th scope="col">Нужно</th><th scope="col">На планете</th></tr></thead>
+            <tbody>
+              @for (item of resources(); track item.key) {
+                <tr><th scope="row">{{ item.name }}</th><td>{{ item.required }}</td>
+                  <td [class.enough]="item.enough" [class.short]="item.available !== undefined && !item.enough">
+                    {{ item.available === undefined ? '—' : numbers.format(item.available) }}
+                    @if (item.available !== undefined) {
+                      <small>{{ item.enough ? 'достаточно' : 'не хватает' }}</small>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          @let eta = completion();
+          <p>Прогноз завершения: {{ eta === null ? 'нет работающих лабораторий' : researchTime(eta) }}</p>
+          @if (joining()) {
+            <p>Материалы списываются из выбранной колонии. Две лаборатории с полным штатом дают скорость ×1,8 без бонусов соседства.</p>
+          }
+        }
+      }
+      <footer>
+        @if (problem(); as reason) { <p id="research-block-reason">{{ reason }}</p> }
+        @if (error()) { <p role="alert">{{ error() }}</p> }
+        <button type="button" class="primary" [disabled]="!!problem()"
+          [attr.aria-describedby]="problem() ? 'research-block-reason' : null" (click)="start()">
+          {{ joining() ? 'Присоединиться' : 'Начать' }}
+        </button>
+      </footer>
+    </section>
+  </div>
+</dialog>

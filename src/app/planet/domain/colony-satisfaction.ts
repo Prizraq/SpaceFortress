@@ -1,20 +1,13 @@
-import {
-  ColonySatisfactionState,
-  MAX_SATISFACTION,
-  MAX_SHORTAGE_MEMORY,
-  NEUTRAL_SATISFACTION,
-} from '../models/interface/colony-satisfaction-state';
+import { MAX_SATISFACTION, MAX_SHORTAGE_MEMORY, NEUTRAL_SATISFACTION } from '../models/class/colony-constants';
+import type { ColonySatisfactionState } from '../models/interface/colony-satisfaction-state';
 import { TaxRate } from '../models/enum/tax-rate';
 import * as ColonyTaxes from './colony-taxes';
 
-interface Conditions {
-  readonly population: number;
-  readonly populationCapacity: number;
-}
+import type { SatisfactionConditions } from '../models/interface/satisfaction-conditions';
 
 export function satisfaction(
   state: ColonySatisfactionState,
-  conditions: Conditions,
+  conditions: SatisfactionConditions,
   employed: number,
   taxRate: TaxRate,
 ) {
@@ -39,7 +32,7 @@ export function satisfaction(
 
 export function advanceSatisfaction(
   state: ColonySatisfactionState,
-  conditions: Conditions,
+  conditions: SatisfactionConditions,
   employed: number,
   supply: { readonly waterSupplied: boolean; readonly foodSupplied: boolean },
   taxRate: TaxRate,

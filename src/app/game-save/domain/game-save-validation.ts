@@ -20,6 +20,9 @@ import { isResearchId, technology } from '../../research/domain/research-catalog
 import { EMPTY_RESEARCH } from '../../research/models/class/research-constants';
 import type { ResearchId } from '../../research/models/interface/research-id';
 import type { ResearchState } from '../../research/models/interface/research-state';
+import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constants';
+import type { SpaceshipState } from '../../shipyard/models/interface/spaceship-state';
+import type { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
 
 function invalid(path: string, reason: string): never {
   throw new Error(`Сохранение: ${path} — ${reason}.`);
@@ -364,6 +367,85 @@ function readResearch(input: unknown, colonies: readonly SavedColony[], gameTime
   return { completed, projects };
 }
 
+function readSpaceshipType(value: unknown, path: string): SpaceshipType {
+  const type = ShipyardConstants.SPACESHIP_TYPES.find((candidate) => candidate === value);
+  if (!type) invalid(path, 'неизвестный тип корабля');
+  return type;
+}
+
+function readSpaceshipState(
+  input: unknown,
+  colonies: readonly SavedColony[],
+  gameTime: number,
+): SpaceshipState {
+  const value = record(input, 'spaceships');
+  const ids = new Set<number>();
+  const buildings = new Map(colonies.flatMap((colony) => colony.buildings
+    .map((building) => [building.id, { building, colonyId: colony.planetId }] as const)));
+  const ships = Array.from(array(field(value, 'ships', 'spaceships'), 'spaceships.ships'), (item, index) => {
+    const path = `spaceships.ships[${index}]`;
+    const ship = record(item, path);
+    const type = readSpaceshipType(field(ship, 'type', path), `${path}.type`);
+    const id = integer(field(ship, 'id', path), `${path}.id`, 1);
+    if (ids.has(id)) invalid(`${path}.id`, 'идентификатор корабля повторяется');
+    ids.add(id);
+    const colonyId = identifier(field(ship, 'colonyId', path), `${path}.colonyId`);
+    if (!colonies.some((colony) => colony.planetId === colonyId))
+      invalid(`${path}.colonyId`, 'колония отсутствует в сохранении');
+    return {
+      id,
+      type,
+      colonyId,
+      builtAt: number(field(ship, 'builtAt', path), `${path}.builtAt`, 0, gameTime),
+    };
+  });
+  const assignedYards = new Set<number>();
+  const projects = Array.from(
+    array(field(value, 'projects', 'spaceships'), 'spaceships.projects'),
+    (item, index) => {
+      const path = `spaceships.projects[${index}]`;
+      const project = record(item, path);
+      const type = readSpaceshipType(field(project, 'type', path), `${path}.type`);
+      const id = integer(field(project, 'id', path), `${path}.id`, 1);
+      if (ids.has(id)) invalid(`${path}.id`, 'идентификатор корабля повторяется');
+      ids.add(id);
+      const colonyId = identifier(field(project, 'colonyId', path), `${path}.colonyId`);
+      const shipyardId = integer(field(project, 'shipyardId', path), `${path}.shipyardId`, 1);
+      const yard = buildings.get(shipyardId);
+      if (!yard || yard.colonyId !== colonyId || yard.building.type !== BuildingType.Shipyard ||
+        !yard.building.completed)
+        invalid(`${path}.shipyardId`, 'завершённая верфь в указанной колонии отсутствует');
+      if (assignedYards.has(shipyardId)) invalid(`${path}.shipyardId`, 'верфь уже занята');
+      assignedYards.add(shipyardId);
+      const definition = ShipyardConstants.SPACESHIPS[type];
+      const startedAt = number(
+        field(project, 'startedAt', path), `${path}.startedAt`, yard.building.completesAt, gameTime,
+      );
+      const progress = number(field(project, 'progress', path), `${path}.progress`);
+      if (progress >= definition.buildTime * 1000)
+        invalid(`${path}.progress`, 'проект уже завершён');
+      const paidPath = `${path}.paid`;
+      const paid = record(field(project, 'paid', path), paidPath);
+      const cost = {
+        credits: integer(field(paid, 'credits', paidPath), `${paidPath}.credits`),
+        minerals: integer(field(paid, 'minerals', paidPath), `${paidPath}.minerals`),
+        water: integer(field(paid, 'water', paidPath), `${paidPath}.water`),
+        gas: integer(field(paid, 'gas', paidPath), `${paidPath}.gas`),
+      };
+      if (cost.credits !== definition.cost.credits ||
+        cost.minerals !== definition.cost.minerals ||
+        cost.water !== definition.cost.water ||
+        cost.gas !== definition.cost.gas)
+        invalid(`${path}.paid`, 'оплаченная стоимость не совпадает с каталогом кораблей');
+      return { id, type, colonyId, shipyardId, startedAt, progress, paid: cost };
+    },
+  );
+  const nextId = integer(field(value, 'nextId', 'spaceships'), 'spaceships.nextId', 1);
+  if ([...ids].some((id) => id >= nextId))
+    invalid('spaceships.nextId', 'следующий идентификатор должен быть больше всех существующих');
+  return { nextId, ships, projects };
+}
+
 function readSnapshot(value: Record<string, unknown>, version: number): GameSave {
   const savedAt = text(field(value, 'savedAt'), 'savedAt');
   const date = new Date(savedAt);
@@ -415,6 +497,9 @@ function readSnapshot(value: Record<string, unknown>, version: number): GameSave
     colonies,
     journal: version < 7 ? [] : readJournal(field(value, 'journal'), gameTime, colonyIds, nextBuildingId),
     research: version < 8 ? EMPTY_RESEARCH : readResearch(field(value, 'research'), colonies, gameTime),
+    spaceships: version < 9
+      ? ShipyardConstants.EMPTY_SPACESHIP_STATE
+      : readSpaceshipState(field(value, 'spaceships'), colonies, gameTime),
     nextBuildingId,
     manualPaused: boolean(field(value, 'manualPaused'), 'manualPaused'),
   };
@@ -440,6 +525,7 @@ export function readGameSave(input: unknown): GameSave {
     case 5:
     case 6:
     case 7:
+    case 8:
     case GAME_SAVE_VERSION:
       return readSnapshot(value, version);
     default:

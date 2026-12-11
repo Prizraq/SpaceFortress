@@ -21,11 +21,12 @@ import { GameIconComponent } from '../../../shared/components/game-icon/game-ico
 import { FinancialWarningsComponent } from '../../../game-session/components/financial-warnings/financial-warnings.component';
 import { ColonyAdvisorComponent } from '../../../game-session/components/colony-advisor/colony-advisor.component';
 import { ResearchDialogComponent } from '../../../research/components/research-dialog/research-dialog.component';
+import { ShipyardDialogComponent } from '../../../shipyard/components/shipyard-dialog/shipyard-dialog.component';
 
 @Component({
   selector: 'app-solar-system',
   standalone: true,
-  imports: [PlanetPanelComponent, PlanetMapComponent, GameSaveControlsComponent, GameIconComponent, FinancialWarningsComponent, ColonyAdvisorComponent, ResearchDialogComponent],
+  imports: [PlanetPanelComponent, PlanetMapComponent, GameSaveControlsComponent, GameIconComponent, FinancialWarningsComponent, ColonyAdvisorComponent, ResearchDialogComponent, ShipyardDialogComponent],
   templateUrl: './solar-system.component.html',
   styleUrls: ['./solar-system.component.scss'],
   providers: [SolarSystemRendererService],
@@ -53,6 +54,7 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
   readonly renderError = signal(false);
   readonly surfacePlanet = signal<Planet | null>(null);
   readonly researchDialog = signal<{ labId?: number } | null>(null);
+  readonly shipyardDialog = signal<{ colonyId?: string } | null>(null);
 
   constructor() {
     effect(() => {
@@ -64,6 +66,7 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
         this.selectedPlanet.set(null);
         this.surfacePlanet.set(null);
         this.researchDialog.set(null);
+        this.shipyardDialog.set(null);
         this.renderer.selectPlanet(null);
         try {
           this.renderer.updatePlanets(planets);

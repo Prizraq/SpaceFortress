@@ -678,6 +678,7 @@ describe('PlanetMapComponent', () => {
       'assets/buildings/ResidentialHabitat.png',
       'assets/buildings/Farm.png',
       'assets/buildings/ScienseLaboratory.png',
+      'assets/buildings/shipyard.png',
     ]);
   });
 

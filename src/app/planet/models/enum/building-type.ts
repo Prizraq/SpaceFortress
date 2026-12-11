@@ -7,4 +7,5 @@ export enum BuildingType {
   Housing = 'housing',
   Farm = 'farm',
   ResearchLab = 'research-lab',
+  Shipyard = 'shipyard',
 }

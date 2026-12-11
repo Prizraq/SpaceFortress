@@ -31,6 +31,7 @@ export const SUMMARY_TABS = [
   { id: 'journal', label: 'Журнал' },
   { id: 'finances', label: 'Финансы' },
   { id: 'research', label: 'Исследование' },
+  { id: 'ships', label: 'Корабли' },
 ] as const;
 export const SUMMARY_TRENDS = { rising: 'растёт', falling: 'снижается', stable: 'стабильна' };
 export const SUMMARY_SIGNED_NUMBERS = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2, signDisplay: 'exceptZero' });

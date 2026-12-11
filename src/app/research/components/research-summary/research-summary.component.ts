@@ -21,6 +21,9 @@ export class ResearchSummaryComponent {
   readonly paused = this.game.paused;
   readonly time = formatDuration;
   readonly numbers = TENTHS_FORMAT;
+  readonly hasCompletedLaboratory = computed(() =>
+    this.game.laboratories().some((lab) => lab.building.completed),
+  );
   readonly groups = computed(() => {
     const labs = this.game.laboratories();
     const assigned = new Map(this.game.research().projects.flatMap((project) => {

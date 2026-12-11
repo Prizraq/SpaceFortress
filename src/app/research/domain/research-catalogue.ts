@@ -1,3 +1,4 @@
+import type { BuildingType } from '../../planet/models/enum/building-type';
 import { TECHNOLOGIES } from '../models/class/research-constants';
 import type { ResearchBonuses } from '../models/interface/research-bonuses';
 import type { ResearchDefinition } from '../models/interface/research-definition';
@@ -12,10 +13,11 @@ export function technology(id: ResearchId): ResearchDefinition {
 }
 
 export function researchBonuses(completed: readonly ResearchId[]): ResearchBonuses {
-  const bonuses: Partial<Record<NonNullable<ResearchDefinition['research']>['building'], number>> = {};
+  const bonuses: Partial<Record<BuildingType, number>> = {};
   for (const id of completed) {
     const effect = technology(id).research;
-    if (effect) bonuses[effect.building] = (bonuses[effect.building] ?? 0) + effect.bonus;
+    if (effect?.building && effect.bonus !== undefined)
+      bonuses[effect.building] = (bonuses[effect.building] ?? 0) + effect.bonus;
   }
   return Object.freeze(bonuses);
 }

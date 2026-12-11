@@ -2,6 +2,7 @@ export enum BuildError {
   IdExhausted = 'id-exhausted',
   Paused = 'paused',
   ColonyMissing = 'colony-missing',
+  TechnologyRequired = 'technology-required',
   BaseExists = 'base-exists',
   BaseRequired = 'base-required',
   MapFull = 'map-full',

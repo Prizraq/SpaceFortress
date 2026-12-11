@@ -1,0 +1,85 @@
+<dialog #dialog aria-labelledby="shipyard-title" data-pause-blocker (close)="closed.emit()">
+  <header>
+    <div><small>ГЕЛИОС / ПРОМЫШЛЕННЫЙ КОНТУР</small><h2 id="shipyard-title">Сборка кораблей</h2></div>
+    <button type="button" aria-label="Закрыть верфь" (click)="close()">Закрыть</button>
+  </header>
+  <div #panels class="panels" [style.--split]="split() + '%'">
+    <section class="display" aria-label="Конструктор кораблей">
+      @if (selected(); as ship) {
+        <div class="artwork">
+          <img [src]="ship.image" [alt]="ship.name" width="640" height="480" />
+          <span class="scanline" aria-hidden="true"></span>
+        </div>
+        <small>КОНФИГУРАЦИЯ / {{ selectedType() }}</small>
+        <h3>{{ ship.name }}</h3>
+      } @else {
+        <p>Исследуйте тип корабля, чтобы открыть его проектирование.</p>
+      }
+      <p class="note">Корабль останется на орбите колонии. Запуск и перевозки будут доступны в следующих этапах.</p>
+    </section>
+    <div #handle class="splitter" role="separator" aria-orientation="vertical" tabindex="0"
+      aria-label="Ширина изображения корабля" [attr.aria-valuenow]="split()" aria-valuemin="35" aria-valuemax="68"
+      (pointerdown)="resize($event, handle)" (pointermove)="resize($event, handle)"
+      (keydown)="resizeKey($event)"></div>
+    <section class="details" aria-label="Каталог и заказ производства">
+      <div class="catalogue">
+        <small>КАТАЛОГ КОРАБЛЕЙ</small>
+        @for (type of shipTypes(); track type) {
+          <button type="button" class="ship-option" [class.selected]="selectedType() === type"
+            [attr.aria-pressed]="selectedType() === type" (click)="selectType(type)">
+            {{ definitions[type].name }}
+          </button>
+        } @empty {
+          <p>Сначала исследуйте тип корабля в разделе «Исследование».</p>
+        }
+      </div>
+      <div class="specification">
+        @if (selected(); as ship) {
+          <small>ТЕХНИЧЕСКОЕ ДОСЬЕ / {{ selectedType() }}</small>
+          <h3>{{ ship.name }}</h3>
+          <p>{{ ship.description }}</p>
+          <h4>Материалы и средства</h4>
+          <table>
+            <thead><tr><th scope="col">Ресурс</th><th scope="col">Нужно</th><th scope="col">Доступно</th></tr></thead>
+            <tbody>
+              @for (item of resources(); track item.key) {
+                <tr><th scope="row">{{ item.label }}</th><td>{{ numbers.format(item.required) }}</td>
+                  <td [class.enough]="item.enough" [class.short]="!item.enough">
+                    {{ item.available === undefined ? '—' : numbers.format(item.available) }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <dl>
+            <div><dt>Базовое время сборки</dt><dd>{{ duration(ship.buildTime) }}</dd></div>
+            <div><dt>Расчётное время</dt><dd>{{ estimate() === null ? 'верфь не работает' : duration(estimate()!) }}</dd></div>
+            <div><dt>Текущая верфь</dt><dd>
+              @if (availableFacility(); as facility) {
+                #{{ facility.id }} · {{ facility.status ? statusLabels[facility.status] : numbers.format(facility.efficiency * 100) + '% штат' }}
+              } @else { Не выбрана }
+            </dd></div>
+            <div><dt>Бонус соседних верфей</dt><dd>до {{ maxNeighbors * neighborBonus }}</dd></div>
+          </dl>
+          @if (colony()) {
+            <label for="shipyard-colony">Колония производства</label>
+            <select #colonySelect id="shipyard-colony" [value]="colonyId() ?? ''" (change)="selectColony(colonySelect.value)">
+              @for (item of colonies(); track item.id) {
+                <option [value]="item.id">{{ item.name }} · верфей: {{ item.facilities.length }}</option>
+              }
+            </select>
+          } @else {
+            <p>Нет колоний с завершённой верфью. Сначала постройте её на поверхности планеты.</p>
+          }
+        } @else {
+          <p>Нет доступных схем кораблей. Изучите соответствующую технологию.</p>
+        }
+      </div>
+      <footer>
+        @if (problem()) { <p>{{ problem() }}</p> }
+        @if (error()) { <p role="alert">{{ error() }}</p> }
+        <button type="button" class="primary" [disabled]="!!problem()" (click)="start()">Построить</button>
+      </footer>
+    </section>
+  </div>
+</dialog>

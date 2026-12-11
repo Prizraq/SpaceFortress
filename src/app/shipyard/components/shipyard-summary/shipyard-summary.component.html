@@ -1,0 +1,49 @@
+<h2>Корабли и производство</h2>
+@for (group of groups(); track group.planet.id) {
+  <article>
+    <h3>{{ group.planet.name }}</h3>
+    @if (group.ships.length) {
+      <ul class="ships" aria-label="Построенные корабли: {{ group.planet.name }}">
+        @for (ship of group.ships; track ship.id) {
+          <li>
+            <img [src]="definitions[ship.type].image" alt="" width="50" height="38" />
+            <span>{{ definitions[ship.type].name }} #{{ ship.id }} · готов</span>
+          </li>
+        }
+      </ul>
+    }
+    @for (item of group.projects; track item.project.id) {
+      <div class="project" [attr.data-ship-project]="item.project.id">
+        <div class="project-title"><strong>{{ item.name }}</strong><span>Верфь #{{ item.project.shipyardId }}</span></div>
+        <div class="progress" role="progressbar" [attr.aria-valuenow]="item.progress" aria-valuemin="0" aria-valuemax="100">
+          <span [style.width.%]="item.progress"></span>
+        </div>
+        <div class="project-status">
+          <span>{{ item.progress }}% ·
+            {{ paused() ? 'игра на паузе' : item.status ? 'приостановлено: ' + item.status : item.eta === null ? 'ожидание' : 'осталось ' + time(item.eta) }}
+          </span>
+          <button type="button" class="danger" [disabled]="paused()"
+            [attr.aria-label]="'Отменить производство: ' + item.name + ' на верфи #' + item.project.shipyardId"
+            (click)="ask(item.project.id)">Отменить</button>
+        </div>
+      </div>
+    }
+  </article>
+} @empty {
+  <p>Построенных кораблей и активного производства пока нет.</p>
+}
+<button type="button" [disabled]="!hasCompletedShipyard()" (click)="openShipyard.emit()">Построить корабль</button>
+
+<dialog #confirmation aria-labelledby="ship-cancel-title"
+  [attr.data-pause-blocker]="pending() === null ? null : ''" (close)="pending.set(null)">
+  <h3 id="ship-cancel-title">Отменить производство корабля?</h3>
+  @if (selected(); as project) {
+    <p>«{{ project.name }}»: будет возвращена стоимость оставшейся части постройки.</p>
+    <p>{{ refundLabel() }}.</p>
+  } @else {
+    <p>Производство больше не найдено.</p>
+  }
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  <button type="button" autofocus (click)="close()">Назад</button>
+  <button type="button" class="danger" [disabled]="!selected() || paused()" (click)="cancelProduction()">Отменить постройку</button>
+</dialog>

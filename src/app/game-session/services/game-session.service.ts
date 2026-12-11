@@ -29,6 +29,10 @@ import * as ResearchRules from '../../research/domain/research-rules';
 import { freezeResearch } from '../../research/helpers/research-snapshot';
 import { EMPTY_RESEARCH, RESEARCH_RESOURCE_KEYS } from '../../research/models/class/research-constants';
 import type { ResearchId } from '../../research/models/interface/research-id';
+import * as ShipyardRules from '../../shipyard/domain/shipyard-rules';
+import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constants';
+import { freezeSpaceshipState } from '../../shipyard/helpers/shipyard-snapshot';
+import type { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
 import type { SessionState } from '../models/interface/session-state';
 
 @Injectable({ providedIn: 'root' })
@@ -55,6 +59,8 @@ export class GameSessionService {
   readonly journal = computed(() => this.sessionState().journal.entries);
   readonly research = computed(() => this.sessionState().research);
   readonly laboratories = computed(() => ResearchRules.laboratories(Object.values(this.colonies())));
+  readonly spaceships = computed(() => this.sessionState().spaceships);
+  readonly shipyards = computed(() => ShipyardRules.shipyards(Object.values(this.colonies())));
   readonly clock = computed(() => this.sessionState().gameTime);
   readonly manualPaused = computed(() => this.sessionState().manualPaused);
   readonly tabHidden = this.hiddenState.asReadonly();
@@ -110,6 +116,7 @@ export class GameSessionService {
       colonies: Object.freeze({}),
       journal: SessionJournal.initialize({}),
       research: EMPTY_RESEARCH,
+      spaceships: ShipyardConstants.EMPTY_SPACESHIP_STATE,
       gameTime: 0,
       lastProductionTick: 0,
       nextBuildingId: 1,
@@ -188,6 +195,7 @@ export class GameSessionService {
       })),
       journal: state.journal.entries.map((entry) => SessionJournal.copyEntry(entry)),
       research: state.research,
+      spaceships: state.spaceships,
       nextBuildingId: state.nextBuildingId,
       manualPaused: state.manualPaused,
     };
@@ -244,6 +252,7 @@ export class GameSessionService {
         colonies: Object.freeze(colonies),
         journal: SessionJournal.initialize(colonies, save.journal),
         research: freezeResearch(save.research),
+        spaceships: freezeSpaceshipState(save.spaceships),
         gameTime: save.gameTime,
         lastProductionTick: save.lastProductionTick,
         nextBuildingId: save.nextBuildingId,
@@ -286,8 +295,12 @@ export class GameSessionService {
     if (this.paused()) return BuildError.Paused;
     if (!Number.isSafeInteger(this.sessionState().nextBuildingId + 1))
       return BuildError.IdExhausted;
+    const colony = this.colonies()[planet.id];
+    if (!colony) return BuildError.ColonyMissing;
+    if (type === BuildingType.Shipyard && !this.research().completed.includes('shipyard'))
+      return BuildError.TechnologyRequired;
     return BuildingRules.buildProblem(
-      this.colonies()[planet.id],
+      colony,
       this.sessionState().credits,
       this.definition(type),
     );
@@ -353,6 +366,8 @@ export class GameSessionService {
     if (this.paused()) return DemolitionError.Paused;
     if (this.colonies()[planet.id]?.buildings.some((building) => building.id === buildingId) &&
       ResearchRules.assignedProject(this.research(), buildingId)) return DemolitionError.ResearchActive;
+    if (this.spaceships().projects.some((project) => project.shipyardId === buildingId))
+      return DemolitionError.ShipyardActive;
     return DemolitionRules.demolitionProblem(this.colonies()[planet.id], buildingId);
   }
 
@@ -469,6 +484,61 @@ export class GameSessionService {
     return null;
   }
 
+  startSpaceship(type: SpaceshipType, colonyId: string): string | null {
+    this.tick();
+    const state = this.sessionState();
+    const colonyYards = this.shipyards().filter((facility) => facility.colony.planet.id === colonyId);
+    const busyIds = new Set(state.spaceships.projects.map((project) => project.shipyardId));
+    const facility = colonyYards.find((item) => item.efficiency > 0 && !busyIds.has(item.id)) ??
+      colonyYards.find((item) => !busyIds.has(item.id)) ?? colonyYards[0];
+    const problem = ShipyardRules.startProblem(
+      type, facility, colonyYards.length > 0 && colonyYards.every((item) => busyIds.has(item.id)),
+      facility?.colony.stocks, state.credits, this.paused(), state.research.completed,
+    );
+    if (problem) return problem;
+    if (!facility) throw new Error('Validated shipyard assignment is missing its facility.');
+    if (!Number.isSafeInteger(state.spaceships.nextId + 1))
+      return 'Исчерпан безопасный диапазон идентификаторов кораблей.';
+    const definition = ShipyardConstants.SPACESHIPS[type];
+    const stocks = {
+      ...facility.colony.stocks,
+      minerals: facility.colony.stocks.minerals - definition.cost.minerals,
+      water: Math.round((facility.colony.stocks.water - definition.cost.water) * 10) / 10,
+      gas: facility.colony.stocks.gas - definition.cost.gas,
+    };
+    const colony = ColonySimulation.freezeColony({ ...facility.colony, stocks });
+    this.sessionState.set({
+      ...this.withColony(state, colony),
+      credits: state.credits - definition.cost.credits,
+      spaceships: ShipyardRules.assignSpaceship(state.spaceships, type, facility, state.gameTime),
+    });
+    return null;
+  }
+
+  cancelSpaceship(projectId: number): string | null {
+    this.tick();
+    if (this.paused()) return 'Игра на паузе.';
+    const state = this.sessionState();
+    const project = state.spaceships.projects.find((item) => item.id === projectId);
+    if (!project) return 'Производство корабля больше не найдено.';
+    const colony = state.colonies[project.colonyId];
+    if (!colony) return 'Колония производства больше не существует.';
+    const refund = ShipyardRules.refundFor(project);
+    const stocks = { ...colony.stocks };
+    stocks.minerals += refund.minerals;
+    stocks.water = Math.round((stocks.water + refund.water) * 10) / 10;
+    stocks.gas += refund.gas;
+    this.sessionState.set({
+      ...this.withColony(state, ColonySimulation.freezeColony({ ...colony, stocks })),
+      credits: state.credits + refund.credits,
+      spaceships: freezeSpaceshipState({
+        ...state.spaceships,
+        projects: state.spaceships.projects.filter((item) => item.id !== projectId),
+      }),
+    });
+    return null;
+  }
+
   tick(): void {
     const now = Math.max(performance.now(), this.lastSample);
     const elapsed = now - this.lastSample;
@@ -479,6 +549,7 @@ export class GameSessionService {
     let colonies = state.colonies;
     let journal = state.journal;
     let research = state.research;
+    let spaceships = state.spaceships;
     let lastTick = state.lastProductionTick;
     let ledger = {
       credits: state.credits,
@@ -496,6 +567,12 @@ export class GameSessionService {
       colonies = Object.fromEntries(
         step.colonies.map((colony) => [colony.planet.id, ColonySimulation.advanceColony(colony, lastTick)]),
       );
+      spaceships = ShipyardRules.advanceProduction(
+        spaceships,
+        step.colonies,
+        lastTick - PRODUCTION_INTERVAL_MS,
+        lastTick,
+      );
       const nextResearch = ResearchRules.advanceResearch(research, step.colonies, lastTick, PRODUCTION_INTERVAL_MS);
       if (nextResearch.completed.length !== research.completed.length) {
         const bonuses = researchBonuses(nextResearch.completed);
@@ -512,6 +589,7 @@ export class GameSessionService {
       colonies: Object.freeze(colonies),
       journal,
       research,
+      spaceships,
       gameTime: effectiveNow,
       lastProductionTick: lastTick,
     });

@@ -14,7 +14,7 @@ export interface ResearchDefinition {
   readonly research?: {
     readonly seconds: number;
     readonly cost: ResearchCost;
-    readonly building: BuildingType;
-    readonly bonus: number;
+    readonly building?: BuildingType;
+    readonly bonus?: number;
   };
 }

@@ -1,28 +1,50 @@
+import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-const sourceDirectory = new URL('../SpaceFortressAssets/SpaceFortressAssets/', import.meta.url);
-const outputDirectory = new URL('../public/assets/buildings/', import.meta.url);
-const filenames = [
-  'MainBase.png',
-  'SolarPower.png',
-  'WaterPurification.png',
-  'MineralExtractionFacility.png',
-  'GasExtractor.png',
-  'ResidentialHabitat.png',
-  'Farm.png',
-];
-const sources = [
-  ...filenames.map((filename) => new URL(filename, sourceDirectory)),
-  new URL('../SpaceFortressAssets2/ScienseLaboratory.png', import.meta.url),
+const assets = [
+  ...[
+    'MainBase.png',
+    'SolarPower.png',
+    'WaterPurification.png',
+    'MineralExtractionFacility.png',
+    'GasExtractor.png',
+    'ResidentialHabitat.png',
+    'Farm.png',
+  ].map((filename) => ({
+    source: new URL(`../SpaceFortressAssets/SpaceFortressAssets/${filename}`, import.meta.url),
+    fallback: new URL(`../public/assets/buildings/${filename}`, import.meta.url),
+    output: new URL(`../public/assets/buildings/${filename}`, import.meta.url),
+  })),
+  {
+    source: new URL('../SpaceFortressAssets2/ScienseLaboratory.png', import.meta.url),
+    fallback: new URL('../public/assets/buildings/ScienseLaboratory.png', import.meta.url),
+    output: new URL('../public/assets/buildings/ScienseLaboratory.png', import.meta.url),
+  },
+  {
+    source: new URL('../Buildings/shipyard.png', import.meta.url),
+    output: new URL('../public/assets/buildings/shipyard.png', import.meta.url),
+  },
+  {
+    source: new URL('../Spaceships/CargoSpaceship.png', import.meta.url),
+    output: new URL('../public/assets/spaceships/CargoSpaceship.png', import.meta.url),
+  },
+  {
+    source: new URL('../Spaceships/Colony.png', import.meta.url),
+    output: new URL('../public/assets/spaceships/Colony.png', import.meta.url),
+  },
 ];
 
-await mkdir(outputDirectory, { recursive: true });
-for (const source of sources) {
-  const sourcePath = fileURLToPath(source);
+for (const { source, fallback, output: outputUrl } of assets) {
+  const input = existsSync(fileURLToPath(source)) ? source : fallback;
+  if (!input || !existsSync(fileURLToPath(input)))
+    throw new Error(`Missing image asset source: ${fileURLToPath(source)}`);
+  if (input.href === outputUrl.href) continue;
+  const sourcePath = fileURLToPath(input);
   const filename = basename(sourcePath);
+  await mkdir(new URL('.', outputUrl), { recursive: true });
   const { data, info } = await sharp(sourcePath)
     .ensureAlpha()
     .raw()
@@ -67,7 +89,7 @@ for (const source of sources) {
     .resize({ width: 320, height: 240, fit: 'inside', withoutEnlargement: true })
     .png({ compressionLevel: 9 })
     .toBuffer();
-  await sharp(output).toFile(fileURLToPath(new URL(filename, outputDirectory)));
+  await sharp(output).toFile(fileURLToPath(outputUrl));
   console.log(
     `${filename}: ${width}x${height}, ${backgroundSize} background pixels removed, ${output.length} bytes`,
   );

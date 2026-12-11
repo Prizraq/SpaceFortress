@@ -33,10 +33,10 @@ export const TECHNOLOGIES = {
   'precision-mining': new PrecisionMining(),
   'gas-separation': new GasSeparation(),
   'solar-collectors': new SolarCollectors(),
-  spaceport: new Spaceport(),
   shipyard: new Shipyard(),
-  'colony-ship': new ColonyShip(),
   'cargo-ship': new CargoShip(),
+  'colony-ship': new ColonyShip(),
+  spaceport: new Spaceport(),
 } satisfies Record<ResearchId, ResearchDefinition>;
 
 export const RESEARCH_CATALOGUE: readonly ResearchDefinition[] = Object.values(TECHNOLOGIES);

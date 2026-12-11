@@ -5,7 +5,8 @@ export class Shipyard implements ResearchDefinition {
   readonly branch = 'space';
   readonly name = 'Верфь';
   readonly description = 'На сборочной раме секции корпуса сходятся в тишине, без веса и без ветра.';
-  readonly result = 'Планируется: строительство кораблей.';
-  readonly requires = ['spaceport'] as const;
+  readonly result = 'Открывает строительство верфи.';
+  readonly requires = [];
   readonly column = 1;
+  readonly research = { seconds: 100, cost: { minerals: 40, water: 20, gas: 25 } };
 }

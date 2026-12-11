@@ -26,12 +26,14 @@ export const DEMOLITION_ERROR_LABELS: Readonly<Record<DemolitionError, string>> 
   [DemolitionError.BaseProtected]: 'Главную базу нельзя снести',
   [DemolitionError.Energy]: 'Сначала освободите энергию или постройте другую энергостанцию',
   [DemolitionError.ResearchActive]: 'Сначала снимите лабораторию с исследования во вкладке «Исследование»',
+  [DemolitionError.ShipyardActive]: 'Сначала отмените производство корабля на этой верфи',
 };
 
 export const BUILD_ERROR_LABELS: Readonly<Record<BuildError, string>> = {
   [BuildError.IdExhausted]: 'Исчерпан безопасный диапазон идентификаторов зданий',
   [BuildError.Paused]: 'Игра на паузе: изменение зданий недоступно',
   [BuildError.ColonyMissing]: 'Колония не инициализирована',
+  [BuildError.TechnologyRequired]: 'Сначала изучите технологию «Верфь» в разделе исследований',
   [BuildError.BaseExists]: 'Главная база уже размещена',
   [BuildError.BaseRequired]: 'Сначала завершите главную базу',
   [BuildError.MapFull]: 'Нет свободных участков',

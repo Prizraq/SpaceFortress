@@ -1,0 +1,18 @@
+h2, h3 { margin: 0 0 8px; color: #d9eaed; font-weight: 400; }
+article { margin: 0 0 10px; padding: 8px; border: 1px solid #36565c; }
+ul { list-style: none; margin: 0; padding: 0; }
+.ships li { display: flex; align-items: center; gap: 8px; }
+.ships img { width: 50px; height: 38px; object-fit: contain; }
+.project { padding: 7px 0; border-top: 1px solid #36565c; }
+.project-title, .project-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.project-title span { color: #9cc9cc; }
+.progress { height: 4px; margin: 7px 0; background: #ffffff14; }
+.progress span { display: block; height: 100%; background: #e8c988; }
+button { padding: 6px 10px; border: 1px solid #54818a; border-radius: 3px; background: #142b31; color: #b7f4f6; font: inherit; cursor: pointer; }
+button:hover:not(:disabled) { background: #22474d; }
+button:focus-visible { outline: 2px solid #efcc81; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.danger { color: #ffa5a5; border-color: #cd7777; }
+dialog { box-sizing: border-box; width: min(460px, 92vw); border: 2px solid #527b85; border-radius: 8px; background: #101f25; color: #d9eaed; }
+dialog::backdrop { background: #020813cc; }
+dialog h3 { margin-bottom: 12px; }

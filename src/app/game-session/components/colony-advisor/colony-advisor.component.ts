@@ -15,13 +15,14 @@ import {
 import { GameSessionService } from '../../services/game-session.service';
 import { FinancialSummaryComponent } from '../financial-summary/financial-summary.component';
 import { ResearchSummaryComponent } from '../../../research/components/research-summary/research-summary.component';
+import { ShipyardSummaryComponent } from '../../../shipyard/components/shipyard-summary/shipyard-summary.component';
 
 type Overview = ReturnType<typeof ColonyDiagnostics.inspectColony>;
 
 @Component({
   selector: 'app-colony-advisor',
   standalone: true,
-  imports: [FinancialSummaryComponent, ResearchSummaryComponent],
+  imports: [FinancialSummaryComponent, ResearchSummaryComponent, ShipyardSummaryComponent],
   templateUrl: './colony-advisor.component.html',
   styleUrls: ['./colony-advisor.component.scss'],
   host: { '(document:keydown)': 'onKeydown($event)' },
@@ -34,6 +35,7 @@ export class ColonyAdvisorComponent {
   readonly currentPlanetId = input<string>();
   readonly visit = output<Planet>();
   readonly openResearch = output<void>();
+  readonly openShipyard = output<void>();
   readonly expanded = signal(false);
   readonly tabs = SUMMARY_TABS;
   readonly activeTab = signal<(typeof this.tabs)[number]['id']>('advisor');

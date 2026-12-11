@@ -31,7 +31,7 @@
 } @empty {
   <p>Нет лабораторий. Постройте исследовательскую лабораторию в одной из колоний.</p>
 }
-<button type="button" [disabled]="!groups().length" (click)="openResearch.emit()">Начать исследование</button>
+<button type="button" [disabled]="!hasCompletedLaboratory()" (click)="openResearch.emit()">Начать исследование</button>
 
 <dialog #confirmation aria-labelledby="research-stop-title"
   [attr.data-pause-blocker]="pending() === null ? null : ''" (close)="pending.set(null)">

@@ -478,7 +478,7 @@ describe('GameSaveService', () => {
     vi.advanceTimersByTime(3000);
     const exported = game.createSave(new Date());
     expect(exported).toMatchObject({
-      version: 8, credits: 11, creditRemainder: 33, gameTime: 13000, lastProductionTick: 12000,
+      version: 9, credits: 11, creditRemainder: 33, gameTime: 13000, lastProductionTick: 12000,
     });
     const create = vi.fn<(blob: Blob | MediaSource) => string>().mockReturnValue('blob:tax-save');
     vi.stubGlobal('URL', class extends URL {
@@ -519,7 +519,7 @@ describe('GameSaveService', () => {
     });
   });
 
-  it('imports v1 without scaling credits and writes the migrated v8 snapshot locally', async () => {
+  it('imports v1 without scaling credits and writes the migrated v9 snapshot locally', async () => {
     start();
     game.openPlanet(game.planets()[1]);
     const legacy = { ...game.createSave(new Date()), version: 1, credits: 777 };
@@ -533,7 +533,7 @@ describe('GameSaveService', () => {
     expect(saves.fileError()).toBeNull();
     expect(game.credits()).toBe(777);
     expect(storage.read()).toMatchObject({
-      version: 8, credits: 777, creditRemainder: 0, maintenanceShortfall: 0, gameTime: 0,
+      version: 9, credits: 777, creditRemainder: 0, maintenanceShortfall: 0, gameTime: 0,
     });
   });
 

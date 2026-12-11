@@ -17,7 +17,7 @@
   </div>
   <app-game-save-controls />
   <app-colony-advisor [currentPlanetId]="surfacePlanet()?.id" (visit)="openPlanet($event)"
-    (openResearch)="researchDialog.set({})" />
+    (openResearch)="researchDialog.set({})" (openShipyard)="shipyardDialog.set({})" />
 </div>
 <app-financial-warnings />
 @if (game.paused()) {
@@ -53,7 +53,21 @@
 </div>
 
 @if (surfacePlanet(); as planet) {
-  <app-planet-map [planet]="planet" (back)="returnToSystem()" (openResearch)="researchDialog.set({ labId: $event })" />
+  <app-planet-map [planet]="planet" (back)="returnToSystem()" (openResearch)="researchDialog.set({ labId: $event })"
+    (openShipyard)="shipyardDialog.set({ colonyId: $event })" />
+}
+
+@defer (when shipyardDialog() !== null) {
+  @if (shipyardDialog(); as request) {
+    <app-shipyard-dialog [preferredColony]="request.colonyId" (closed)="shipyardDialog.set(null)" />
+  }
+} @loading {
+  @if (shipyardDialog()) { <span role="status">Загрузка производственного контура…</span> }
+} @error {
+  @if (shipyardDialog()) {
+    <p role="alert">Не удалось загрузить производственный контур. Перезагрузите страницу.</p>
+    <button type="button" (click)="shipyardDialog.set(null)">Закрыть</button>
+  }
 }
 
 @defer (when researchDialog() !== null) {

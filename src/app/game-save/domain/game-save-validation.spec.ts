@@ -9,9 +9,10 @@ import * as GameSaveValidation from './game-save-validation';
 
 function validSave() {
   return {
-    version: 8,
+    version: 9,
     journal: [],
     research: { completed: [], projects: [] },
+    spaceships: { nextId: 1, ships: [], projects: [] },
     savedAt: '2030-01-01T00:00:00.000Z',
     gameTime: 101000,
     lastProductionTick: 100000,

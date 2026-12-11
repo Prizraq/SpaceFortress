@@ -64,6 +64,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly planet = input.required<Planet>();
   readonly back = output<void>();
   readonly openResearch = output<number>();
+  readonly openShipyard = output<string>();
   readonly game = inject(GameSessionService);
   readonly catalogue: readonly BuildingDefinition[] = this.game.catalogue;
   readonly colony = computed(() => this.game.colonies()[this.planet().id]);

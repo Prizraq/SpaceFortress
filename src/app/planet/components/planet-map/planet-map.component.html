@@ -18,7 +18,7 @@
       <div>
         <app-game-icon name="minerals" /><span>Минералы</span
         ><strong data-resource="minerals">{{
-          headerNumbers.format(colony.stocks.minerals)
+          resourceNumbers.format(colony.stocks.minerals)
         }}</strong>
       </div>
       <div>
@@ -679,6 +679,10 @@
           @if (building.type === buildingTypes.ResearchLab) {
             <button class="build-button" type="button" data-building-research
               [disabled]="!building.completed" (click)="openResearch.emit(building.id)">Начать исследование</button>
+          }
+          @if (building.type === buildingTypes.Shipyard) {
+            <button class="build-button" type="button" data-building-shipyard
+              [disabled]="!building.completed" (click)="openShipyard.emit(planet().id)">Построить корабль</button>
           }
           @if (building.type !== buildingTypes.Base && building.type !== buildingTypes.Housing) {
             <button

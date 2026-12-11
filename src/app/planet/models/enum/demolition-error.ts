@@ -5,4 +5,5 @@ export enum DemolitionError {
   BaseProtected = 'base-protected',
   Energy = 'energy',
   ResearchActive = 'research-active',
+  ShipyardActive = 'shipyard-active',
 }

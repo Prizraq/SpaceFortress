@@ -21,6 +21,9 @@ import { GameSessionService } from './game-session.service';
 import { PlanetService } from '../../shared/services/planet.service';
 import { advanceResearch, assignLab, estimateSeconds, laboratories, researchRate } from '../../research/domain/research-rules';
 import { EMPTY_RESEARCH } from '../../research/models/class/research-constants';
+import { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
+import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constants';
+import { refundFor } from '../../shipyard/domain/shipyard-rules';
 
 describe('GameSessionService and simulation', () => {
   let service: GameSessionService;
@@ -45,6 +48,44 @@ describe('GameSessionService and simulation', () => {
         workerPriority: WorkerPriority.Normal,
         status: BuildingStatus.Working,
       })),
+    };
+  };
+  const completedShipyardSave = (population = 200): GameSave => {
+    const planet = planets()[1];
+    const source = service.createSave(new Date('2030-01-01T00:00:00.000Z'));
+    const types = [
+      BuildingType.Base,
+      ...Array.from({ length: 5 }, () => BuildingType.Power),
+      BuildingType.Shipyard,
+      BuildingType.Shipyard,
+    ];
+    const tiles = [0, 1, 2, 3, 4, 5, 7, 8];
+    return {
+      ...source,
+      gameTime: 12000,
+      lastProductionTick: 12000,
+      nextBuildingId: types.length + 1,
+      credits: 5000,
+      research: { completed: ['shipyard', 'cargo-ship'], projects: [] },
+      colonies: [{
+        planetId: planet.id,
+        taxRate: TaxRate.Normal,
+        growthHalfStep: false,
+        satisfaction: NEUTRAL_SATISFACTION,
+        stocks: { minerals: 500, water: 10000, food: 10000, gas: 500, population },
+        deposits: { minerals: 1000, gas: 1000 },
+        buildings: types.map((type, index) => ({
+          id: index + 1,
+          type,
+          tile: tiles[index],
+          startedAt: index === 0 ? 0 : type === BuildingType.Shipyard ? 10000 : 4000,
+          completesAt: index === 0 ? 4000 : type === BuildingType.Shipyard ? 12000 : 10000,
+          completed: true,
+          enabled: true,
+          workerPriority: WorkerPriority.Normal,
+          disabledByFinance: false,
+        })),
+      }],
     };
   };
 
@@ -84,7 +125,7 @@ describe('GameSessionService and simulation', () => {
     service.restoreSave(JSON.stringify(legacy));
     service.setSystemPaused(false);
     expect(service.createSave(date)).toMatchObject({
-      version: 8, credits: 150, creditRemainder: 0, gameTime: 7000, lastProductionTick: 6000,
+      version: 9, credits: 150, creditRemainder: 0, gameTime: 7000, lastProductionTick: 6000,
     });
     expect(service.build(planet, BuildingType.Power, 1)).toBeNull();
     expect(service.credits()).toBe(50);
@@ -132,6 +173,37 @@ describe('GameSessionService and simulation', () => {
     expect(service.build(planet, BuildingType.Gas, 7)).toBeNull();
     vi.advanceTimersByTime(6000);
     expect(service.finances()).toMatchObject({ income: 150, maintenance: 30, balance: 120 });
+  });
+
+  it('requires the corresponding research before building a shipyard or producing ship types', () => {
+    const planet = planets()[1];
+    service.openPlanet(planet);
+    expect(service.buildProblem(planet, BuildingType.Shipyard)).toBe(BuildError.TechnologyRequired);
+    expect(service.build(planet, BuildingType.Shipyard, 0)).toBe(BuildError.TechnologyRequired);
+    expect(service.startSpaceship(SpaceshipType.Cargo, planet.id))
+      .toContain('Малый грузовой корабль');
+    expect(service.startSpaceship(SpaceshipType.Colony, planet.id))
+      .toContain('Колониальный корабль');
+
+    const shipyardOnly = {
+      ...completedShipyardSave(),
+      research: { completed: ['shipyard'] as const, projects: [] },
+    };
+    service.restoreSave(shipyardOnly);
+    expect(service.startSpaceship(SpaceshipType.Cargo, planet.id))
+      .toContain('Малый грузовой корабль');
+    expect(service.startSpaceship(SpaceshipType.Colony, planet.id))
+      .toContain('Колониальный корабль');
+    expect(service.buildProblem(planet, BuildingType.Shipyard)).toBeNull();
+
+    const cargoUnlocked = {
+      ...shipyardOnly,
+      research: { completed: ['shipyard', 'cargo-ship'] as const, projects: [] },
+    };
+    service.restoreSave(cargoUnlocked);
+    expect(service.startSpaceship(SpaceshipType.Cargo, planet.id)).toBeNull();
+    expect(service.startSpaceship(SpaceshipType.Colony, planet.id))
+      .toContain('Колониальный корабль');
   });
 
   it('rebuilds a credit reserve after spending the last credits on a base and free-maintenance power', () => {
@@ -305,6 +377,66 @@ describe('GameSessionService and simulation', () => {
       buildings: colony.buildings.map((building) => building.id === 5 ? { ...building, enabled: false } : building),
     };
     expect(advanceResearch(joined, [offline], 2000, 2000).projects[0].progress).toBe(2000);
+  });
+
+  it('builds and saves ships, pauses without power, and refunds the unbuilt share on cancellation', () => {
+    const planet = planets()[1];
+    const date = new Date('2030-01-01T00:00:00.000Z');
+    service.restoreSave(completedShipyardSave());
+    const colony = () => service.colonies()[planet.id];
+    const initial = colony().stocks;
+    expect(service.shipyards().map((yard) => yard.neighbors.length)).toEqual([1, 1]);
+    expect(service.startSpaceship(SpaceshipType.Cargo, planet.id)).toBeNull();
+    expect(colony().stocks).toMatchObject({
+      minerals: initial.minerals - ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].cost.minerals,
+      water: initial.water - ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].cost.water,
+      gas: initial.gas - ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].cost.gas,
+    });
+    expect(service.credits()).toBe(4600);
+    const projectId = service.spaceships().projects[0].id;
+    expect(service.demolitionProblem(planet, 7)).toBe(DemolitionError.ShipyardActive);
+
+    vi.advanceTimersByTime(2000);
+    expect(service.spaceships().projects[0].progress).toBe(2100);
+    vi.advanceTimersByTime(43000);
+    const beforePowerLoss = service.spaceships().projects[0].progress;
+    const snapshot = service.createSave(date);
+    service.restoreSave(JSON.stringify(snapshot));
+    expect(service.spaceships().projects[0].progress).toBe(beforePowerLoss);
+
+    for (const id of [2, 3, 4, 5, 6]) expect(service.toggleBuilding(planet, id)).toBeNull();
+    vi.advanceTimersByTime(4000);
+    expect(service.spaceships().projects[0].progress).toBe(beforePowerLoss);
+    const project = service.spaceships().projects[0];
+    const refund = refundFor(project);
+    const stocksBeforeCancel = colony().stocks;
+    const creditsBeforeCancel = service.credits();
+    expect(service.cancelSpaceship(projectId)).toBeNull();
+    expect(service.spaceships().projects).toHaveLength(0);
+    expect(colony().stocks.minerals).toBeCloseTo(stocksBeforeCancel.minerals + refund.minerals);
+    expect(colony().stocks.water).toBeCloseTo(stocksBeforeCancel.water + refund.water);
+    expect(colony().stocks.gas).toBeCloseTo(stocksBeforeCancel.gas + refund.gas);
+    expect(service.credits()).toBeCloseTo(creditsBeforeCancel + refund.credits);
+    expect(service.demolitionProblem(planet, 7)).toBeNull();
+  });
+
+  it('completes a fully staffed cargo ship with its adjacent-shipyard production bonus', () => {
+    const planet = planets()[1];
+    service.restoreSave(completedShipyardSave());
+    expect(service.startSpaceship(SpaceshipType.Cargo, planet.id)).toBeNull();
+    vi.advanceTimersByTime(86000);
+    expect(service.spaceships().projects).toHaveLength(0);
+    expect(service.spaceships().ships).toMatchObject([
+      { type: SpaceshipType.Cargo, colonyId: planet.id },
+    ]);
+  });
+
+  it('scales ship production with the assigned workforce', () => {
+    const planet = planets()[1];
+    service.restoreSave(completedShipyardSave(36));
+    expect(service.startSpaceship(SpaceshipType.Cargo, planet.id)).toBeNull();
+    vi.advanceTimersByTime(2000);
+    expect(service.spaceships().projects[0].progress).toBe(1000);
   });
 
   it('demonstrates a reachable local-resource dead end after cancelling first mines in every colony', () => {
@@ -537,7 +669,7 @@ describe('GameSessionService and simulation', () => {
     vi.advanceTimersByTime(savedTime - 4000);
     const saved = service.createSave(date);
     expect(saved).toMatchObject({
-      version: 8, credits: 11, creditRemainder: 33,
+      version: 9, credits: 11, creditRemainder: 33,
       lastProductionTick: 6000, gameTime: savedTime,
     });
     expect(saved).not.toHaveProperty('finances');
@@ -2093,7 +2225,8 @@ describe('GameSessionService and simulation', () => {
     const save = service.createSave(new Date('2030-01-02T03:04:05.000Z'));
 
     expect(save).toEqual({
-      version: 8,
+      version: 9,
+      spaceships: { nextId: 1, ships: [], projects: [] },
       research: { completed: [], projects: [] },
       journal: [{
         gameTime: 4000, planetId: planet.id, kind: 'construction-completed',

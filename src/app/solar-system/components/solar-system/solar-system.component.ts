@@ -51,6 +51,14 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
     return this.game.planets();
   }
   readonly selectedPlanet = signal<Planet | null>(null);
+  readonly selectedFlightId = signal<number | null>(null);
+  readonly selectedFlight = computed(() => {
+    const id = this.selectedFlightId();
+    return id === null
+      ? null
+      : (this.game.spaceships().flights ?? []).find((flight) => flight.id === id) ?? null;
+  });
+  readonly colonizationError = signal('');
   readonly renderError = signal(false);
   readonly surfacePlanet = signal<Planet | null>(null);
   readonly researchDialog = signal<{ labId?: number } | null>(null);
@@ -64,6 +72,7 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
       const planets = this.game.planets();
       untracked(() => {
         this.selectedPlanet.set(null);
+        this.selectedFlightId.set(null);
         this.surfacePlanet.set(null);
         this.researchDialog.set(null);
         this.shipyardDialog.set(null);
@@ -75,6 +84,23 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
           this.renderError.set(true);
         }
       });
+    });
+    effect(() => {
+      const flights = this.game.spaceships().flights ?? [];
+      untracked(() => {
+        this.renderer.setFlights(
+          flights,
+          (flight) => this.ngZone.run(() => {
+            this.selectedPlanet.set(null);
+            this.selectedFlightId.set(flight.id);
+          }),
+          () => this.game.clock(),
+        );
+      });
+    });
+    effect(() => {
+      const flightId = this.selectedFlightId();
+      untracked(() => this.renderer.selectFlight(flightId));
     });
   }
 
@@ -109,13 +135,27 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
   }
 
   selectPlanet(planet: Planet): void {
+    this.selectedFlightId.set(null);
     this.selectedPlanet.set(planet);
     this.renderer.selectPlanet(planet);
   }
 
   closePanel(): void {
     this.selectedPlanet.set(null);
+    this.selectedFlightId.set(null);
     this.renderer.selectPlanet(null);
+  }
+
+  colonizePlanet(planet: Planet): void {
+    const problem = this.game.startColonization(planet.id);
+    this.colonizationError.set(problem ?? '');
+  }
+
+  recallSelectedFlight(): void {
+    const flight = this.selectedFlight();
+    if (!flight) return;
+    const problem = this.game.recallFlight(flight.id);
+    this.colonizationError.set(problem ?? '');
   }
 
   togglePause(): void {

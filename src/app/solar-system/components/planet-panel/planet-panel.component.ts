@@ -17,5 +17,10 @@ export class PlanetPanelComponent {
   readonly numbers = HUNDREDTHS_FORMAT;
   readonly closed = output<void>();
   readonly opened = output<void>();
+  readonly colonized = output<void>();
+  readonly canColonize = computed(() =>
+    !this.game.colonies()[this.planet().id] &&
+    this.game.spaceships().ships.some((ship) => ship.type === 'colony'),
+  );
 }
 import { HUNDREDTHS_FORMAT } from '../../../shared/models/class/number-format-constants';

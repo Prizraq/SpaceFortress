@@ -8,4 +8,5 @@ export interface Spaceship {
   readonly image: string;
   readonly buildTime: number;
   readonly cost: SpaceshipCost;
+  readonly launchCostGas: number;
 }

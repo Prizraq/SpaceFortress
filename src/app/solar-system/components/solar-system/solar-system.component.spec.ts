@@ -13,6 +13,8 @@ describe('SolarSystemComponent', () => {
     init: ReturnType<typeof vi.fn>;
     updatePlanets: ReturnType<typeof vi.fn>;
     selectPlanet: ReturnType<typeof vi.fn>;
+    setFlights: ReturnType<typeof vi.fn>;
+    selectFlight: ReturnType<typeof vi.fn>;
     setPaused: ReturnType<typeof vi.fn>;
     setMotionPaused: ReturnType<typeof vi.fn>;
     destroy: ReturnType<typeof vi.fn>;
@@ -41,6 +43,8 @@ describe('SolarSystemComponent', () => {
       init: vi.fn().mockResolvedValue(undefined),
       updatePlanets: vi.fn(),
       selectPlanet: vi.fn(),
+      setFlights: vi.fn(),
+      selectFlight: vi.fn(),
       setPaused: vi.fn(),
       setMotionPaused: vi.fn(),
       destroy: vi.fn(),
@@ -467,6 +471,40 @@ describe('SolarSystemComponent', () => {
     expect(renderer.setPaused).toHaveBeenLastCalledWith(false);
   });
 
+  it('hides the selected flight panel when its ship arrives', () => {
+    const [origin, destination] = component.planets;
+    component.game.openPlanet(origin);
+    const save = component.game.createSave(new Date('2030-01-01T00:00:00.000Z'));
+    component.game.restoreSave({
+      ...save,
+      spaceships: {
+        nextId: 2,
+        ships: [],
+        projects: [],
+        flights: [{
+          id: 1,
+          type: 'colony',
+          mission: 'colonize',
+          originPlanetId: origin.id,
+          destinationPlanetId: destination.id,
+          startedAt: save.gameTime,
+          arrivesAt: save.gameTime + 6000,
+          recalling: false,
+        }],
+      },
+    });
+    fixture.detectChanges();
+    component.selectedFlightId.set(1);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.flight-panel .flight-action')).not.toBeNull();
+
+    vi.advanceTimersByTime(10000);
+    fixture.detectChanges();
+
+    expect(component.selectedFlight()).toBeNull();
+    expect(fixture.nativeElement.querySelector('.flight-panel')).toBeNull();
+  });
+
   it.each(['orbit', 'another colony'])(
     'finishes construction while viewing %s and restores the completed surface',
     (screen) => {
@@ -489,6 +527,7 @@ describe('SolarSystemComponent', () => {
       fixture.detectChanges();
       expect(fixture.debugElement.query(By.directive(PlanetMapComponent))).toBeNull();
       if (screen === 'another colony') {
+        game.openPlanet(component.planets[0]);
         component.openPlanet(component.planets[0]);
         fixture.detectChanges();
         game.build(component.planets[0], BuildingType.Base, 0);

@@ -43,6 +43,7 @@ export const BUILDING_IMAGES: Readonly<Record<BuildingType, string>> = {
   [BuildingType.Farm]: 'assets/buildings/Farm.png',
   [BuildingType.ResearchLab]: 'assets/buildings/ScienseLaboratory.png',
   [BuildingType.Shipyard]: 'assets/buildings/shipyard.png',
+  [BuildingType.Spaceport]: 'assets/buildings/Spaceport.png',
 };
 export const INSPECTOR_TABS = [
   { id: 'overview', label: 'Планета' },

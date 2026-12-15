@@ -9,4 +9,5 @@ export class CargoSpaceship implements Spaceship {
   readonly image = 'assets/spaceships/CargoSpaceship.png';
   readonly buildTime = 90;
   readonly cost = Object.freeze({ credits: 400, minerals: 80, water: 30, gas: 50 });
+  readonly launchCostGas = 30;
 }

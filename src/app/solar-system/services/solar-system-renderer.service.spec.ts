@@ -4,6 +4,7 @@ import { SolarSystemRendererService } from './solar-system-renderer.service';
 import { PlanetService } from '../../shared/services/planet.service';
 import { createPlanetPixels } from '../helpers/planet-texture';
 import { createSunPixels } from '../helpers/sun-texture';
+import { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
 
 const mocks = vi.hoisted(() => ({
   applications: [] as PixiApplication[],
@@ -44,10 +45,19 @@ vi.mock('pixi.js', () => {
     lineTo() {
       return this;
     }
+    clear() {
+      return this;
+    }
     fill() {
       return this;
     }
     stroke() {
+      return this;
+    }
+    poly() {
+      return this;
+    }
+    closePath() {
       return this;
     }
   }
@@ -83,6 +93,9 @@ vi.mock('pixi.js', () => {
     Circle: class {
       constructor(public x: number, public y: number, public radius: number) {}
     },
+    Rectangle: class {
+      constructor(public x: number, public y: number, public width: number, public height: number) {}
+    },
     Texture: { from: vi.fn() },
   };
 });
@@ -98,6 +111,14 @@ describe('SolarSystemRendererService lifecycle', () => {
       createImageData: (width: number, height: number) => ({
         data: new Uint8ClampedArray(width * height * 4),
       }),
+      createRadialGradient: () => ({ addColorStop: vi.fn() }),
+      createLinearGradient: () => ({ addColorStop: vi.fn() }),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      bezierCurveTo: vi.fn(),
+      closePath: vi.fn(),
+      fill: vi.fn(),
+      fillRect: vi.fn(),
       putImageData: vi.fn(),
     } as unknown as ReturnType<HTMLCanvasElement['getContext']>);
     vi.mocked(Texture.from)
@@ -219,6 +240,34 @@ describe('SolarSystemRendererService lifecycle', () => {
     expect(app.destroy).not.toHaveBeenCalled();
   });
 
+  it('draws a compact flight marker with a generous click target', async () => {
+    const planets = new PlanetService().getPlanets();
+    service.setFlights([{
+      id: 1,
+      type: SpaceshipType.Colony,
+      mission: 'colonize',
+      originPlanetId: planets[0].id,
+      destinationPlanetId: planets[1].id,
+      startedAt: 0,
+      arrivesAt: 10000,
+      recalling: false,
+    }], vi.fn(), () => 0);
+
+    await service.init(host, planets, vi.fn());
+
+    const scene = mocks.applications[0].stage.children[1];
+    const flightLayers = scene.children[scene.children.length - 1];
+    const marker = flightLayers.children[1];
+    expect(marker.hitArea).toMatchObject({ width: 40, height: 42 });
+    expect(marker.children).toHaveLength(4);
+    expect(Texture.from).not.toHaveBeenCalledWith('assets/spaceships/Colony.png');
+    service.selectFlight(1);
+    expect(marker.children[2].tint).toBe(0xffa24a);
+    expect(marker.children[3].tint).toBe(0xffa24a);
+    service.selectFlight(null);
+    expect(marker.children[2].tint).toBe(0xffffff);
+  });
+
   it('uses the restored planets if they change while initialization is pending', async () => {
     let resolve!: () => void;
     mocks.initialize.mockImplementationOnce(() => new Promise<void>((complete) => {
@@ -298,7 +347,7 @@ describe('SolarSystemRendererService lifecycle', () => {
         for (let frame = 0; frame < fps; frame++) update({ deltaMS: 1000 / fps });
         const elapsedSeconds = [30, 60, 144].indexOf(fps) + 1;
         const planet = new PlanetService().getPlanets()[0];
-        const angle = -2.6 + (0.042 * elapsedSeconds * 365) / planet.orbitalPeriod;
+        const angle = -2.6 + (0.014 * elapsedSeconds * 365) / planet.orbitalPeriod;
         const radius = (planet.distanceFromSun / Math.max(1, planet.distanceFromSun)) * 300;
         expect(positions.mock.lastCall![0]).toBeCloseTo(Math.cos(angle) * radius, 8);
         expect(positions.mock.lastCall![1]).toBeCloseTo(Math.sin(angle) * radius * 0.65, 8);
@@ -348,7 +397,7 @@ describe('SolarSystemRendererService lifecycle', () => {
 
     service.setMotionPaused(false);
     update({ deltaMS: 1000 / 60 });
-    const angle = -2.6 + (0.042 * (1 / 60) * 365) / planets[0].orbitalPeriod;
+    const angle = -2.6 + (0.014 * (1 / 60) * 365) / planets[0].orbitalPeriod;
     const radius = (planets[0].distanceFromSun / Math.max(1, planets[0].distanceFromSun)) * 300;
     expect(positions.mock.lastCall![0]).toBeCloseTo(Math.cos(angle) * radius, 8);
     expect(positions.mock.lastCall![1]).toBeCloseTo(Math.sin(angle) * radius * 0.65, 8);

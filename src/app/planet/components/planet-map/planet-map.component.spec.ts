@@ -113,6 +113,22 @@ describe('PlanetMapComponent', () => {
     expect(component.selectedTile()).toBeNull();
   });
 
+  it('opens an uncolonized surface as a read-only survey without a black screen', () => {
+    const uncolonized = new PlanetService().getPlanets()[0];
+    fixture.componentRef.setInput('planet', uncolonized);
+    fixture.detectChanges();
+
+    expect(component.hasColony()).toBe(false);
+    expect(fixture.nativeElement.querySelector('.back-button')).not.toBeNull();
+    expect(component.buildProblem(BuildingType.Base)).toContain('нет колонии');
+    expect(
+      fixture.nativeElement.querySelector(
+        'button[aria-label="Строить: Главная база"]',
+      ).disabled,
+    ).toBe(true);
+    expect(component.game.colonies()[uncolonized.id]).toBeUndefined();
+  });
+
   it('supports arrow, Home and End navigation between information tabs', () => {
     const tabs = Array.from(fixture.nativeElement.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];
     tabs[0].focus();
@@ -679,6 +695,7 @@ describe('PlanetMapComponent', () => {
       'assets/buildings/Farm.png',
       'assets/buildings/ScienseLaboratory.png',
       'assets/buildings/shipyard.png',
+      'assets/buildings/Spaceport.png',
     ]);
   });
 
@@ -748,6 +765,7 @@ describe('PlanetMapComponent', () => {
     { index: 2, power: 10, water: 8, balance: '18' },
   ])('shows planet-specific station output for planet $index', ({ index, power, water, balance }) => {
     fixture.componentRef.setInput('planet', new PlanetService().getPlanets()[index]);
+    component.game.openPlanet(component.planet());
     fixture.detectChanges();
     const options = fixture.nativeElement.querySelectorAll('.building-option');
     expect(options[1].textContent).toContain(`+${power} энергии`);

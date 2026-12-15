@@ -55,6 +55,21 @@ i, .target-dot { display: inline-block; width: 5px; height: 5px; margin-right: 8
 .planet-target:hover { background: #163033; }
 button:focus-visible { outline: 2px solid #f1c979; outline-offset: 4px; }
 .planet-panel { position: absolute; z-index: 2; top: calc(86px + var(--summary-tab-height)); right: 32px; width: 310px; max-width: calc(100% - 32px); max-height: calc(100% - 188px); overflow-y: auto; overscroll-behavior: contain; }
+.flight-panel { padding: 0 22px 22px; border: 1px solid #79e7ec50; border-top: 2px solid var(--cyan); border-radius: 18px; background: #080f12f5; box-shadow: 0 18px 60px #0008; }
+.flight-panel .panel-topline { display: flex; align-items: center; justify-content: space-between; min-height: 46px; border-bottom: 1px solid var(--line); color: var(--cyan); font: 10px 'Consolas', monospace; }
+.flight-panel .close-button { width: 36px; height: 36px; border: 0; background: transparent; color: #a7c7c9; font-size: 26px; cursor: pointer; }
+.flight-heading { display: flex; align-items: center; gap: 14px; padding: 18px 0 8px; }
+.flight-heading img { width: 72px; height: 54px; object-fit: contain; }
+.flight-heading div { display: grid; gap: 6px; color: var(--muted); font-size: 11px; }
+.flight-heading strong { color: #dfbd7f; font-size: 12px; }
+.flight-panel .telemetry { display: grid; gap: 12px; margin: 16px 0; }
+.flight-panel .telemetry div { display: flex; justify-content: space-between; gap: 10px; }
+.flight-panel dt { color: var(--muted); }
+.flight-panel dd { margin: 0; font: 11px 'Consolas', monospace; }
+.flight-panel .flight-action { width: 100%; min-height: 38px; border: 1px solid #79e7ec60; border-radius: 18px; background: #79e7ec12; color: var(--cyan); cursor: pointer; transition: background 140ms ease, border-color 140ms ease; }
+.flight-panel .flight-action:hover:not(:disabled) { border-color: var(--cyan); background: #79e7ec24; }
+.flight-panel .flight-action:disabled { opacity: 0.45; cursor: default; }
+.action-error { position: absolute; z-index: 5; right: 32px; bottom: 54px; max-width: 310px; margin: 0; padding: 10px 14px; border: 1px solid #ef807780; border-radius: 14px; background: #15120ff2; color: #ef9b91; font-size: 12px; }
 @media (max-width: 700px) {
   .session-controls { top: 16px; gap: 12px; padding: 0 16px 2px; }
   .game-wrapper { min-height: 740px; }

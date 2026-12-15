@@ -43,7 +43,29 @@
   }
 
   @if (selectedPlanet(); as planet) {
-    <app-planet-panel class="planet-panel" [planet]="planet" (closed)="closePanel()" (opened)="openPlanet(planet)" />
+    <app-planet-panel class="planet-panel" [planet]="planet" (closed)="closePanel()" (opened)="openPlanet(planet)"
+      (colonized)="colonizePlanet(planet)" />
+  }
+  @if (selectedFlight(); as flight) {
+    <section class="planet-panel flight-panel" aria-label="Информация о перелёте">
+      <div class="panel-topline">
+        <span>ПЕРЕЛЁТ / КОЛОНИЗАЦИЯ</span>
+        <button type="button" class="close-button" (click)="closePanel()" aria-label="Закрыть">&times;</button>
+      </div>
+      <div class="flight-heading">
+        <img src="assets/spaceships/Colony.png" alt="Корабль-колонизатор" />
+        <div><span>Корабль-колонизатор</span><strong>{{ flight.recalling ? 'ВОЗВРАЩЕНИЕ' : 'КОЛОНИЗАЦИЯ' }}</strong></div>
+      </div>
+      <dl class="telemetry">
+        <div><dt>Отправление</dt><dd>{{ flight.originPlanetId }}</dd></div>
+        <div><dt>Назначение</dt><dd>{{ flight.destinationPlanetId }}</dd></div>
+        <div><dt>Прибытие через</dt><dd>{{ ((flight.arrivesAt - game.clock()) / 1000).toFixed(0) }} с</dd></div>
+      </dl>
+      <button class="flight-action" type="button" [disabled]="flight.recalling" (click)="recallSelectedFlight()">Отозвать</button>
+    </section>
+  }
+  @if (colonizationError(); as error) {
+    @if (error) { <p class="action-error" role="alert">{{ error }}</p> }
   }
 
   <footer class="map-footer">

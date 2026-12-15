@@ -94,6 +94,11 @@
           <h2>Строительство</h2>
           <span>{{ catalogue.length }}</span>
         </div>
+        @if (!hasColony()) {
+          <p class="availability" role="status">
+            Поверхность не колонизирована. Основание первой колонии или прибытие корабля-колонизатора откроет строительство.
+          </p>
+        }
         @for (definition of catalogue; track definition.type) {
           @let problem = buildProblem(definition.type);
           <article

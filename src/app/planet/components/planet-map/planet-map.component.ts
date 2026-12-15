@@ -67,7 +67,10 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly openShipyard = output<string>();
   readonly game = inject(GameSessionService);
   readonly catalogue: readonly BuildingDefinition[] = this.game.catalogue;
-  readonly colony = computed(() => this.game.colonies()[this.planet().id]);
+  readonly hasColony = computed(() => !!this.game.colonies()[this.planet().id]);
+  readonly colony = computed(() =>
+    this.game.colonies()[this.planet().id] ?? ColonySimulation.createColony(this.planet()),
+  );
   readonly water = computed(() => ColonySimulation.waterEconomy(this.colony(), this.workforce()));
   readonly food = computed(() => ColonySimulation.foodEconomy(this.colony(), this.workforce()));
   readonly workforce = computed(() => ColonyWorkforce.colonyWorkforce(this.colony()));
@@ -262,7 +265,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   ngOnChanges(): void {
-    this.game.openPlanet(this.planet());
+    this.game.viewPlanet(this.planet());
     this.blueprint.set(null);
     this.dragEnd();
     this.selectedTile.set(null);
@@ -387,6 +390,8 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   buildProblem(type: BuildingType): string | null {
+    if (!this.hasColony())
+      return 'На планете нет колонии. Основание доступно только первой колонии или кораблём-колонизатором.';
     const problem = this.game.buildProblem(this.planet(), type);
     return problem ? BUILD_ERROR_LABELS[problem] : null;
   }

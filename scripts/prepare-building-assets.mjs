@@ -28,16 +28,22 @@ const assets = [
     output: new URL('../public/assets/buildings/shipyard.png', import.meta.url),
   },
   {
+    source: new URL('../Buildings/Spaceport.png', import.meta.url),
+    output: new URL('../public/assets/buildings/Spaceport.png', import.meta.url),
+  },
+  {
     source: new URL('../Spaceships/CargoSpaceship.png', import.meta.url),
     output: new URL('../public/assets/spaceships/CargoSpaceship.png', import.meta.url),
+    dimensions: { width: 800, height: 600 },
   },
   {
     source: new URL('../Spaceships/Colony.png', import.meta.url),
     output: new URL('../public/assets/spaceships/Colony.png', import.meta.url),
+    dimensions: { width: 800, height: 600 },
   },
 ];
 
-for (const { source, fallback, output: outputUrl } of assets) {
+for (const { source, fallback, output: outputUrl, dimensions = { width: 320, height: 240 } } of assets) {
   const input = existsSync(fileURLToPath(source)) ? source : fallback;
   if (!input || !existsSync(fileURLToPath(input)))
     throw new Error(`Missing image asset source: ${fileURLToPath(source)}`);
@@ -86,7 +92,7 @@ for (const { source, fallback, output: outputUrl } of assets) {
   }
   const output = await sharp(data, { raw: { width, height, channels: 4 } })
     .trim({ background: '#00000000', threshold: 1 })
-    .resize({ width: 320, height: 240, fit: 'inside', withoutEnlargement: true })
+    .resize({ ...dimensions, fit: 'inside', withoutEnlargement: true })
     .png({ compressionLevel: 9 })
     .toBuffer();
   await sharp(output).toFile(fileURLToPath(outputUrl));

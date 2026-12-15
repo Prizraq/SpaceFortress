@@ -33,7 +33,7 @@ export const BUILD_ERROR_LABELS: Readonly<Record<BuildError, string>> = {
   [BuildError.IdExhausted]: 'Исчерпан безопасный диапазон идентификаторов зданий',
   [BuildError.Paused]: 'Игра на паузе: изменение зданий недоступно',
   [BuildError.ColonyMissing]: 'Колония не инициализирована',
-  [BuildError.TechnologyRequired]: 'Сначала изучите технологию «Верфь» в разделе исследований',
+  [BuildError.TechnologyRequired]: 'Сначала изучите требуемую космическую технологию в разделе исследований',
   [BuildError.BaseExists]: 'Главная база уже размещена',
   [BuildError.BaseRequired]: 'Сначала завершите главную базу',
   [BuildError.MapFull]: 'Нет свободных участков',

@@ -22,7 +22,7 @@ import type { ResearchId } from '../../research/models/interface/research-id';
 import type { ResearchState } from '../../research/models/interface/research-state';
 import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constants';
 import type { SpaceshipState } from '../../shipyard/models/interface/spaceship-state';
-import type { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
+import { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
 
 function invalid(path: string, reason: string): never {
   throw new Error(`Сохранение: ${path} — ${reason}.`);
@@ -376,6 +376,7 @@ function readSpaceshipType(value: unknown, path: string): SpaceshipType {
 function readSpaceshipState(
   input: unknown,
   colonies: readonly SavedColony[],
+  planets: readonly SavedPlanet[],
   gameTime: number,
 ): SpaceshipState {
   const value = record(input, 'spaceships');
@@ -440,10 +441,58 @@ function readSpaceshipState(
       return { id, type, colonyId, shipyardId, startedAt, progress, paid: cost };
     },
   );
+  const flights = Object.hasOwn(value, 'flights')
+    ? Array.from(array(field(value, 'flights', 'spaceships'), 'spaceships.flights'), (item, index) => {
+      const path = `spaceships.flights[${index}]`;
+      const flight = record(item, path);
+      const id = integer(field(flight, 'id', path), `${path}.id`, 1);
+      if (ids.has(id)) invalid(`${path}.id`, 'идентификатор корабля повторяется');
+      ids.add(id);
+      const type = readSpaceshipType(field(flight, 'type', path), `${path}.type`);
+      if (type !== SpaceshipType.Colony) invalid(`${path}.type`, 'для перелёта поддержан только корабль-колонизатор');
+      if (field(flight, 'mission', path) !== 'colonize') invalid(`${path}.mission`, 'неизвестная миссия корабля');
+      const originPlanetId = identifier(field(flight, 'originPlanetId', path), `${path}.originPlanetId`);
+      const destinationPlanetId = identifier(field(flight, 'destinationPlanetId', path), `${path}.destinationPlanetId`);
+      if (!planets.some((planet) => planet.id === originPlanetId) ||
+        !planets.some((planet) => planet.id === destinationPlanetId) ||
+        originPlanetId === destinationPlanetId)
+        invalid(path, 'маршрут перелёта содержит неизвестную планету');
+      if (!colonies.some((colony) =>
+        colony.planetId === originPlanetId || colony.planetId === destinationPlanetId,
+      ))
+        invalid(path, 'маршрут перелёта не связан с колонией');
+      const startedAt = number(field(flight, 'startedAt', path), `${path}.startedAt`, 0, gameTime);
+      const arrivesAt = number(field(flight, 'arrivesAt', path), `${path}.arrivesAt`, startedAt);
+      if (arrivesAt <= startedAt) invalid(`${path}.arrivesAt`, 'время прибытия должно быть позже старта');
+      const recalling = boolean(field(flight, 'recalling', path), `${path}.recalling`);
+      const hasRecallStartedAt = Object.hasOwn(flight, 'recallStartedAt');
+      const hasRecallStartProgress = Object.hasOwn(flight, 'recallStartProgress');
+      if (hasRecallStartedAt !== hasRecallStartProgress ||
+        (!recalling && hasRecallStartedAt))
+        invalid(path, 'неполные параметры отзыва корабля');
+      const recallStartedAt = hasRecallStartedAt
+        ? number(field(flight, 'recallStartedAt', path), `${path}.recallStartedAt`, startedAt, gameTime)
+        : undefined;
+      const recallStartProgress = hasRecallStartProgress
+        ? number(field(flight, 'recallStartProgress', path), `${path}.recallStartProgress`, 0, 1)
+        : undefined;
+      return {
+        id, type, mission: 'colonize' as const, originPlanetId, destinationPlanetId,
+        startedAt, arrivesAt, recalling,
+        ...(recallStartedAt !== undefined ? { recallStartedAt } : {}),
+        ...(recallStartProgress !== undefined ? { recallStartProgress } : {}),
+      };
+    })
+    : [];
   const nextId = integer(field(value, 'nextId', 'spaceships'), 'spaceships.nextId', 1);
   if ([...ids].some((id) => id >= nextId))
     invalid('spaceships.nextId', 'следующий идентификатор должен быть больше всех существующих');
-  return { nextId, ships, projects };
+  return {
+    nextId,
+    ships,
+    projects,
+    ...(Object.hasOwn(value, 'flights') ? { flights } : {}),
+  };
 }
 
 function readSnapshot(value: Record<string, unknown>, version: number): GameSave {
@@ -499,7 +548,7 @@ function readSnapshot(value: Record<string, unknown>, version: number): GameSave
     research: version < 8 ? EMPTY_RESEARCH : readResearch(field(value, 'research'), colonies, gameTime),
     spaceships: version < 9
       ? ShipyardConstants.EMPTY_SPACESHIP_STATE
-      : readSpaceshipState(field(value, 'spaceships'), colonies, gameTime),
+      : readSpaceshipState(field(value, 'spaceships'), colonies, planets, gameTime),
     nextBuildingId,
     manualPaused: boolean(field(value, 'manualPaused'), 'manualPaused'),
   };

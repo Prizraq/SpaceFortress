@@ -7,5 +7,8 @@ export function freezeSpaceshipState(state: SpaceshipState): SpaceshipState {
     projects: Object.freeze(state.projects.map((project) => Object.freeze({
       ...project, paid: Object.freeze({ ...project.paid }),
     }))),
+    ...(state.flights?.length
+      ? { flights: Object.freeze(state.flights.map((flight) => Object.freeze({ ...flight }))) }
+      : {}),
   });
 }

@@ -33,6 +33,7 @@ import * as ShipyardRules from '../../shipyard/domain/shipyard-rules';
 import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constants';
 import { freezeSpaceshipState } from '../../shipyard/helpers/shipyard-snapshot';
 import type { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
+import { SpaceshipType as SpaceshipTypeValue } from '../../shipyard/models/interface/spaceship-type';
 import type { SessionState } from '../models/interface/session-state';
 
 @Injectable({ providedIn: 'root' })
@@ -282,6 +283,11 @@ export class GameSessionService {
     });
   }
 
+  viewPlanet(planet: Planet): void {
+    if (Object.keys(this.colonies()).length === 0) this.openPlanet(planet);
+    else this.tick();
+  }
+
   private withColony(state: SessionState, colony: Colony): SessionState {
     const colonies = Object.freeze({ ...state.colonies, [colony.planet.id]: colony });
     return { ...state, colonies, journal: SessionJournal.advance(state.journal, colonies, state.gameTime) };
@@ -297,7 +303,10 @@ export class GameSessionService {
       return BuildError.IdExhausted;
     const colony = this.colonies()[planet.id];
     if (!colony) return BuildError.ColonyMissing;
-    if (type === BuildingType.Shipyard && !this.research().completed.includes('shipyard'))
+    if (
+      (type === BuildingType.Shipyard && !this.research().completed.includes('shipyard')) ||
+      (type === BuildingType.Spaceport && !this.research().completed.includes('spaceport'))
+    )
       return BuildError.TechnologyRequired;
     return BuildingRules.buildProblem(
       colony,
@@ -539,6 +548,148 @@ export class GameSessionService {
     return null;
   }
 
+  colonizationProblem(destinationPlanetId: string): string | null {
+    this.tick();
+    if (this.paused()) return 'Игра на паузе.';
+    if (this.colonies()[destinationPlanetId]) return 'На этой планете уже есть колония.';
+    const ship = this.sessionState().spaceships.ships.find((item) =>
+      item.type === SpaceshipTypeValue.Colony,
+    );
+    if (!ship) return 'Корабль-колонизатор отсутствует.';
+    const origin = this.colonies()[ship.colonyId];
+    if (!origin) return 'Место отправления корабля не найдено.';
+    const cost = ShipyardConstants.SPACESHIPS[SpaceshipTypeValue.Colony].launchCostGas;
+    if (origin.stocks.gas < cost)
+      return `Недостаточно газа для старта: требуется ${cost}.`;
+    return null;
+  }
+
+  startColonization(destinationPlanetId: string): string | null {
+    const problem = this.colonizationProblem(destinationPlanetId);
+    if (problem) return problem;
+    const state = this.sessionState();
+    const ship = state.spaceships.ships.find((item) => item.type === SpaceshipTypeValue.Colony);
+    if (!ship) return 'Корабль-колонизатор отсутствует.';
+    const origin = state.colonies[ship.colonyId];
+    const destination = state.planets.find((planet) => planet.id === destinationPlanetId);
+    if (!origin || !destination) return 'Планета отправления или назначения не найдена.';
+    const definition = ShipyardConstants.SPACESHIPS[SpaceshipTypeValue.Colony];
+    const distance = Math.abs(origin.planet.distanceFromSun - destination.distanceFromSun);
+    const duration = 40000 + Math.round(distance * 13500);
+    const stockpile = {
+      ...origin.stocks,
+      gas: origin.stocks.gas - definition.launchCostGas,
+    };
+    const flight = freezeSpaceshipState({
+      ...state.spaceships,
+      ships: state.spaceships.ships.filter((item) => item.id !== ship.id),
+    });
+    const flights = Object.freeze([
+      ...(flight.flights ?? []),
+      Object.freeze({
+        id: ship.id,
+        type: ship.type,
+        mission: 'colonize' as const,
+        originPlanetId: ship.colonyId,
+        destinationPlanetId,
+        startedAt: state.gameTime,
+        arrivesAt: state.gameTime + duration,
+        recalling: false,
+      }),
+    ]);
+    this.sessionState.set({
+      ...this.withColony(state, ColonySimulation.freezeColony({ ...origin, stocks: stockpile })),
+      spaceships: freezeSpaceshipState({ ...flight, flights }),
+    });
+    return null;
+  }
+
+  recallFlight(flightId: number): string | null {
+    this.tick();
+    if (this.paused()) return 'Игра на паузе.';
+    const state = this.sessionState();
+    const flight = (state.spaceships.flights ?? []).find((item) => item.id === flightId);
+    if (!flight) return 'Перелёт больше не найден.';
+    if (flight.recalling) return 'Корабль уже отозван.';
+    const duration = flight.arrivesAt - flight.startedAt;
+    const progress = Math.max(0, Math.min(1, (state.gameTime - flight.startedAt) / duration));
+    const remaining = Math.max(10000, duration * progress);
+    const recalled = freezeSpaceshipState({
+      ...state.spaceships,
+      flights: (state.spaceships.flights ?? []).map((item) => item.id === flightId
+        ? Object.freeze({
+          ...item,
+          recallStartedAt: state.gameTime,
+          recallStartProgress: progress,
+          arrivesAt: state.gameTime + remaining,
+          recalling: true,
+        })
+        : item),
+    });
+    this.sessionState.set({ ...state, spaceships: recalled });
+    return null;
+  }
+
+  private advanceFlights(
+    state: SessionState,
+    colonies: Readonly<Record<string, Colony>>,
+    spaceships: SessionState['spaceships'],
+  ): { colonies: Readonly<Record<string, Colony>>; spaceships: SessionState['spaceships']; nextBuildingId: number } {
+    let nextColonies = { ...colonies };
+    let nextBuildingId = state.nextBuildingId;
+    const ships = [...spaceships.ships];
+    const flights = (spaceships.flights ?? []).filter((flight) => {
+      if (flight.arrivesAt > state.gameTime) return true;
+      if (flight.recalling) {
+        ships.push({
+          id: flight.id,
+          type: flight.type,
+          colonyId: flight.recallStartProgress === undefined
+            ? flight.destinationPlanetId
+            : flight.originPlanetId,
+          builtAt: state.gameTime,
+        });
+        return false;
+      }
+      if (nextColonies[flight.destinationPlanetId]) return false;
+      const planet = state.planets.find((item) => item.id === flight.destinationPlanetId);
+      if (!planet) return false;
+      const initial = ColonySimulation.createColony(planet);
+      const building = Object.freeze({
+        id: nextBuildingId++,
+        type: BuildingType.Base,
+        tile: 0,
+        startedAt: flight.startedAt,
+        completesAt: flight.arrivesAt,
+        completed: true,
+        enabled: true,
+        workerPriority: WorkerPriority.Normal,
+        disabledByFinance: false,
+        status: BuildingStatus.Working,
+      });
+      const stocks = { ...initial.stocks, population: 5 };
+      const colony = ColonySimulation.recalculateColony({
+        ...initial,
+        stocks,
+        buildings: [building],
+        ...(state.research.completed.length
+          ? { researchBonuses: researchBonuses(state.research.completed) }
+          : {}),
+      });
+      nextColonies = { ...nextColonies, [planet.id]: colony };
+      return false;
+    });
+    return {
+      colonies: Object.freeze(nextColonies),
+      spaceships: freezeSpaceshipState({
+        ...spaceships,
+        ships: Object.freeze(ships),
+        flights: Object.freeze(flights),
+      }),
+      nextBuildingId,
+    };
+  }
+
   tick(): void {
     const now = Math.max(performance.now(), this.lastSample);
     const elapsed = now - this.lastSample;
@@ -583,6 +734,15 @@ export class GameSessionService {
       research = nextResearch;
       journal = SessionJournal.advance(journal, colonies, lastTick);
     }
+    const progressed = this.advanceFlights(
+      { ...state, gameTime: effectiveNow },
+      colonies,
+      spaceships,
+    );
+    colonies = progressed.colonies;
+    spaceships = progressed.spaceships;
+    const nextBuildingId = progressed.nextBuildingId;
+    journal = SessionJournal.advance(journal, colonies, effectiveNow);
     this.sessionState.set({
       ...state,
       ...ledger,
@@ -592,6 +752,7 @@ export class GameSessionService {
       spaceships,
       gameTime: effectiveNow,
       lastProductionTick: lastTick,
+      nextBuildingId,
     });
   }
 }

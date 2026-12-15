@@ -10,7 +10,12 @@
     <h2 id="planet-title">{{ data.name }}</h2>
     <span class="class-label">{{ data.athmosphere ? 'АТМОСФЕРА ОБНАРУЖЕНА' : 'БЕЗ АТМОСФЕРЫ' }}</span>
   </div>
-  <button class="open-surface" type="button" (click)="opened.emit()">Открыть поверхность</button>
+  <div class="planet-actions" aria-label="Действия с планетой">
+    <button class="planet-action open-surface" type="button" (click)="opened.emit()">Поверхность</button>
+    @if (canColonize()) {
+      <button class="planet-action" type="button" (click)="colonized.emit()">Колонизировать</button>
+    }
+  </div>
   @if (finances(); as local) {
     <section class="colony-finances" aria-label="Финансы колонии" data-panel-finances>
       <p>Прогноз / игровую мин · общий бюджет</p>

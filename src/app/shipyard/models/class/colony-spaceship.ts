@@ -9,4 +9,5 @@ export class ColonySpaceship implements Spaceship {
   readonly image = 'assets/spaceships/Colony.png';
   readonly buildTime = 300;
   readonly cost = Object.freeze({ credits: 1200, minerals: 220, water: 120, gas: 180 });
+  readonly launchCostGas = 60;
 }

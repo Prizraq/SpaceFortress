@@ -1,9 +1,10 @@
 import { Injectable } from '@angular/core';
-import { Application, Circle, Container, Graphics, Sprite, Text, Texture, Ticker } from 'pixi.js';
+import { Application, Circle, Container, Graphics, Rectangle, Sprite, Text, Texture, Ticker } from 'pixi.js';
 import { Planet } from '../../shared/models/interface/planet';
 import { createPlanetPixels } from '../helpers/planet-texture';
 import { createSunPixels } from '../helpers/sun-texture';
 import type { PlanetView } from '../models/interface/planet-view';
+import type { SpaceshipFlight } from '../../shipyard/models/interface/spaceship-flight';
 
 @Injectable()
 export class SolarSystemRendererService {
@@ -15,6 +16,23 @@ export class SolarSystemRendererService {
   private motionPaused = false;
   private initializing = false;
   private animation: ((ticker: Ticker) => void) | null = null;
+  private sceneContainer: Container | null = null;
+  private planetViews: readonly PlanetView[] = [];
+  private flightContainer: Container | null = null;
+  private flights: readonly SpaceshipFlight[] = [];
+  private flightClock: () => number = () => 0;
+  private onFlightSelect: ((flight: SpaceshipFlight) => void) | null = null;
+  private selectedFlightId: number | null = null;
+  private flightGlowTexture: Texture | null = null;
+  private exhaustTexture: Texture | null = null;
+  private flightVisuals: Array<{
+    flight: SpaceshipFlight;
+    origin: PlanetView;
+    destination: PlanetView;
+    line: Graphics;
+    ship: Container;
+    updateHighlight: () => void;
+  }> = [];
   private scene: {
     planets: readonly Planet[];
     onSelect: (planet: Planet) => void;
@@ -80,6 +98,7 @@ export class SolarSystemRendererService {
   ): void {
     const stars = this.createStars(app.stage);
     const scene = app.stage.addChild(new Container());
+    this.sceneContainer = scene;
     const maxDistance = Math.max(1, ...planets.map((planet) => planet.distanceFromSun));
     this.createGrid(scene);
     this.createOrbits(
@@ -90,6 +109,8 @@ export class SolarSystemRendererService {
     const views = planets.map((planet, index) =>
       this.createPlanet(scene, planet, index, maxDistance, onSelect, onOpen),
     );
+    this.planetViews = views;
+    this.createFlightVisuals(scene);
     this.startAnimation(app, scene, stars, views);
   }
 
@@ -108,6 +129,22 @@ export class SolarSystemRendererService {
 
   setMotionPaused(paused: boolean): void {
     this.motionPaused = paused;
+  }
+
+  setFlights(
+    flights: readonly SpaceshipFlight[],
+    onSelect: (flight: SpaceshipFlight) => void,
+    clock: () => number,
+  ): void {
+    this.flights = flights;
+    this.onFlightSelect = onSelect;
+    this.flightClock = clock;
+    if (this.sceneContainer) this.createFlightVisuals(this.sceneContainer);
+  }
+
+  selectFlight(flightId: number | null): void {
+    this.selectedFlightId = flightId;
+    this.flightVisuals.forEach(({ updateHighlight }) => updateHighlight());
   }
 
   destroy(): void {
@@ -144,6 +181,8 @@ export class SolarSystemRendererService {
     const textures = this.textures;
     this.textures = [];
     textures.forEach((texture) => texture.destroy(true));
+    this.flightGlowTexture = null;
+    this.exhaustTexture = null;
   }
 
   private createStars(parent: Container): Graphics {
@@ -304,7 +343,7 @@ export class SolarSystemRendererService {
       }
       const deltaSeconds = this.motionPaused ? 0 : Math.max(0, Math.min(deltaMS, 1000 / 30)) / 1000;
       views.forEach((view) => {
-        view.angle += (0.042 * deltaSeconds * 365) / view.data.orbitalPeriod;
+        view.angle += (0.014 * deltaSeconds * 365) / view.data.orbitalPeriod;
         view.container.position.set(
           Math.cos(view.angle) * view.orbitRadius,
           Math.sin(view.angle) * view.orbitRadius * 0.65,
@@ -313,10 +352,175 @@ export class SolarSystemRendererService {
         view.reticle.rotation = view.angle * 3;
         view.reticle.tint = this.selectedPlanet === view.data ? 0xffd18a : 0x79e7ec;
       });
+      this.updateFlightPositions();
     };
     update(0);
     this.animation = (ticker) => update(ticker.deltaMS);
     app.ticker.add(this.animation);
+  }
+
+  private createFlightVisuals(parent: Container): void {
+    this.flightContainer?.destroy({ children: true });
+    this.flightVisuals = [];
+    this.flightContainer = null;
+    if (!this.flights.length) return;
+    this.flightContainer = parent.addChild(new Container());
+    for (const flight of this.flights) {
+      const origin = this.planetViews.find((view) => view.data.id === flight.originPlanetId);
+      const destination = this.planetViews.find((view) => view.data.id === flight.destinationPlanetId);
+      if (!origin || !destination) continue;
+      const line = this.flightContainer.addChild(new Graphics());
+      const ship = this.flightContainer.addChild(new Container());
+      ship.eventMode = 'static';
+      ship.cursor = 'pointer';
+      ship.hitArea = new Rectangle(-20, -20, 40, 42);
+      const glow = ship.addChild(new Sprite(this.getFlightGlowTexture()));
+      glow.anchor.set(0.5);
+      glow.position.set(0, 8);
+      glow.width = 24;
+      glow.height = 30;
+      glow.alpha = 0.48;
+      const exhaust = ship.addChild(new Sprite(this.getExhaustTexture()));
+      exhaust.anchor.set(0.5, 0);
+      exhaust.position.set(0, 5);
+      exhaust.width = 7;
+      exhaust.height = 18;
+      const hull = ship.addChild(new Graphics());
+      hull
+        .moveTo(0, -8)
+        .lineTo(2, -3)
+        .lineTo(2, 3)
+        .lineTo(5, 5)
+        .lineTo(5, 7)
+        .lineTo(0, 5)
+        .lineTo(-5, 7)
+        .lineTo(-5, 5)
+        .lineTo(-2, 3)
+        .lineTo(-2, -3)
+        .closePath()
+        .fill({ color: 0x0b2228, alpha: 0.9 })
+        .stroke({ width: 0.85, color: 0x9ce8e7, alpha: 0.9 });
+      hull
+        .moveTo(0, -5)
+        .lineTo(0, 4)
+        .moveTo(-2, 0)
+        .lineTo(2, 0)
+        .stroke({ width: 0.6, color: 0x79e7ec, alpha: 0.68 });
+      const reticle = ship.addChild(new Graphics());
+      reticle.moveTo(-8, -5).lineTo(-8, -9).lineTo(-4, -9);
+      reticle.moveTo(4, -9).lineTo(8, -9).lineTo(8, -5);
+      reticle.moveTo(-8, 5).lineTo(-8, 9).lineTo(-4, 9);
+      reticle.moveTo(4, 9).lineTo(8, 9).lineTo(8, 5);
+      reticle.stroke({ width: 0.85, color: 0x79e7ec });
+      let hovered = false;
+      const updateHighlight = () => {
+        const selected = this.selectedFlightId === flight.id;
+        hull.tint = selected ? 0xffa24a : 0xffffff;
+        hull.alpha = hovered || selected ? 1 : 0.82;
+        reticle.tint = selected ? 0xffa24a : 0x79e7ec;
+        reticle.alpha = hovered || selected ? 1 : 0.5;
+      };
+      ship.on('pointerover', () => {
+        hovered = true;
+        updateHighlight();
+      });
+      ship.on('pointerout', () => {
+        hovered = false;
+        updateHighlight();
+      });
+      updateHighlight();
+      ship.on('pointertap', () => this.ngFlightSelect(flight));
+      this.flightVisuals.push({ flight, origin, destination, line, ship, updateHighlight });
+    }
+    this.updateFlightPositions();
+  }
+
+  private getFlightGlowTexture(): Texture {
+      if (this.flightGlowTexture) return this.flightGlowTexture;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 128;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas 2D context is unavailable');
+      const gradient = context.createRadialGradient(64, 64, 2, 64, 64, 62);
+      gradient.addColorStop(0, 'rgba(145, 250, 255, 0.46)');
+      gradient.addColorStop(0.2, 'rgba(73, 203, 255, 0.22)');
+      gradient.addColorStop(0.55, 'rgba(56, 160, 255, 0.07)');
+      gradient.addColorStop(1, 'rgba(40, 140, 220, 0)');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 128, 128);
+      this.flightGlowTexture = Texture.from(canvas);
+      this.textures.push(this.flightGlowTexture);
+      return this.flightGlowTexture;
+    }
+
+  private getExhaustTexture(): Texture {
+      if (this.exhaustTexture) return this.exhaustTexture;
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 144;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas 2D context is unavailable');
+      const gradient = context.createLinearGradient(0, 0, 0, 144);
+      gradient.addColorStop(0, 'rgba(195, 255, 255, 0.8)');
+      gradient.addColorStop(0.12, 'rgba(117, 230, 235, 0.72)');
+      gradient.addColorStop(0.32, 'rgba(47, 201, 215, 0.54)');
+      gradient.addColorStop(0.68, 'rgba(49, 125, 155, 0.22)');
+      gradient.addColorStop(1, 'rgba(49, 104, 155, 0)');
+      context.beginPath();
+      context.moveTo(32, 0);
+      context.bezierCurveTo(47, 24, 43, 88, 32, 144);
+      context.bezierCurveTo(21, 88, 17, 24, 32, 0);
+      context.closePath();
+      context.fillStyle = gradient;
+      context.fill();
+      this.exhaustTexture = Texture.from(canvas);
+      this.textures.push(this.exhaustTexture);
+      return this.exhaustTexture;
+  }
+
+  private ngFlightSelect(flight: SpaceshipFlight): void {
+    this.onFlightSelect?.(flight);
+  }
+
+  private updateFlightPositions(): void {
+    const now = this.flightClock();
+    for (const visual of this.flightVisuals) {
+      const origin = visual.origin.container.position;
+      const destination = visual.destination.container.position;
+      visual.line.clear();
+      visual.line.moveTo(origin.x, origin.y).lineTo(destination.x, destination.y)
+        .stroke({ width: 1, color: 0x79e7ec, alpha: 0.42 });
+      const duration = Math.max(1, visual.flight.arrivesAt - visual.flight.startedAt);
+      const recallStartedAt = visual.flight.recallStartedAt;
+      const recallStartProgress = visual.flight.recallStartProgress;
+      const outboundProgress = Math.max(0, Math.min(1, (now - visual.flight.startedAt) / duration));
+      let progress = outboundProgress;
+      let returning = false;
+      if (
+        visual.flight.recalling &&
+        recallStartedAt !== undefined &&
+        recallStartProgress !== undefined
+      ) {
+        const returnProgress = Math.max(
+          0,
+          Math.min(
+            1,
+            (now - recallStartedAt) /
+              Math.max(1, visual.flight.arrivesAt - recallStartedAt),
+          ),
+        );
+        progress = recallStartProgress * (1 - returnProgress);
+        returning = true;
+      }
+      visual.ship.position.set(
+        origin.x + (destination.x - origin.x) * progress,
+        origin.y + (destination.y - origin.y) * progress,
+      );
+      visual.ship.rotation =
+        Math.atan2(destination.y - origin.y, destination.x - origin.x) +
+        (returning ? Math.PI : 0) +
+        Math.PI / 2;
+    }
   }
 
   private createTexture(pixels: Uint8ClampedArray, size: number): Texture {

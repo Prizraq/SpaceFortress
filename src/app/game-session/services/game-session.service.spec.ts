@@ -104,6 +104,15 @@ describe('GameSessionService and simulation', () => {
     vi.useRealTimers();
   });
 
+  it('surveys uncolonized planets without provisioning another colony', () => {
+    const [first, second] = planets();
+    service.viewPlanet(first);
+    expect(service.colonies()[first.id]).toBeDefined();
+    service.viewPlanet(second);
+    expect(service.colonies()[second.id]).toBeUndefined();
+    expect(service.buildProblem(second, BuildingType.Base)).toBe(BuildError.ColonyMissing);
+  });
+
   it('loads v1 with unchanged purchasing power and starts taxes only on the next saved step', () => {
     const planet = planets()[1];
     service.openPlanet(planet);
@@ -206,6 +215,71 @@ describe('GameSessionService and simulation', () => {
       .toContain('Колониальный корабль');
   });
 
+  it('requires completed spaceport research before building a spaceport', () => {
+    const planet = planets()[1];
+    service.openPlanet(planet);
+    expect(service.buildProblem(planet, BuildingType.Spaceport)).toBe(BuildError.TechnologyRequired);
+    expect(service.build(planet, BuildingType.Spaceport, 0)).toBe(BuildError.TechnologyRequired);
+
+    const unlocked = {
+      ...completedShipyardSave(),
+      research: { completed: ['shipyard', 'spaceport'] as const, projects: [] },
+    };
+    service.restoreSave(unlocked);
+    expect(service.buildProblem(planet, BuildingType.Spaceport)).not.toBe(BuildError.TechnologyRequired);
+  });
+
+  it('starts and recalls a colony ship, then creates a colony with a main base', () => {
+    const [origin, destination] = planets();
+    const save = {
+      ...completedShipyardSave(),
+      colonies: [
+        {
+          ...completedShipyardSave().colonies[0],
+          planetId: origin.id,
+          stocks: { minerals: 240, water: 160, food: 100, gas: 120, population: 200 },
+          buildings: completedShipyardSave().colonies[0].buildings.filter(
+            (building) => building.type === BuildingType.Base,
+          ),
+        },
+      ],
+      spaceships: {
+        nextId: 2,
+        ships: [{ id: 1, type: 'colony', colonyId: origin.id, builtAt: 0 }],
+        projects: [],
+        flights: [],
+      },
+    };
+    service.restoreSave(save);
+    expect(service.colonizationProblem(destination.id)).toBeNull();
+    expect(service.startColonization(destination.id)).toBeNull();
+    expect(service.spaceships().ships).toHaveLength(0);
+    expect(service.spaceships().flights).toHaveLength(1);
+    expect(service.colonies()[destination.id]).toBeUndefined();
+    expect(service.colonies()[origin.id].stocks.gas).toBe(60);
+
+    const savedFlight = service.createSave(new Date('2030-01-01T00:00:00.000Z'));
+    service.restoreSave(savedFlight);
+    expect(service.spaceships().flights).toHaveLength(1);
+    const flight = service.spaceships().flights![0];
+    vi.advanceTimersByTime(Math.floor((flight.arrivesAt - flight.startedAt) * 0.4));
+    service.tick();
+    const progressAtRecall = (service.clock() - flight.startedAt) /
+      (flight.arrivesAt - flight.startedAt);
+    expect(progressAtRecall).toBeGreaterThan(0.3);
+    expect(progressAtRecall).toBeLessThan(0.5);
+    expect(service.recallFlight(flight.id)).toBeNull();
+    const recalled = service.spaceships().flights![0];
+    expect(recalled.recalling).toBe(true);
+    expect(recalled.originPlanetId).toBe(flight.originPlanetId);
+    expect(recalled.destinationPlanetId).toBe(flight.destinationPlanetId);
+    expect(recalled.recallStartProgress).toBeGreaterThan(0.3);
+    vi.advanceTimersByTime(recalled.arrivesAt - service.clock() + 4000);
+    expect(service.spaceships().ships.some((ship) =>
+      ship.type === 'colony' && ship.colonyId === origin.id,
+    )).toBe(true);
+  });
+
   it('rebuilds a credit reserve after spending the last credits on a base and free-maintenance power', () => {
     const planet = planets()[1];
     service.openPlanet(planet);
@@ -293,7 +367,7 @@ describe('GameSessionService and simulation', () => {
     const originalYield = known.map((planet) => service.yieldFor(planet, waterStation));
 
     expect(service.startResearch('closed-farming', 5)).toContain('необходимые исследования');
-    expect(service.startResearch('spaceport', 5)).toContain('ещё не реализована');
+    expect(service.startResearch('spaceport', 5)).toContain('необходимые исследования');
     expect(stocks(0).minerals).toBe(500);
     expect(service.startResearch('water-recycling', 5)).toBeNull();
     expect(stocks(0)).toMatchObject({ minerals: 480, water: 485, gas: 490 });

@@ -53,6 +53,7 @@
           </table>
           <dl>
             <div><dt>Базовое время сборки</dt><dd>{{ duration(ship.buildTime) }}</dd></div>
+            <div><dt>Газ на запуск миссии</dt><dd>{{ ship.launchCostGas }}</dd></div>
             <div><dt>Расчётное время</dt><dd>{{ estimate() === null ? 'верфь не работает' : duration(estimate()!) }}</dd></div>
             <div><dt>Текущая верфь</dt><dd>
               @if (availableFacility(); as facility) {

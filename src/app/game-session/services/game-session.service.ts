@@ -32,6 +32,7 @@ import type { ResearchId } from '../../research/models/interface/research-id';
 import * as ShipyardRules from '../../shipyard/domain/shipyard-rules';
 import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constants';
 import { freezeSpaceshipState } from '../../shipyard/helpers/shipyard-snapshot';
+import type { SpaceshipFlight } from '../../shipyard/models/interface/spaceship-flight';
 import type { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
 import { SpaceshipType as SpaceshipTypeValue } from '../../shipyard/models/interface/spaceship-type';
 import type { SessionState } from '../models/interface/session-state';
@@ -552,6 +553,10 @@ export class GameSessionService {
     this.tick();
     if (this.paused()) return 'Игра на паузе.';
     if (this.colonies()[destinationPlanetId]) return 'На этой планете уже есть колония.';
+    if ((this.sessionState().spaceships.flights ?? []).some((flight) =>
+      !flight.recalling && flight.destinationPlanetId === destinationPlanetId,
+    ))
+      return 'На эту планету уже отправлен корабль-колонизатор.';
     const ship = this.sessionState().spaceships.ships.find((item) =>
       item.type === SpaceshipTypeValue.Colony,
     );
@@ -638,8 +643,12 @@ export class GameSessionService {
     let nextColonies = { ...colonies };
     let nextBuildingId = state.nextBuildingId;
     const ships = [...spaceships.ships];
-    const flights = (spaceships.flights ?? []).filter((flight) => {
-      if (flight.arrivesAt > state.gameTime) return true;
+    const flights: SpaceshipFlight[] = [];
+    for (const flight of spaceships.flights ?? []) {
+      if (flight.arrivesAt > state.gameTime) {
+        flights.push(flight);
+        continue;
+      }
       if (flight.recalling) {
         ships.push({
           id: flight.id,
@@ -649,11 +658,22 @@ export class GameSessionService {
             : flight.originPlanetId,
           builtAt: state.gameTime,
         });
-        return false;
+        continue;
       }
-      if (nextColonies[flight.destinationPlanetId]) return false;
       const planet = state.planets.find((item) => item.id === flight.destinationPlanetId);
-      if (!planet) return false;
+      if (nextColonies[flight.destinationPlanetId] || !planet) {
+        if (!nextColonies[flight.originPlanetId])
+          throw new Error(`Колониальный корабль ${flight.id} не может вернуться: колония отправления отсутствует.`);
+        const duration = flight.arrivesAt - flight.startedAt;
+        flights.push(Object.freeze({
+          ...flight,
+          recallStartedAt: state.gameTime,
+          recallStartProgress: 1,
+          arrivesAt: state.gameTime + duration,
+          recalling: true,
+        }));
+        continue;
+      }
       const initial = ColonySimulation.createColony(planet);
       const building = Object.freeze({
         id: nextBuildingId++,
@@ -677,8 +697,7 @@ export class GameSessionService {
           : {}),
       });
       nextColonies = { ...nextColonies, [planet.id]: colony };
-      return false;
-    });
+    }
     return {
       colonies: Object.freeze(nextColonies),
       spaceships: freezeSpaceshipState({

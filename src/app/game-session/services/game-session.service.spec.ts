@@ -88,6 +88,32 @@ describe('GameSessionService and simulation', () => {
       }],
     };
   };
+  const colonizationSave = (shipIds: readonly number[] = [1]): GameSave => {
+    const origin = planets()[1];
+    const source = completedShipyardSave();
+    return {
+      ...source,
+      colonies: [{
+        ...source.colonies[0],
+        planetId: origin.id,
+        stocks: { minerals: 240, water: 160, food: 100, gas: 120, population: 200 },
+        buildings: source.colonies[0].buildings.filter(
+          (building) => building.type === BuildingType.Base,
+        ),
+      }],
+      spaceships: {
+        nextId: Math.max(...shipIds) + 1,
+        ships: shipIds.map((id) => ({
+          id,
+          type: SpaceshipType.Colony,
+          colonyId: origin.id,
+          builtAt: 0,
+        })),
+        projects: [],
+        flights: [],
+      },
+    };
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -229,28 +255,112 @@ describe('GameSessionService and simulation', () => {
     expect(service.buildProblem(planet, BuildingType.Spaceport)).not.toBe(BuildError.TechnologyRequired);
   });
 
-  it('starts and recalls a colony ship, then creates a colony with a main base', () => {
-    const [origin, destination] = planets();
-    const save = {
-      ...completedShipyardSave(),
-      colonies: [
-        {
-          ...completedShipyardSave().colonies[0],
-          planetId: origin.id,
-          stocks: { minerals: 240, water: 160, food: 100, gas: 120, population: 200 },
-          buildings: completedShipyardSave().colonies[0].buildings.filter(
-            (building) => building.type === BuildingType.Base,
-          ),
-        },
-      ],
+  it('rejects a second active colonization flight to the same destination', () => {
+    const [firstDestination, origin, secondDestination] = planets();
+    service.restoreSave(colonizationSave([1, 2]));
+
+    expect(service.startColonization(firstDestination.id)).toBeNull();
+    expect(service.startColonization(firstDestination.id)).toContain('уже отправлен');
+    expect(service.spaceships().flights).toHaveLength(1);
+    expect(service.spaceships().ships).toHaveLength(1);
+
+    expect(service.startColonization(secondDestination.id)).toBeNull();
+    expect(service.spaceships().flights).toHaveLength(2);
+    expect(service.spaceships().flights?.map((flight) => flight.destinationPlanetId))
+      .toEqual([firstDestination.id, secondDestination.id]);
+    expect(service.colonies()[origin.id].stocks.gas).toBe(0);
+  });
+
+  it('allows colonization flights to different destinations', () => {
+    const [firstDestination, , secondDestination] = planets();
+    service.restoreSave(colonizationSave([1, 2]));
+
+    expect(service.startColonization(firstDestination.id)).toBeNull();
+    expect(service.startColonization(secondDestination.id)).toBeNull();
+    expect(service.spaceships().flights?.map((flight) => flight.destinationPlanetId))
+      .toEqual([firstDestination.id, secondDestination.id]);
+  });
+
+  it('returns a colony ship when its destination becomes colonized during the flight', () => {
+    const [destination, origin] = planets();
+    service.restoreSave(colonizationSave());
+    expect(service.startColonization(destination.id)).toBeNull();
+    const outbound = service.spaceships().flights?.[0];
+    if (!outbound) throw new Error('Expected a colonization flight.');
+
+    service.openPlanet(destination);
+    vi.advanceTimersByTime(outbound.arrivesAt - service.clock());
+    service.tick();
+    expect(service.spaceships().flights?.[0]).toMatchObject({
+      id: outbound.id,
+      recalling: true,
+      recallStartProgress: 1,
+    });
+    expect(service.spaceships().ships).toHaveLength(0);
+
+    const returning = service.spaceships().flights?.[0];
+    if (!returning) throw new Error('Expected a return flight.');
+    vi.advanceTimersByTime(returning.arrivesAt - service.clock());
+    service.tick();
+    expect(service.spaceships().ships).toContainEqual({
+      id: outbound.id,
+      type: 'colony',
+      colonyId: origin.id,
+      builtAt: returning.arrivesAt,
+    });
+    expect(service.spaceships().flights ?? []).toHaveLength(0);
+  });
+
+  it('does not discard a failed flight when the original colony no longer exists', () => {
+    const [destination, origin] = planets();
+    const source = colonizationSave();
+    const save: GameSave = {
+      ...source,
+      colonies: source.colonies.map((colony) =>
+        colony.planetId === origin.id ? { ...colony, planetId: destination.id } : colony,
+      ),
       spaceships: {
         nextId: 2,
-        ships: [{ id: 1, type: 'colony', colonyId: origin.id, builtAt: 0 }],
+        ships: [],
         projects: [],
-        flights: [],
+        flights: [{
+          id: 1,
+          type: SpaceshipType.Colony,
+          mission: 'colonize',
+          originPlanetId: origin.id,
+          destinationPlanetId: destination.id,
+          startedAt: 0,
+          arrivesAt: source.gameTime,
+          recalling: false,
+        }],
       },
     };
     service.restoreSave(save);
+
+    expect(() => service.tick()).toThrow('колония отправления отсутствует');
+    expect(service.spaceships().flights).toHaveLength(1);
+    expect(service.spaceships().ships).toHaveLength(0);
+  });
+
+  it('processes multiple arrivals at different destinations during the same tick', () => {
+    const [firstDestination, , secondDestination] = planets();
+    service.restoreSave(colonizationSave([1, 2]));
+    expect(service.startColonization(firstDestination.id)).toBeNull();
+    expect(service.startColonization(secondDestination.id)).toBeNull();
+    const flights = service.spaceships().flights;
+    if (!flights) throw new Error('Expected colonization flights.');
+    const latestArrival = Math.max(...flights.map((flight) => flight.arrivesAt));
+
+    vi.advanceTimersByTime(latestArrival - service.clock());
+    service.tick();
+    expect(service.colonies()[firstDestination.id]).toBeDefined();
+    expect(service.colonies()[secondDestination.id]).toBeDefined();
+    expect(service.spaceships().flights ?? []).toHaveLength(0);
+  });
+
+  it('starts and recalls a colony ship, then creates a colony with a main base', () => {
+    const [destination, origin] = planets();
+    service.restoreSave(colonizationSave());
     expect(service.colonizationProblem(destination.id)).toBeNull();
     expect(service.startColonization(destination.id)).toBeNull();
     expect(service.spaceships().ships).toHaveLength(0);
@@ -278,6 +388,32 @@ describe('GameSessionService and simulation', () => {
     expect(service.spaceships().ships.some((ship) =>
       ship.type === 'colony' && ship.colonyId === origin.id,
     )).toBe(true);
+  });
+
+  it('recalls a ship shortly after departure and prevents a second recall', () => {
+    const [destination, origin] = planets();
+    service.restoreSave(colonizationSave());
+    expect(service.startColonization(destination.id)).toBeNull();
+    const outbound = service.spaceships().flights?.[0];
+    if (!outbound) throw new Error('Expected a colonization flight.');
+
+    vi.advanceTimersByTime(1000);
+    expect(service.recallFlight(outbound.id)).toBeNull();
+    expect(service.recallFlight(outbound.id)).toContain('уже отозван');
+    const recalled = service.spaceships().flights?.[0];
+    if (!recalled) throw new Error('Expected a recalled flight.');
+    expect(recalled.recallStartProgress).toBeGreaterThan(0);
+    expect(recalled.recallStartProgress).toBeLessThan(0.1);
+
+    vi.advanceTimersByTime(recalled.arrivesAt - service.clock());
+    service.tick();
+    expect(service.colonies()[destination.id]).toBeUndefined();
+    expect(service.spaceships().ships).toContainEqual({
+      id: outbound.id,
+      type: 'colony',
+      colonyId: origin.id,
+      builtAt: recalled.arrivesAt,
+    });
   });
 
   it('rebuilds a credit reserve after spending the last credits on a base and free-maintenance power', () => {

@@ -80,6 +80,7 @@ export class SolarSystemRendererService {
     try {
       if (this.animation) app.ticker.remove(this.animation);
       this.animation = null;
+      this.destroyFlightVisuals();
       app.stage.removeChildren().forEach((child) => child.destroy({ children: true }));
       this.releaseTextures();
       this.createScene(app, planets, this.scene.onSelect, this.scene.onOpen);
@@ -139,7 +140,7 @@ export class SolarSystemRendererService {
     this.flights = flights;
     this.onFlightSelect = onSelect;
     this.flightClock = clock;
-    if (this.sceneContainer) this.createFlightVisuals(this.sceneContainer);
+    if (this.sceneContainer) this.updateFlightVisuals(this.sceneContainer);
   }
 
   selectFlight(flightId: number | null): void {
@@ -173,6 +174,8 @@ export class SolarSystemRendererService {
       }
     } finally {
       this.animation = null;
+      this.clearFlightHandlers();
+      this.clearFlightVisuals();
       this.releaseTextures();
     }
   }
@@ -360,79 +363,157 @@ export class SolarSystemRendererService {
   }
 
   private createFlightVisuals(parent: Container): void {
-    this.flightContainer?.destroy({ children: true });
-    this.flightVisuals = [];
-    this.flightContainer = null;
+    this.destroyFlightVisuals();
     if (!this.flights.length) return;
     this.flightContainer = parent.addChild(new Container());
     for (const flight of this.flights) {
       const origin = this.planetViews.find((view) => view.data.id === flight.originPlanetId);
       const destination = this.planetViews.find((view) => view.data.id === flight.destinationPlanetId);
       if (!origin || !destination) continue;
-      const line = this.flightContainer.addChild(new Graphics());
-      const ship = this.flightContainer.addChild(new Container());
-      ship.eventMode = 'static';
-      ship.cursor = 'pointer';
-      ship.hitArea = new Rectangle(-20, -20, 40, 42);
-      const glow = ship.addChild(new Sprite(this.getFlightGlowTexture()));
-      glow.anchor.set(0.5);
-      glow.position.set(0, 8);
-      glow.width = 24;
-      glow.height = 30;
-      glow.alpha = 0.48;
-      const exhaust = ship.addChild(new Sprite(this.getExhaustTexture()));
-      exhaust.anchor.set(0.5, 0);
-      exhaust.position.set(0, 5);
-      exhaust.width = 7;
-      exhaust.height = 18;
-      const hull = ship.addChild(new Graphics());
-      hull
-        .moveTo(0, -8)
-        .lineTo(2, -3)
-        .lineTo(2, 3)
-        .lineTo(5, 5)
-        .lineTo(5, 7)
-        .lineTo(0, 5)
-        .lineTo(-5, 7)
-        .lineTo(-5, 5)
-        .lineTo(-2, 3)
-        .lineTo(-2, -3)
-        .closePath()
-        .fill({ color: 0x0b2228, alpha: 0.9 })
-        .stroke({ width: 0.85, color: 0x9ce8e7, alpha: 0.9 });
-      hull
-        .moveTo(0, -5)
-        .lineTo(0, 4)
-        .moveTo(-2, 0)
-        .lineTo(2, 0)
-        .stroke({ width: 0.6, color: 0x79e7ec, alpha: 0.68 });
-      const reticle = ship.addChild(new Graphics());
-      reticle.moveTo(-8, -5).lineTo(-8, -9).lineTo(-4, -9);
-      reticle.moveTo(4, -9).lineTo(8, -9).lineTo(8, -5);
-      reticle.moveTo(-8, 5).lineTo(-8, 9).lineTo(-4, 9);
-      reticle.moveTo(4, 9).lineTo(8, 9).lineTo(8, 5);
-      reticle.stroke({ width: 0.85, color: 0x79e7ec });
-      let hovered = false;
-      const updateHighlight = () => {
-        const selected = this.selectedFlightId === flight.id;
-        hull.tint = selected ? 0xffa24a : 0xffffff;
-        hull.alpha = hovered || selected ? 1 : 0.82;
-        reticle.tint = selected ? 0xffa24a : 0x79e7ec;
-        reticle.alpha = hovered || selected ? 1 : 0.5;
-      };
-      ship.on('pointerover', () => {
-        hovered = true;
-        updateHighlight();
-      });
-      ship.on('pointerout', () => {
-        hovered = false;
-        updateHighlight();
-      });
-      updateHighlight();
-      ship.on('pointertap', () => this.ngFlightSelect(flight));
-      this.flightVisuals.push({ flight, origin, destination, line, ship, updateHighlight });
+      this.createFlightVisual(flight, origin, destination);
     }
     this.updateFlightPositions();
+  }
+
+  private updateFlightVisuals(parent: Container): void {
+    const visualsById = new Map(this.flightVisuals.map((visual) => [visual.flight.id, visual]));
+    const nextVisuals: typeof this.flightVisuals = [];
+    for (const flight of this.flights) {
+      const origin = this.planetViews.find((view) => view.data.id === flight.originPlanetId);
+      const destination = this.planetViews.find((view) => view.data.id === flight.destinationPlanetId);
+      if (!origin || !destination) continue;
+      const visual = visualsById.get(flight.id);
+      if (
+        visual &&
+        visual.origin.data.id === flight.originPlanetId &&
+        visual.destination.data.id === flight.destinationPlanetId
+      ) {
+        visual.flight = flight;
+        visual.origin = origin;
+        visual.destination = destination;
+        visual.updateHighlight();
+        nextVisuals.push(visual);
+        visualsById.delete(flight.id);
+        continue;
+      }
+      if (visual) {
+        this.destroyFlightVisual(visual);
+        visualsById.delete(flight.id);
+      }
+      if (!this.flightContainer) this.flightContainer = parent.addChild(new Container());
+      this.createFlightVisual(flight, origin, destination);
+      const created = this.flightVisuals[this.flightVisuals.length - 1];
+      nextVisuals.push(created);
+    }
+    for (const visual of visualsById.values()) this.destroyFlightVisual(visual);
+    this.flightVisuals = nextVisuals;
+    if (!this.flightVisuals.length) {
+      this.flightContainer?.removeFromParent();
+      this.flightContainer?.destroy({ children: true });
+      this.flightContainer = null;
+    }
+    this.updateFlightPositions();
+  }
+
+  private createFlightVisual(
+    flight: SpaceshipFlight,
+    origin: PlanetView,
+    destination: PlanetView,
+  ): void {
+    if (!this.flightContainer) throw new Error('Flight container is unavailable');
+    const line = this.flightContainer.addChild(new Graphics());
+    const ship = this.flightContainer.addChild(new Container());
+    ship.eventMode = 'static';
+    ship.cursor = 'pointer';
+    ship.hitArea = new Rectangle(-20, -20, 40, 42);
+    const glow = ship.addChild(new Sprite(this.getFlightGlowTexture()));
+    glow.anchor.set(0.5);
+    glow.position.set(0, 8);
+    glow.width = 24;
+    glow.height = 30;
+    glow.alpha = 0.48;
+    const exhaust = ship.addChild(new Sprite(this.getExhaustTexture()));
+    exhaust.anchor.set(0.5, 0);
+    exhaust.position.set(0, 5);
+    exhaust.width = 7;
+    exhaust.height = 18;
+    const hull = ship.addChild(new Graphics());
+    hull
+      .moveTo(0, -8)
+      .lineTo(2, -3)
+      .lineTo(2, 3)
+      .lineTo(5, 5)
+      .lineTo(5, 7)
+      .lineTo(0, 5)
+      .lineTo(-5, 7)
+      .lineTo(-5, 5)
+      .lineTo(-2, 3)
+      .lineTo(-2, -3)
+      .closePath()
+      .fill({ color: 0x0b2228, alpha: 0.9 })
+      .stroke({ width: 0.85, color: 0x9ce8e7, alpha: 0.9 });
+    hull
+      .moveTo(0, -5)
+      .lineTo(0, 4)
+      .moveTo(-2, 0)
+      .lineTo(2, 0)
+      .stroke({ width: 0.6, color: 0x79e7ec, alpha: 0.68 });
+    const reticle = ship.addChild(new Graphics());
+    reticle.moveTo(-8, -5).lineTo(-8, -9).lineTo(-4, -9);
+    reticle.moveTo(4, -9).lineTo(8, -9).lineTo(8, -5);
+    reticle.moveTo(-8, 5).lineTo(-8, 9).lineTo(-4, 9);
+    reticle.moveTo(4, 9).lineTo(8, 9).lineTo(8, 5);
+    reticle.stroke({ width: 0.85, color: 0x79e7ec });
+    let hovered = false;
+    let visual: (typeof this.flightVisuals)[number];
+    const updateHighlight = () => {
+      const selected = this.selectedFlightId === visual.flight.id;
+      hull.tint = selected ? 0xffa24a : 0xffffff;
+      hull.alpha = hovered || selected ? 1 : 0.82;
+      reticle.tint = selected ? 0xffa24a : 0x79e7ec;
+      reticle.alpha = hovered || selected ? 1 : 0.5;
+    };
+    visual = { flight, origin, destination, line, ship, updateHighlight };
+    ship.on('pointerover', () => {
+      hovered = true;
+      updateHighlight();
+    });
+    ship.on('pointerout', () => {
+      hovered = false;
+      updateHighlight();
+    });
+    updateHighlight();
+    ship.on('pointertap', () => this.ngFlightSelect(visual.flight));
+    this.flightVisuals.push(visual);
+  }
+
+  private destroyFlightVisuals(): void {
+    this.clearFlightHandlers();
+    this.clearFlightVisuals();
+    this.flightContainer?.removeFromParent();
+    this.flightContainer?.destroy({ children: true });
+    this.flightContainer = null;
+  }
+
+  private destroyFlightVisual(visual: (typeof this.flightVisuals)[number]): void {
+    visual.line.removeFromParent();
+    visual.line.removeAllListeners();
+    visual.line.destroy();
+    visual.ship.removeFromParent();
+    visual.ship.removeAllListeners();
+    visual.ship.destroy({ children: true });
+  }
+
+  private clearFlightVisuals(): void {
+    this.flightVisuals = [];
+    this.flightContainer = null;
+  }
+
+  private clearFlightHandlers(): void {
+    this.flightVisuals.forEach((visual) => {
+      visual.line.removeAllListeners();
+      visual.ship.removeAllListeners();
+    });
   }
 
   private getFlightGlowTexture(): Texture {

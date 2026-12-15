@@ -5,6 +5,7 @@ import { PlanetService } from '../../shared/services/planet.service';
 import { createPlanetPixels } from '../helpers/planet-texture';
 import { createSunPixels } from '../helpers/sun-texture';
 import { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
+import type { SpaceshipFlight } from '../../shipyard/models/interface/spaceship-flight';
 
 const mocks = vi.hoisted(() => ({
   applications: [] as PixiApplication[],
@@ -14,20 +15,47 @@ const mocks = vi.hoisted(() => ({
 vi.mock('pixi.js', () => {
   class Container {
     children: Container[] = [];
+    parent: Container | null = null;
+    listeners = new Map<string, (...args: unknown[]) => void>();
     scale = { set: vi.fn() };
-    position = { set: vi.fn() };
+    position = {
+      x: 0,
+      y: 0,
+      set: vi.fn((x: number, y: number) => {
+        this.position.x = x;
+        this.position.y = y;
+      }),
+    };
     anchor = { set: vi.fn() };
     addChild(...children: Container[]) {
       this.children.push(...children);
+      children.forEach((child) => {
+        child.parent = this;
+      });
       return children[0];
     }
+    removeChild(child: Container) {
+      const index = this.children.indexOf(child);
+      if (index >= 0) this.children.splice(index, 1);
+      child.parent = null;
+      return child;
+    }
+    removeFromParent = vi.fn(() => {
+      this.parent?.removeChild(this);
+    });
     removeChildren() {
-      return this.children.splice(0);
+      const children = this.children.splice(0);
+      children.forEach((child) => {
+        child.parent = null;
+      });
+      return children;
     }
     destroy = vi.fn(() => this.children.forEach((child) => child.destroy()));
-    on() {
+    on(event: string, callback: (...args: unknown[]) => void) {
+      this.listeners.set(event, callback);
       return this;
     }
+    removeAllListeners = vi.fn(() => this.listeners.clear());
   }
   class Graphics extends Container {
     circle() {
@@ -266,6 +294,167 @@ describe('SolarSystemRendererService lifecycle', () => {
     expect(marker.children[3].tint).toBe(0xffa24a);
     service.selectFlight(null);
     expect(marker.children[2].tint).toBe(0xffffff);
+  });
+
+  it('reuses flight visuals when only flight data changes', async () => {
+    const planets = new PlanetService().getPlanets();
+    const flight = {
+      id: 1,
+      type: SpaceshipType.Colony,
+      mission: 'colonize',
+      originPlanetId: planets[0].id,
+      destinationPlanetId: planets[1].id,
+      startedAt: 0,
+      arrivesAt: 10000,
+      recalling: false,
+    } satisfies SpaceshipFlight;
+    service.setFlights([flight], vi.fn(), () => 0);
+    await service.init(host, planets, vi.fn());
+    const scene = mocks.applications[0].stage.children[1];
+    const flightLayer = scene.children[scene.children.length - 1];
+    const line = flightLayer.children[0];
+    const marker = flightLayer.children[1];
+    const textureCount = vi.mocked(Texture.from).mock.calls.length;
+
+    service.setFlights([{ ...flight, arrivesAt: 12000 }], vi.fn(), () => 1000);
+
+    expect(scene.children[scene.children.length - 1]).toBe(flightLayer);
+    expect(flightLayer.children[0]).toBe(line);
+    expect(flightLayer.children[1]).toBe(marker);
+    expect(line.destroy).not.toHaveBeenCalled();
+    expect(marker.destroy).not.toHaveBeenCalled();
+    expect(Texture.from).toHaveBeenCalledTimes(textureCount);
+  });
+
+  it('creates and destroys visuals for added and removed flights', async () => {
+    const planets = new PlanetService().getPlanets();
+    const createFlight = (id: number, destinationPlanetId: string): SpaceshipFlight => ({
+      id,
+      type: SpaceshipType.Colony,
+      mission: 'colonize',
+      originPlanetId: planets[0].id,
+      destinationPlanetId,
+      startedAt: 0,
+      arrivesAt: 10000,
+      recalling: false,
+    });
+    service.setFlights(
+      [createFlight(1, planets[1].id), createFlight(2, planets[2].id)],
+      vi.fn(),
+      () => 0,
+    );
+    await service.init(host, planets, vi.fn());
+    const scene = mocks.applications[0].stage.children[1];
+    const flightLayer = scene.children[scene.children.length - 1];
+    const changedLine = flightLayer.children[0];
+    const changedMarker = flightLayer.children[1];
+    const removedLine = flightLayer.children[2];
+    const removedMarker = flightLayer.children[3];
+
+    service.setFlights(
+      [createFlight(1, planets[2].id), createFlight(3, planets[2].id)],
+      vi.fn(),
+      () => 0,
+    );
+
+    expect(flightLayer.children).toHaveLength(4);
+    expect(changedLine.removeFromParent).toHaveBeenCalledOnce();
+    expect(changedLine.destroy).toHaveBeenCalledOnce();
+    expect(changedMarker.removeFromParent).toHaveBeenCalledOnce();
+    expect(changedMarker.destroy).toHaveBeenCalledExactlyOnceWith({ children: true });
+    expect(removedLine.removeFromParent).toHaveBeenCalledOnce();
+    expect(removedLine.removeAllListeners).toHaveBeenCalledOnce();
+    expect(removedLine.destroy).toHaveBeenCalledOnce();
+    expect(removedMarker.removeFromParent).toHaveBeenCalledOnce();
+    expect(removedMarker.removeAllListeners).toHaveBeenCalledOnce();
+    expect(removedMarker.destroy).toHaveBeenCalledExactlyOnceWith({ children: true });
+
+    service.setFlights([], vi.fn(), () => 0);
+    expect(flightLayer.destroy).toHaveBeenCalledExactlyOnceWith({ children: true });
+    expect(scene.children[scene.children.length - 1]).not.toBe(flightLayer);
+  });
+
+  it('updates recall data and selection callbacks on an existing flight visual', async () => {
+    const planets = new PlanetService().getPlanets();
+    let now = 0;
+    const flight = {
+      id: 1,
+      type: SpaceshipType.Colony,
+      mission: 'colonize',
+      originPlanetId: planets[0].id,
+      destinationPlanetId: planets[1].id,
+      startedAt: 0,
+      arrivesAt: 10000,
+      recalling: false,
+    } satisfies SpaceshipFlight;
+    const onSelect = vi.fn();
+    service.setFlights([flight], onSelect, () => now);
+    await service.init(host, planets, vi.fn());
+    const scene = mocks.applications[0].stage.children[1];
+    const flightLayer = scene.children[scene.children.length - 1];
+    const marker = flightLayer.children[1];
+    const origin = scene.children.find((child) => child.hitArea && child !== marker)!;
+    const destination = scene.children.filter((child) => child.hitArea)[1];
+    const recalledFlight = {
+      ...flight,
+      recalling: true,
+      recallStartedAt: 4000,
+      recallStartProgress: 0.5,
+    };
+    now = 5000;
+
+    service.setFlights([recalledFlight], onSelect, () => now);
+
+    const progress = 0.5 * (1 - (now - recalledFlight.recallStartedAt!) /
+      (recalledFlight.arrivesAt - recalledFlight.recallStartedAt!));
+    expect(marker.position.set).toHaveBeenLastCalledWith(
+      origin.position.x + (destination.position.x - origin.position.x) * progress,
+      origin.position.y + (destination.position.y - origin.position.y) * progress,
+    );
+    expect(marker.rotation).toBeCloseTo(
+      Math.atan2(
+        destination.position.y - origin.position.y,
+        destination.position.x - origin.position.x,
+      ) + Math.PI + Math.PI / 2,
+    );
+    const markerListeners = (
+      marker as unknown as {
+        listeners: Map<string, (...args: unknown[]) => void>;
+      }
+    ).listeners;
+    markerListeners.get('pointertap')!();
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(recalledFlight);
+  });
+
+  it('destroys flight visuals and cached textures exactly once', async () => {
+    const planets = new PlanetService().getPlanets();
+    service.setFlights([{
+      id: 1,
+      type: SpaceshipType.Colony,
+      mission: 'colonize',
+      originPlanetId: planets[0].id,
+      destinationPlanetId: planets[1].id,
+      startedAt: 0,
+      arrivesAt: 10000,
+      recalling: false,
+    }], vi.fn(), () => 0);
+    await service.init(host, planets, vi.fn());
+    const app = mocks.applications[0];
+    const scene = app.stage.children[1];
+    const flightLayer = scene.children[scene.children.length - 1];
+    const line = flightLayer.children[0];
+    const marker = flightLayer.children[1];
+    const textures = vi.mocked(Texture.from).mock.results.map((result) => result.value as Texture);
+
+    service.destroy();
+    service.destroy();
+
+    expect(app.destroy).toHaveBeenCalledOnce();
+    expect(line.destroy).toHaveBeenCalledOnce();
+    expect(marker.destroy).toHaveBeenCalledOnce();
+    expect(line.removeAllListeners).toHaveBeenCalledOnce();
+    expect(marker.removeAllListeners).toHaveBeenCalledOnce();
+    textures.forEach((texture) => expect(texture.destroy).toHaveBeenCalledExactlyOnceWith(true));
   });
 
   it('uses the restored planets if they change while initialization is pending', async () => {

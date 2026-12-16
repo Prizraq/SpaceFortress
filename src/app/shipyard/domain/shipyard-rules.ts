@@ -8,7 +8,7 @@ import { technology } from '../../research/domain/research-catalogue';
 import type { ResearchId } from '../../research/models/interface/research-id';
 import type { Spaceship } from '../models/interface/spaceship';
 import type { SpaceshipCost } from '../models/interface/spaceship-cost';
-import type { SpaceshipType } from '../models/interface/spaceship-type';
+import type { SpaceshipType } from '../models/enum/spaceship-type';
 import type { SpaceshipProject } from '../models/interface/spaceship-project';
 import type { SpaceshipState } from '../models/interface/spaceship-state';
 

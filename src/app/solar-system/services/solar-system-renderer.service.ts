@@ -572,12 +572,17 @@ export class SolarSystemRendererService {
       visual.line.moveTo(origin.x, origin.y).lineTo(destination.x, destination.y)
         .stroke({ width: 1, color: 0x79e7ec, alpha: 0.42 });
       const duration = Math.max(1, visual.flight.arrivesAt - visual.flight.startedAt);
-      const recallStartedAt = visual.flight.recallStartedAt;
-      const recallStartProgress = visual.flight.recallStartProgress;
       const outboundProgress = Math.max(0, Math.min(1, (now - visual.flight.startedAt) / duration));
       let progress = outboundProgress;
       let returning = false;
+      const recallStartedAt = visual.flight.mission === 'colonize'
+        ? visual.flight.recallStartedAt
+        : undefined;
+      const recallStartProgress = visual.flight.mission === 'colonize'
+        ? visual.flight.recallStartProgress
+        : undefined;
       if (
+        visual.flight.mission === 'colonize' &&
         visual.flight.recalling &&
         recallStartedAt !== undefined &&
         recallStartProgress !== undefined

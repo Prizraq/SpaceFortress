@@ -1,4 +1,4 @@
-import { SpaceshipType } from '../models/interface/spaceship-type';
+import { SpaceshipType } from '../models/enum/spaceship-type';
 import { availableSpaceshipTypes } from './shipyard-rules';
 
 describe('availableSpaceshipTypes', () => {

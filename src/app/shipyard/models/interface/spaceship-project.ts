@@ -1,5 +1,5 @@
 import type { SpaceshipCost } from './spaceship-cost';
-import type { SpaceshipType } from './spaceship-type';
+import type { SpaceshipType } from '../enum/spaceship-type';
 
 export interface SpaceshipProject {
   readonly id: number;

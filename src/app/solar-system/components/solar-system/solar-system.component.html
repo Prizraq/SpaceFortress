@@ -44,28 +44,40 @@
 
   @if (selectedPlanet(); as planet) {
     <app-planet-panel class="planet-panel" [planet]="planet" (closed)="closePanel()" (opened)="openPlanet(planet)"
-      (colonized)="colonizePlanet(planet)" />
+      (colonized)="colonizePlanet(planet)" (tradeRequested)="openTradeDialog($event)" />
   }
   @if (selectedFlight(); as flight) {
     <section class="planet-panel flight-panel" aria-label="Информация о перелёте">
       <div class="panel-topline">
-        <span>ПЕРЕЛЁТ / КОЛОНИЗАЦИЯ</span>
+        <span>ПЕРЕЛЁТ / {{ flight.mission === 'trade' ? 'ТОРГОВЫЙ ГРУЗ' : 'КОЛОНИЗАЦИЯ' }}</span>
         <button type="button" class="close-button" (click)="closePanel()" aria-label="Закрыть">&times;</button>
       </div>
       <div class="flight-heading">
-        <img src="assets/spaceships/Colony.png" alt="Корабль-колонизатор" />
-        <div><span>Корабль-колонизатор</span><strong>{{ flight.recalling ? 'ВОЗВРАЩЕНИЕ' : 'КОЛОНИЗАЦИЯ' }}</strong></div>
+        <img [src]="flight.mission === 'trade' ? 'assets/spaceships/CargoSpaceship.png' : 'assets/spaceships/Colony.png'"
+          [alt]="flight.mission === 'trade' ? 'Грузовой корабль' : 'Корабль-колонизатор'" />
+        <div>
+          <span>{{ flight.mission === 'trade' ? 'Малый грузовой корабль' : 'Корабль-колонизатор' }}</span>
+          <strong>{{ flight.mission === 'trade' ? 'РАЗОВАЯ ПЕРЕВОЗКА' : (flight.recalling ? 'ВОЗВРАЩЕНИЕ' : 'КОЛОНИЗАЦИЯ') }}</strong>
+        </div>
       </div>
       <dl class="telemetry">
-        <div><dt>Отправление</dt><dd>{{ flight.originPlanetId }}</dd></div>
-        <div><dt>Назначение</dt><dd>{{ flight.destinationPlanetId }}</dd></div>
+        <div><dt>Отправление</dt><dd>{{ planetName(flight.originPlanetId) }}</dd></div>
+        <div><dt>Назначение</dt><dd>{{ planetName(flight.destinationPlanetId) }}</dd></div>
         <div><dt>Прибытие через</dt><dd>{{ ((flight.arrivesAt - game.clock()) / 1000).toFixed(0) }} с</dd></div>
+        @if (flight.mission === 'trade') {
+          <div><dt>Груз</dt><dd>{{ flight.cargo.minerals }} мин · {{ flight.cargo.gas }} газ · {{ flight.cargo.water }} вода · {{ flight.cargo.food }} пища</dd></div>
+        }
       </dl>
-      <button class="flight-action" type="button" [disabled]="flight.recalling" (click)="recallSelectedFlight()">Отозвать</button>
+      @if (flight.mission === 'colonize') {
+        <button class="flight-action" type="button" [disabled]="flight.recalling" (click)="recallSelectedFlight()">Отозвать</button>
+      }
     </section>
   }
   @if (colonizationError(); as error) {
     @if (error) { <p class="action-error" role="alert">{{ error }}</p> }
+  }
+  @if (tradeNotice(); as notice) {
+    @if (notice) { <p class="trade-notice" role="status">{{ notice }}</p> }
   }
 
   <footer class="map-footer">
@@ -102,5 +114,18 @@
   @if (researchDialog()) {
     <p role="alert">Не удалось загрузить дерево технологий. Перезагрузите страницу.</p>
     <button type="button" (click)="researchDialog.set(null)">Закрыть</button>
+  }
+}
+@defer (when tradeDestination() !== null) {
+  @if (tradeDestination(); as destinationId) {
+    <app-cargo-trade-dialog [destinationPlanetId]="destinationId"
+      (closed)="tradeDestination.set(null)" (sent)="showTradeSuccess($event)" />
+  }
+} @loading {
+  @if (tradeDestination()) { <span role="status">Загрузка торговой перевозки…</span> }
+} @error {
+  @if (tradeDestination()) {
+    <p role="alert">Не удалось загрузить диалог перевозки. Перезагрузите страницу.</p>
+    <button type="button" (click)="tradeDestination.set(null)">Закрыть</button>
   }
 }

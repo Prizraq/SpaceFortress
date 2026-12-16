@@ -33,9 +33,12 @@ import * as ShipyardRules from '../../shipyard/domain/shipyard-rules';
 import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constants';
 import { freezeSpaceshipState } from '../../shipyard/helpers/shipyard-snapshot';
 import type { SpaceshipFlight } from '../../shipyard/models/interface/spaceship-flight';
-import type { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
-import { SpaceshipType as SpaceshipTypeValue } from '../../shipyard/models/interface/spaceship-type';
+import type { TradeFlight } from '../../shipyard/models/interface/trade-flight';
+import type { SpaceshipType } from '../../shipyard/models/enum/spaceship-type';
+import { SpaceshipType as SpaceshipTypeValue } from '../../shipyard/models/enum/spaceship-type';
 import type { SessionState } from '../models/interface/session-state';
+import type { TradeCargo } from '../../shipyard/models/interface/trade-cargo';
+import { cargoSpace, validTradeCargo } from '../../shipyard/domain/trade-cargo';
 
 @Injectable({ providedIn: 'root' })
 export class GameSessionService {
@@ -554,7 +557,9 @@ export class GameSessionService {
     if (this.paused()) return 'Игра на паузе.';
     if (this.colonies()[destinationPlanetId]) return 'На этой планете уже есть колония.';
     if ((this.sessionState().spaceships.flights ?? []).some((flight) =>
-      !flight.recalling && flight.destinationPlanetId === destinationPlanetId,
+      flight.mission === 'colonize' &&
+      !flight.recalling &&
+      flight.destinationPlanetId === destinationPlanetId,
     ))
       return 'На эту планету уже отправлен корабль-колонизатор.';
     const ship = this.sessionState().spaceships.ships.find((item) =>
@@ -593,7 +598,7 @@ export class GameSessionService {
       ...(flight.flights ?? []),
       Object.freeze({
         id: ship.id,
-        type: ship.type,
+        type: SpaceshipTypeValue.Colony,
         mission: 'colonize' as const,
         originPlanetId: ship.colonyId,
         destinationPlanetId,
@@ -609,12 +614,97 @@ export class GameSessionService {
     return null;
   }
 
+  tradeProblem(originPlanetId: string, destinationPlanetId: string, cargo: TradeCargo): string | null {
+    this.tick();
+    if (this.paused()) return 'Игра на паузе.';
+    if (!validTradeCargo(cargo)) return 'Количество ресурсов должно быть неотрицательным допустимым числом.';
+    if (cargoSpace(cargo) <= 0) return 'Нельзя отправить пустой груз.';
+    if (originPlanetId === destinationPlanetId) return 'Колонии отправления и назначения должны различаться.';
+    const state = this.sessionState();
+    const origin = state.colonies[originPlanetId];
+    const destination = state.colonies[destinationPlanetId];
+    if (!origin) return 'Колония отправления не найдена.';
+    if (!destination) return 'Колония назначения не найдена.';
+    const ship = state.spaceships.ships.find((item) =>
+      item.type === SpaceshipTypeValue.Cargo && item.colonyId === originPlanetId,
+    );
+    if (!ship) return 'Доступный грузовой корабль на колонии отправления отсутствует.';
+    if (!origin.buildings.some((building) =>
+      building.type === BuildingType.Spaceport && building.completed,
+    ))
+      return 'На колонии отправления нет завершённого космодрома.';
+    if (!destination.buildings.some((building) =>
+      building.type === BuildingType.Spaceport && building.completed,
+    ))
+      return 'На колонии назначения нет завершённого космодрома.';
+    if (origin.stocks.minerals < cargo.minerals ||
+      origin.stocks.gas < cargo.gas ||
+      origin.stocks.water < cargo.water ||
+      origin.stocks.food < cargo.food)
+      return 'На колонии отправления недостаточно выбранных ресурсов.';
+    const definition = ShipyardConstants.SPACESHIPS[SpaceshipTypeValue.Cargo];
+    if (origin.stocks.gas < cargo.gas + definition.launchCostGas)
+      return `Недостаточно газа для старта: требуется ${definition.launchCostGas} и выбранный груз.`;
+    const capacity = definition.cargoCapacity;
+    if (capacity === undefined) return 'У грузового корабля не задана грузоподъёмность.';
+    if (cargoSpace(cargo) > capacity)
+      return `Груз превышает грузоподъёмность: ${cargoSpace(cargo).toFixed(2)} из ${capacity}.`;
+    return null;
+  }
+
+  startTrade(
+    originPlanetId: string,
+    destinationPlanetId: string,
+    cargo: TradeCargo,
+  ): string | null {
+    const problem = this.tradeProblem(originPlanetId, destinationPlanetId, cargo);
+    if (problem) return problem;
+    const state = this.sessionState();
+    const ship = state.spaceships.ships.find((item) =>
+      item.type === SpaceshipTypeValue.Cargo && item.colonyId === originPlanetId,
+    );
+    const origin = state.colonies[originPlanetId];
+    if (!ship || !origin) return 'Колония отправления или корабль не найдены.';
+    const destination = state.planets.find((planet) => planet.id === destinationPlanetId);
+    if (!destination) return 'Планета назначения не найдена.';
+    const definition = ShipyardConstants.SPACESHIPS[SpaceshipTypeValue.Cargo];
+    const distance = Math.abs(origin.planet.distanceFromSun - destination.distanceFromSun);
+    const duration = 40000 + Math.round(distance * 13500);
+    const stocks = {
+      ...origin.stocks,
+      minerals: origin.stocks.minerals - cargo.minerals,
+      gas: origin.stocks.gas - cargo.gas - definition.launchCostGas,
+      water: origin.stocks.water - cargo.water,
+      food: origin.stocks.food - cargo.food,
+    };
+    const tradeFlight: TradeFlight = {
+      id: ship.id,
+      type: SpaceshipTypeValue.Cargo,
+      mission: 'trade',
+      originPlanetId,
+      destinationPlanetId,
+      startedAt: state.gameTime,
+      arrivesAt: state.gameTime + duration,
+      cargo: Object.freeze({ ...cargo }),
+    };
+    this.sessionState.set({
+      ...this.withColony(state, ColonySimulation.freezeColony({ ...origin, stocks })),
+      spaceships: freezeSpaceshipState({
+        ...state.spaceships,
+        ships: state.spaceships.ships.filter((item) => item.id !== ship.id),
+        flights: Object.freeze([...(state.spaceships.flights ?? []), tradeFlight]),
+      }),
+    });
+    return null;
+  }
+
   recallFlight(flightId: number): string | null {
     this.tick();
     if (this.paused()) return 'Игра на паузе.';
     const state = this.sessionState();
     const flight = (state.spaceships.flights ?? []).find((item) => item.id === flightId);
     if (!flight) return 'Перелёт больше не найден.';
+    if (flight.mission !== 'colonize') return 'Отзыв торгового перелёта не поддерживается.';
     if (flight.recalling) return 'Корабль уже отозван.';
     const duration = flight.arrivesAt - flight.startedAt;
     const progress = Math.max(0, Math.min(1, (state.gameTime - flight.startedAt) / duration));
@@ -640,6 +730,13 @@ export class GameSessionService {
     colonies: Readonly<Record<string, Colony>>,
     spaceships: SessionState['spaceships'],
   ): { colonies: Readonly<Record<string, Colony>>; spaceships: SessionState['spaceships']; nextBuildingId: number } {
+    if (!(spaceships.flights?.length)) {
+      return {
+        colonies,
+        spaceships: freezeSpaceshipState(spaceships),
+        nextBuildingId: state.nextBuildingId,
+      };
+    }
     let nextColonies = { ...colonies };
     let nextBuildingId = state.nextBuildingId;
     const ships = [...spaceships.ships];
@@ -647,6 +744,33 @@ export class GameSessionService {
     for (const flight of spaceships.flights ?? []) {
       if (flight.arrivesAt > state.gameTime) {
         flights.push(flight);
+        continue;
+      }
+      if (flight.mission === 'trade') {
+        const destination = nextColonies[flight.destinationPlanetId];
+        if (!destination) {
+          throw new Error(`Торговый корабль ${flight.id} не может прибыть: колония назначения отсутствует.`);
+        }
+        const stocks = {
+          ...destination.stocks,
+          minerals: destination.stocks.minerals + flight.cargo.minerals,
+          gas: destination.stocks.gas + flight.cargo.gas,
+          water: destination.stocks.water + flight.cargo.water,
+          food: destination.stocks.food + flight.cargo.food,
+        };
+        nextColonies = {
+          ...nextColonies,
+          [flight.destinationPlanetId]: ColonySimulation.recalculateColony({
+            ...destination,
+            stocks,
+          }),
+        };
+        ships.push({
+          id: flight.id,
+          type: flight.type,
+          colonyId: flight.destinationPlanetId,
+          builtAt: flight.arrivesAt,
+        });
         continue;
       }
       if (flight.recalling) {

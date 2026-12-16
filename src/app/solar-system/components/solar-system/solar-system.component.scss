@@ -70,6 +70,7 @@ button:focus-visible { outline: 2px solid #f1c979; outline-offset: 4px; }
 .flight-panel .flight-action:hover:not(:disabled) { border-color: var(--cyan); background: #79e7ec24; }
 .flight-panel .flight-action:disabled { opacity: 0.45; cursor: default; }
 .action-error { position: absolute; z-index: 5; right: 32px; bottom: 54px; max-width: 310px; margin: 0; padding: 10px 14px; border: 1px solid #ef807780; border-radius: 14px; background: #15120ff2; color: #ef9b91; font-size: 12px; }
+.trade-notice { position: absolute; z-index: 5; right: 32px; bottom: 54px; max-width: 360px; margin: 0; padding: 10px 14px; border: 1px solid #79e7ec70; border-radius: 2px; background: #0c191af2; color: #9ce4ea; font-size: 12px; }
 @media (max-width: 700px) {
   .session-controls { top: 16px; gap: 12px; padding: 0 16px 2px; }
   .game-wrapper { min-height: 740px; }

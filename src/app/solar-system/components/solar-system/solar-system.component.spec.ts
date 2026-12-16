@@ -69,6 +69,14 @@ describe('SolarSystemComponent', () => {
     vi.useRealTimers();
   });
 
+  it('opens the cargo dialog for the planet selected as the destination and confirms success', () => {
+    const destination = component.planets[0];
+    component.openTradeDialog(destination.id);
+    expect(component.tradeDestination()).toBe(destination.id);
+    component.showTradeSuccess(destination.name);
+    expect(component.tradeNotice()).toContain(destination.name);
+  });
+
   it('keeps the shared budget in the summary finances tab on the orbit and surface', () => {
     const [first, second] = component.planets;
     component.game.openPlanet(first);

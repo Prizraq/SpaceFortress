@@ -22,11 +22,12 @@ import { FinancialWarningsComponent } from '../../../game-session/components/fin
 import { ColonyAdvisorComponent } from '../../../game-session/components/colony-advisor/colony-advisor.component';
 import { ResearchDialogComponent } from '../../../research/components/research-dialog/research-dialog.component';
 import { ShipyardDialogComponent } from '../../../shipyard/components/shipyard-dialog/shipyard-dialog.component';
+import { CargoTradeDialogComponent } from '../../../shipyard/components/cargo-trade-dialog/cargo-trade-dialog.component';
 
 @Component({
   selector: 'app-solar-system',
   standalone: true,
-  imports: [PlanetPanelComponent, PlanetMapComponent, GameSaveControlsComponent, GameIconComponent, FinancialWarningsComponent, ColonyAdvisorComponent, ResearchDialogComponent, ShipyardDialogComponent],
+  imports: [PlanetPanelComponent, PlanetMapComponent, GameSaveControlsComponent, GameIconComponent, FinancialWarningsComponent, ColonyAdvisorComponent, ResearchDialogComponent, ShipyardDialogComponent, CargoTradeDialogComponent],
   templateUrl: './solar-system.component.html',
   styleUrls: ['./solar-system.component.scss'],
   providers: [SolarSystemRendererService],
@@ -63,6 +64,8 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
   readonly surfacePlanet = signal<Planet | null>(null);
   readonly researchDialog = signal<{ labId?: number } | null>(null);
   readonly shipyardDialog = signal<{ colonyId?: string } | null>(null);
+  readonly tradeDestination = signal<string | null>(null);
+  readonly tradeNotice = signal('');
 
   constructor() {
     effect(() => {
@@ -135,12 +138,15 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
   }
 
   selectPlanet(planet: Planet): void {
+    this.tradeDestination.set(null);
+    this.tradeNotice.set('');
     this.selectedFlightId.set(null);
     this.selectedPlanet.set(planet);
     this.renderer.selectPlanet(planet);
   }
 
   closePanel(): void {
+    this.tradeDestination.set(null);
     this.selectedPlanet.set(null);
     this.selectedFlightId.set(null);
     this.renderer.selectPlanet(null);
@@ -151,11 +157,24 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
     this.colonizationError.set(problem ?? '');
   }
 
+  openTradeDialog(destinationPlanetId: string): void {
+    this.tradeNotice.set('');
+    this.tradeDestination.set(destinationPlanetId);
+  }
+
+  showTradeSuccess(destinationName: string): void {
+    this.tradeNotice.set(`Грузовой корабль отправлен на планету «${destinationName}».`);
+  }
+
   recallSelectedFlight(): void {
     const flight = this.selectedFlight();
     if (!flight) return;
     const problem = this.game.recallFlight(flight.id);
     this.colonizationError.set(problem ?? '');
+  }
+
+  planetName(planetId: string): string {
+    return this.game.planets().find((planet) => planet.id === planetId)?.name ?? planetId;
   }
 
   togglePause(): void {

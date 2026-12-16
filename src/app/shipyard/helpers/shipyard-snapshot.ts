@@ -8,7 +8,11 @@ export function freezeSpaceshipState(state: SpaceshipState): SpaceshipState {
       ...project, paid: Object.freeze({ ...project.paid }),
     }))),
     ...(state.flights?.length
-      ? { flights: Object.freeze(state.flights.map((flight) => Object.freeze({ ...flight }))) }
+      ? { flights: Object.freeze(state.flights.map((flight) =>
+        Object.freeze(flight.mission === 'trade'
+          ? { ...flight, cargo: Object.freeze({ ...flight.cargo }) }
+          : { ...flight }),
+      )) }
       : {}),
   });
 }

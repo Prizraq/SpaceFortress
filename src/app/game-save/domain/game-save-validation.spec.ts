@@ -9,7 +9,7 @@ import * as GameSaveValidation from './game-save-validation';
 
 function validSave() {
   return {
-    version: 9,
+    version: 10,
     journal: [],
     research: { completed: [], projects: [] },
     spaceships: { nextId: 1, ships: [], projects: [] },
@@ -62,6 +62,105 @@ function validSave() {
 type Fixture = ReturnType<typeof validSave>;
 
 describe('game save validation', () => {
+  it('reads and preserves a trade flight without applying its cargo twice', () => {
+    const source = validSave();
+    const planets = new PlanetService().getPlanets();
+    const destination = planets.find((planet) => planet.id !== source.colonies[0].planetId);
+    if (!destination) throw new Error('Expected a destination planet.');
+    const tradeSave = {
+      ...source,
+      nextBuildingId: 202,
+      colonies: [
+        ...source.colonies,
+        {
+          ...source.colonies[0],
+          planetId: destination.id,
+          deposits: { minerals: 100, gas: 100 },
+          buildings: source.colonies[0].buildings.map((building) => ({
+            ...building,
+            id: building.id + 100,
+          })).concat([{
+            id: 201,
+            type: BuildingType.Spaceport,
+            tile: 20,
+            startedAt: 4000,
+            completesAt: 100000,
+            completed: true,
+            enabled: true,
+            workerPriority: WorkerPriority.Normal,
+            disabledByFinance: false,
+          }]),
+        },
+      ],
+      spaceships: {
+        nextId: 2,
+        ships: [],
+        projects: [],
+        flights: [{
+          id: 1,
+          type: 'cargo',
+          mission: 'trade',
+          originPlanetId: source.colonies[0].planetId,
+          destinationPlanetId: destination.id,
+          startedAt: 100000,
+          arrivesAt: 200000,
+          cargo: { minerals: 10, gas: 5, water: 20, food: 20 },
+        }],
+      },
+    };
+    const read = GameSaveValidation.readGameSave(tradeSave);
+    expect(read.spaceships.flights?.[0]).toMatchObject({
+      mission: 'trade',
+      cargo: { minerals: 10, gas: 5, water: 20, food: 20 },
+    });
+  });
+
+  it('rejects unknown missions and invalid trade cargo', () => {
+    const source = validSave();
+    const flight = {
+      id: 1,
+      type: 'cargo',
+      mission: 'unknown',
+      originPlanetId: 'terra-3',
+      destinationPlanetId: 'terra-3',
+      startedAt: 100000,
+      arrivesAt: 200000,
+      cargo: { minerals: 1, gas: 1, water: 1, food: 1 },
+    };
+    expect(() => GameSaveValidation.readGameSave({
+      ...source,
+      nextBuildingId: 202,
+      spaceships: { nextId: 2, ships: [], projects: [], flights: [flight] },
+    })).toThrow('mission');
+
+    const planets = new PlanetService().getPlanets();
+    const destination = planets.find((planet) => planet.id !== 'terra-3');
+    if (!destination) throw new Error('Expected a destination planet.');
+    const trade = {
+      ...flight,
+      mission: 'trade',
+      destinationPlanetId: destination.id,
+      cargo: { minerals: -1, gas: 1, water: 1, food: 1 },
+    };
+    expect(() => GameSaveValidation.readGameSave({
+      ...source,
+      nextBuildingId: 202,
+      colonies: [
+        ...source.colonies,
+        {
+          ...source.colonies[0],
+          planetId: destination.id,
+          deposits: { minerals: 100, gas: 100 },
+          buildings: source.colonies[0].buildings.map((building) => ({
+            ...building,
+            id: building.id + 100,
+          })),
+        },
+      ],
+      spaceships: { nextId: 2, ships: [], projects: [], flights: [trade] },
+    })).toThrow('cargo.minerals');
+  });
+
   it.each([1, 2, 3, 4, 5, 6])('migrates v%s to an empty journal without changing other state', (version) => {
     const source = validSave();
     const legacy = { ...source, version, credits: Number.MAX_SAFE_INTEGER };

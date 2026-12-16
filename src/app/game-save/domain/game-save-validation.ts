@@ -22,7 +22,8 @@ import type { ResearchId } from '../../research/models/interface/research-id';
 import type { ResearchState } from '../../research/models/interface/research-state';
 import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constants';
 import type { SpaceshipState } from '../../shipyard/models/interface/spaceship-state';
-import { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
+import { SpaceshipType } from '../../shipyard/models/enum/spaceship-type';
+import { cargoSpace, validTradeCargo } from '../../shipyard/domain/trade-cargo';
 
 function invalid(path: string, reason: string): never {
   throw new Error(`Сохранение: ${path} — ${reason}.`);
@@ -449,21 +450,51 @@ function readSpaceshipState(
       if (ids.has(id)) invalid(`${path}.id`, 'идентификатор корабля повторяется');
       ids.add(id);
       const type = readSpaceshipType(field(flight, 'type', path), `${path}.type`);
-      if (type !== SpaceshipType.Colony) invalid(`${path}.type`, 'для перелёта поддержан только корабль-колонизатор');
-      if (field(flight, 'mission', path) !== 'colonize') invalid(`${path}.mission`, 'неизвестная миссия корабля');
+      const mission = field(flight, 'mission', path);
+      if (mission !== 'colonize' && mission !== 'trade')
+        invalid(`${path}.mission`, 'неизвестная миссия корабля');
       const originPlanetId = identifier(field(flight, 'originPlanetId', path), `${path}.originPlanetId`);
       const destinationPlanetId = identifier(field(flight, 'destinationPlanetId', path), `${path}.destinationPlanetId`);
       if (!planets.some((planet) => planet.id === originPlanetId) ||
         !planets.some((planet) => planet.id === destinationPlanetId) ||
         originPlanetId === destinationPlanetId)
         invalid(path, 'маршрут перелёта содержит неизвестную планету');
+      const startedAt = number(field(flight, 'startedAt', path), `${path}.startedAt`, 0, gameTime);
+      const arrivesAt = number(field(flight, 'arrivesAt', path), `${path}.arrivesAt`, startedAt);
+      if (arrivesAt <= startedAt) invalid(`${path}.arrivesAt`, 'время прибытия должно быть позже старта');
+      if (mission === 'trade') {
+        if (type !== SpaceshipType.Cargo)
+          invalid(`${path}.type`, 'торговый перелёт должен использовать грузовой корабль');
+        if (!colonies.some((colony) => colony.planetId === originPlanetId) ||
+          !colonies.some((colony) => colony.planetId === destinationPlanetId))
+          invalid(path, 'маршрут торгового перелёта не связан с двумя колониями');
+        if (Object.hasOwn(flight, 'recalling') || Object.hasOwn(flight, 'recallStartedAt') ||
+          Object.hasOwn(flight, 'recallStartProgress'))
+          invalid(path, 'торговый перелёт не поддерживает отзыв');
+        const cargoPath = `${path}.cargo`;
+        const cargoValue = record(field(flight, 'cargo', cargoPath), cargoPath);
+        const cargo = {
+          minerals: number(field(cargoValue, 'minerals', cargoPath), `${cargoPath}.minerals`),
+          gas: number(field(cargoValue, 'gas', cargoPath), `${cargoPath}.gas`),
+          water: number(field(cargoValue, 'water', cargoPath), `${cargoPath}.water`),
+          food: number(field(cargoValue, 'food', cargoPath), `${cargoPath}.food`),
+        };
+        if (!validTradeCargo(cargo)) invalid(cargoPath, 'ресурсы должны быть неотрицательными допустимыми числами');
+        if (cargoSpace(cargo) <= 0) invalid(cargoPath, 'груз не должен быть пустым');
+        const capacity = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].cargoCapacity;
+        if (capacity === undefined || cargoSpace(cargo) > capacity)
+          invalid(cargoPath, `груз превышает грузоподъёмность ${capacity ?? 0}`);
+        return {
+          id, type, mission: 'trade' as const, originPlanetId, destinationPlanetId,
+          startedAt, arrivesAt, cargo,
+        };
+      }
+      if (type !== SpaceshipType.Colony)
+        invalid(`${path}.type`, 'колонизационный перелёт должен использовать корабль-колонизатор');
       if (!colonies.some((colony) =>
         colony.planetId === originPlanetId || colony.planetId === destinationPlanetId,
       ))
         invalid(path, 'маршрут перелёта не связан с колонией');
-      const startedAt = number(field(flight, 'startedAt', path), `${path}.startedAt`, 0, gameTime);
-      const arrivesAt = number(field(flight, 'arrivesAt', path), `${path}.arrivesAt`, startedAt);
-      if (arrivesAt <= startedAt) invalid(`${path}.arrivesAt`, 'время прибытия должно быть позже старта');
       const recalling = boolean(field(flight, 'recalling', path), `${path}.recalling`);
       const hasRecallStartedAt = Object.hasOwn(flight, 'recallStartedAt');
       const hasRecallStartProgress = Object.hasOwn(flight, 'recallStartProgress');
@@ -575,6 +606,7 @@ export function readGameSave(input: unknown): GameSave {
     case 6:
     case 7:
     case 8:
+    case 9:
     case GAME_SAVE_VERSION:
       return readSnapshot(value, version);
     default:

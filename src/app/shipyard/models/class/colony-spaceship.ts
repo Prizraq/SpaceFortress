@@ -1,4 +1,4 @@
-import { SpaceshipType } from '../interface/spaceship-type';
+import { SpaceshipType } from '../enum/spaceship-type';
 import type { Spaceship } from '../interface/spaceship';
 
 export class ColonySpaceship implements Spaceship {

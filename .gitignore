@@ -1,2 +1,6 @@
 **/node_modules
 **/dist/*
+/.angular/*
+/Buildings/
+/Spaceships/
+.DS_Store

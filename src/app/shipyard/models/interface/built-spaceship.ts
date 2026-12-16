@@ -1,4 +1,4 @@
-import type { SpaceshipType } from './spaceship-type';
+import type { SpaceshipType } from '../enum/spaceship-type';
 
 export interface BuiltSpaceship {
   readonly id: number;

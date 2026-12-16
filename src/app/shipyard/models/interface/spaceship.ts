@@ -1,5 +1,5 @@
 import type { SpaceshipCost } from './spaceship-cost';
-import type { SpaceshipType } from './spaceship-type';
+import type { SpaceshipType } from '../enum/spaceship-type';
 
 export interface Spaceship {
   readonly type: SpaceshipType;
@@ -9,4 +9,5 @@ export interface Spaceship {
   readonly buildTime: number;
   readonly cost: SpaceshipCost;
   readonly launchCostGas: number;
+  readonly cargoCapacity?: number;
 }

@@ -3,7 +3,7 @@ import { GameSessionService } from '../../../game-session/services/game-session.
 import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
 import { formatDuration } from '../../../shared/helpers/format-duration';
 import { BUILDING_STATUS_LABELS } from '../../../planet/models/class/building-label-constants';
-import { SpaceshipType } from '../../models/interface/spaceship-type';
+import { SpaceshipType } from '../../models/enum/spaceship-type';
 import { ShipyardConstants } from '../../models/class/shipyard-constants';
 import { availableSpaceshipTypes, productionRate, startProblem } from '../../domain/shipyard-rules';
 import type { ShipyardFacility } from '../../domain/shipyard-rules';

@@ -1,7 +1,7 @@
 import { CargoSpaceship } from './cargo-spaceship';
 import { ColonySpaceship } from './colony-spaceship';
 import type { Spaceship } from '../interface/spaceship';
-import { SpaceshipType } from '../interface/spaceship-type';
+import { SpaceshipType } from '../enum/spaceship-type';
 import type { ResearchId } from '../../../research/models/interface/research-id';
 import { freezeSpaceshipState } from '../../helpers/shipyard-snapshot';
 

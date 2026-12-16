@@ -4,7 +4,7 @@ import { SolarSystemRendererService } from './solar-system-renderer.service';
 import { PlanetService } from '../../shared/services/planet.service';
 import { createPlanetPixels } from '../helpers/planet-texture';
 import { createSunPixels } from '../helpers/sun-texture';
-import { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
+import { SpaceshipType } from '../../shipyard/models/enum/spaceship-type';
 import type { SpaceshipFlight } from '../../shipyard/models/interface/spaceship-flight';
 
 const mocks = vi.hoisted(() => ({

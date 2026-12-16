@@ -21,7 +21,7 @@ import { GameSessionService } from './game-session.service';
 import { PlanetService } from '../../shared/services/planet.service';
 import { advanceResearch, assignLab, estimateSeconds, laboratories, researchRate } from '../../research/domain/research-rules';
 import { EMPTY_RESEARCH } from '../../research/models/class/research-constants';
-import { SpaceshipType } from '../../shipyard/models/interface/spaceship-type';
+import { SpaceshipType } from '../../shipyard/models/enum/spaceship-type';
 import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constants';
 import { refundFor } from '../../shipyard/domain/shipyard-rules';
 
@@ -114,6 +114,49 @@ describe('GameSessionService and simulation', () => {
       },
     };
   };
+  const tradeSave = (): GameSave => {
+    const [destination, origin] = planets();
+    const source = completedShipyardSave();
+    const originSave = {
+      ...source.colonies[0],
+      planetId: origin.id,
+      stocks: { minerals: 240, water: 160, food: 100, gas: 120, population: 20 },
+      buildings: [
+        ...source.colonies[0].buildings,
+        {
+          id: 20,
+          type: BuildingType.Spaceport,
+          tile: 20,
+          startedAt: 4000,
+          completesAt: 12000,
+          completed: true,
+          enabled: true,
+          workerPriority: WorkerPriority.Normal,
+          disabledByFinance: false,
+        },
+      ],
+    };
+    const destinationSave = {
+      ...originSave,
+      planetId: destination.id,
+      stocks: { minerals: 20, water: 20, food: 20, gas: 20, population: 10 },
+      buildings: originSave.buildings.map((building) => ({
+        ...building,
+        id: building.id + 100,
+      })),
+    };
+    return {
+      ...source,
+      colonies: [originSave, destinationSave],
+      nextBuildingId: 121,
+      spaceships: {
+        nextId: 2,
+        ships: [{ id: 1, type: SpaceshipType.Cargo, colonyId: origin.id, builtAt: 0 }],
+        projects: [],
+        flights: [],
+      },
+    };
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -160,7 +203,7 @@ describe('GameSessionService and simulation', () => {
     service.restoreSave(JSON.stringify(legacy));
     service.setSystemPaused(false);
     expect(service.createSave(date)).toMatchObject({
-      version: 9, credits: 150, creditRemainder: 0, gameTime: 7000, lastProductionTick: 6000,
+      version: 10, credits: 150, creditRemainder: 0, gameTime: 7000, lastProductionTick: 6000,
     });
     expect(service.build(planet, BuildingType.Power, 1)).toBeNull();
     expect(service.credits()).toBe(50);
@@ -253,6 +296,77 @@ describe('GameSessionService and simulation', () => {
     };
     service.restoreSave(unlocked);
     expect(service.buildProblem(planet, BuildingType.Spaceport)).not.toBe(BuildError.TechnologyRequired);
+  });
+
+  it('starts a mixed cargo trade, deducts cargo and launch gas, and removes the ship', () => {
+    const [destination, origin] = planets();
+    service.restoreSave(tradeSave());
+    const cargo = { minerals: 20, gas: 10, water: 40, food: 40 };
+    expect(service.tradeProblem(origin.id, destination.id, cargo)).toBeNull();
+    expect(service.startTrade(origin.id, destination.id, cargo)).toBeNull();
+    expect(service.colonies()[origin.id].stocks).toMatchObject({
+      minerals: 220,
+      gas: 80,
+      water: 120,
+      food: 60,
+    });
+    expect(service.spaceships().ships).toHaveLength(0);
+    expect(service.spaceships().flights?.[0]).toMatchObject({
+      id: 1,
+      type: SpaceshipType.Cargo,
+      mission: 'trade',
+      originPlanetId: origin.id,
+      destinationPlanetId: destination.id,
+      cargo,
+    });
+  });
+
+  it('rejects trade for missing ships, ports, resources, gas, capacity, empty and invalid cargo', () => {
+    const [destination, origin] = planets();
+    service.restoreSave(tradeSave());
+    expect(service.tradeProblem(origin.id, destination.id, { minerals: 0, gas: 0, water: 0, food: 0 }))
+      .toContain('пустой');
+    expect(service.tradeProblem(origin.id, destination.id, { minerals: 121, gas: 0, water: 0, food: 0 }))
+      .toContain('грузоподъёмность');
+    expect(service.tradeProblem(origin.id, destination.id, { minerals: 241, gas: 0, water: 0, food: 0 }))
+      .toContain('недостаточно');
+    expect(service.tradeProblem(origin.id, destination.id, { minerals: 0, gas: 120, water: 0, food: 0 }))
+      .toContain('газа');
+    expect(service.tradeProblem(origin.id, origin.id, { minerals: 1, gas: 0, water: 0, food: 0 }))
+      .toContain('различаться');
+    const noShip = tradeSave();
+    service.restoreSave({
+      ...noShip,
+      spaceships: { ...noShip.spaceships, ships: [] },
+    });
+    expect(service.tradeProblem(origin.id, destination.id, { minerals: 1, gas: 0, water: 0, food: 0 }))
+      .toContain('грузовой корабль');
+  });
+
+  it('delivers trade cargo once and returns the ship to the destination', () => {
+    const [destination, origin] = planets();
+    service.restoreSave(tradeSave());
+    const cargo = { minerals: 20, gas: 10, water: 40, food: 40 };
+    expect(service.startTrade(origin.id, destination.id, cargo)).toBeNull();
+    const flight = service.spaceships().flights?.[0];
+    if (!flight) throw new Error('Expected trade flight.');
+    const savedBeforeArrival = service.createSave(new Date('2030-01-01T00:00:00.000Z'));
+    service.restoreSave(savedBeforeArrival);
+    vi.advanceTimersByTime(flight.arrivesAt - service.clock());
+    service.tick();
+    expect(service.colonies()[destination.id].stocks.minerals).toBeGreaterThanOrEqual(40);
+    expect(service.colonies()[destination.id].stocks.gas).toBeGreaterThanOrEqual(30);
+    expect(service.spaceships().ships).toContainEqual({
+      id: 1,
+      type: SpaceshipType.Cargo,
+      colonyId: destination.id,
+      builtAt: flight.arrivesAt,
+    });
+    expect(service.spaceships().flights ?? []).toHaveLength(0);
+    vi.advanceTimersByTime(10000);
+    service.tick();
+    expect(service.colonies()[destination.id].stocks.minerals).toBeGreaterThanOrEqual(40);
+    expect(service.colonies()[destination.id].stocks.gas).toBeGreaterThanOrEqual(30);
   });
 
   it('rejects a second active colonization flight to the same destination', () => {
@@ -380,6 +494,7 @@ describe('GameSessionService and simulation', () => {
     expect(progressAtRecall).toBeLessThan(0.5);
     expect(service.recallFlight(flight.id)).toBeNull();
     const recalled = service.spaceships().flights![0];
+    if (recalled.mission !== 'colonize') throw new Error('Expected a colonization flight.');
     expect(recalled.recalling).toBe(true);
     expect(recalled.originPlanetId).toBe(flight.originPlanetId);
     expect(recalled.destinationPlanetId).toBe(flight.destinationPlanetId);
@@ -402,6 +517,7 @@ describe('GameSessionService and simulation', () => {
     expect(service.recallFlight(outbound.id)).toContain('уже отозван');
     const recalled = service.spaceships().flights?.[0];
     if (!recalled) throw new Error('Expected a recalled flight.');
+    if (recalled.mission !== 'colonize') throw new Error('Expected a colonization flight.');
     expect(recalled.recallStartProgress).toBeGreaterThan(0);
     expect(recalled.recallStartProgress).toBeLessThan(0.1);
 
@@ -879,7 +995,7 @@ describe('GameSessionService and simulation', () => {
     vi.advanceTimersByTime(savedTime - 4000);
     const saved = service.createSave(date);
     expect(saved).toMatchObject({
-      version: 9, credits: 11, creditRemainder: 33,
+      version: 10, credits: 11, creditRemainder: 33,
       lastProductionTick: 6000, gameTime: savedTime,
     });
     expect(saved).not.toHaveProperty('finances');
@@ -2435,7 +2551,7 @@ describe('GameSessionService and simulation', () => {
     const save = service.createSave(new Date('2030-01-02T03:04:05.000Z'));
 
     expect(save).toEqual({
-      version: 9,
+      version: 10,
       spaceships: { nextId: 1, ships: [], projects: [] },
       research: { completed: [], projects: [] },
       journal: [{

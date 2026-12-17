@@ -36,6 +36,7 @@ export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
   );
   readonly origins = computed(() => {
     const ships = this.game.spaceships().ships;
+    const assignedShips = new Set((this.game.spaceships().routes ?? []).map((route) => route.spaceshipId));
     return Object.values(this.game.colonies())
       .filter((colony) =>
         colony.planet.id !== this.destinationPlanetId() &&
@@ -46,7 +47,9 @@ export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
       .map((colony) => ({
         colony,
         ships: ships.filter((ship) =>
-          ship.type === SpaceshipType.Cargo && ship.colonyId === colony.planet.id,
+          ship.type === SpaceshipType.Cargo &&
+          ship.colonyId === colony.planet.id &&
+          !assignedShips.has(ship.id),
         ),
       }))
       .filter((origin) => origin.ships.length > 0);

@@ -6,4 +6,5 @@ export enum DemolitionError {
   Energy = 'energy',
   ResearchActive = 'research-active',
   ShipyardActive = 'shipyard-active',
+  TradeRouteActive = 'trade-route-active',
 }

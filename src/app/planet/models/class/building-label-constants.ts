@@ -27,6 +27,7 @@ export const DEMOLITION_ERROR_LABELS: Readonly<Record<DemolitionError, string>> 
   [DemolitionError.Energy]: 'Сначала освободите энергию или постройте другую энергостанцию',
   [DemolitionError.ResearchActive]: 'Сначала снимите лабораторию с исследования во вкладке «Исследование»',
   [DemolitionError.ShipyardActive]: 'Сначала отмените производство корабля на этой верфи',
+  [DemolitionError.TradeRouteActive]: 'Сначала удалите торговый маршрут, использующий этот космодром',
 };
 
 export const BUILD_ERROR_LABELS: Readonly<Record<BuildError, string>> = {

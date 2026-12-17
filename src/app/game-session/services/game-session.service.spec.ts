@@ -321,6 +321,88 @@ describe('GameSessionService and simulation', () => {
     });
   });
 
+  it('rejects a one-shot trade for a cargo ship assigned to a route', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      spaceships: {
+        ...source.spaceships,
+        nextRouteId: 2,
+        routes: [{
+          id: 1,
+          spaceshipId: 1,
+          originPlanetId: origin.id,
+          stops: [destination.id],
+          cargoByLeg: [{ minerals: 1, gas: 0, water: 0, food: 0 }],
+          cyclic: false,
+          paused: false,
+        }],
+      },
+    });
+    const cargo = { minerals: 10, gas: 0, water: 0, food: 0 };
+    const stocksBefore = { ...service.colonies()[origin.id].stocks };
+    const routesBefore = service.tradeRoutes();
+    expect(service.tradeProblem(origin.id, destination.id, cargo)).toContain('грузовой корабль');
+    expect(service.startTrade(origin.id, destination.id, cargo)).toContain('грузовой корабль');
+    expect(service.colonies()[origin.id].stocks).toEqual(stocksBefore);
+    expect(service.tradeRoutes()).toEqual(routesBefore);
+  });
+
+  it('uses a free cargo ship when another ship on the colony is assigned to a route', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      spaceships: {
+        ...source.spaceships,
+        nextId: 3,
+        nextRouteId: 2,
+        ships: [
+          ...source.spaceships.ships,
+          { id: 2, type: SpaceshipType.Cargo, colonyId: origin.id, builtAt: 0 },
+        ],
+        routes: [{
+          id: 1,
+          spaceshipId: 1,
+          originPlanetId: origin.id,
+          stops: [destination.id],
+          cargoByLeg: [{ minerals: 1, gas: 0, water: 0, food: 0 }],
+          cyclic: false,
+          paused: false,
+        }],
+      },
+    });
+    expect(service.startTrade(origin.id, destination.id, { minerals: 10, gas: 0, water: 0, food: 0 })).toBeNull();
+    expect(service.spaceships().flights?.[0]).toMatchObject({ id: 2, originPlanetId: origin.id });
+    expect(service.tradeRoutes()[0].spaceshipId).toBe(1);
+  });
+
+  it('makes a routed ship available for one-shot trade after route deletion', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      spaceships: {
+        ...source.spaceships,
+        nextRouteId: 2,
+        routes: [{
+          id: 1,
+          spaceshipId: 1,
+          originPlanetId: origin.id,
+          stops: [destination.id],
+          cargoByLeg: [{ minerals: 1, gas: 0, water: 0, food: 0 }],
+          cyclic: false,
+          paused: false,
+        }],
+      },
+    });
+    expect(service.startTrade(origin.id, destination.id, { minerals: 10, gas: 0, water: 0, food: 0 }))
+      .toContain('грузовой корабль');
+    expect(service.deleteTradeRoute(1)).toBeNull();
+    expect(service.tradeProblem(origin.id, destination.id, { minerals: 10, gas: 0, water: 0, food: 0 })).toBeNull();
+  });
+
   it('rejects trade for missing ships, ports, resources, gas, capacity, empty and invalid cargo', () => {
     const [destination, origin] = planets();
     service.restoreSave(tradeSave());
@@ -2204,6 +2286,119 @@ describe('GameSessionService and simulation', () => {
     expect(service.demolish(planet, id)).toBe(DemolitionError.BaseProtected);
     vi.advanceTimersByTime(4000);
     expect(service.demolish(planet, id)).toBe(DemolitionError.BaseProtected);
+  });
+
+  it('blocks demolition of a route origin when it is the only completed spaceport', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      spaceships: {
+        ...source.spaceships,
+        nextRouteId: 2,
+        routes: [{
+          id: 1,
+          spaceshipId: 1,
+          originPlanetId: origin.id,
+          stops: [destination.id],
+          cargoByLeg: [{ minerals: 1, gas: 0, water: 0, food: 0 }],
+          cyclic: false,
+          paused: false,
+        }],
+      },
+    });
+    expect(service.demolitionProblem(origin, 20)).toBe(DemolitionError.TradeRouteActive);
+    expect(service.demolish(origin, 20)).toBe(DemolitionError.TradeRouteActive);
+  });
+
+  it('blocks demolition of an intermediate route stop with only one completed spaceport', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      spaceships: {
+        ...source.spaceships,
+        nextRouteId: 2,
+        routes: [{
+          id: 1,
+          spaceshipId: 1,
+          originPlanetId: origin.id,
+          stops: [destination.id],
+          cargoByLeg: [{ minerals: 1, gas: 0, water: 0, food: 0 }],
+          cyclic: false,
+          paused: false,
+        }],
+      },
+    });
+    expect(service.demolitionProblem(destination, 120)).toBe(DemolitionError.TradeRouteActive);
+  });
+
+  it('allows demolition of one route spaceport when another completed spaceport remains', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      nextBuildingId: 122,
+      colonies: source.colonies.map((colony) => colony.planetId === origin.id
+        ? {
+          ...colony,
+          buildings: [
+            ...colony.buildings,
+            {
+              id: 21,
+              type: BuildingType.Spaceport,
+              tile: 21,
+              startedAt: 4000,
+              completesAt: 12000,
+              completed: true,
+              enabled: true,
+              workerPriority: WorkerPriority.Normal,
+              disabledByFinance: false,
+            },
+          ],
+        }
+        : colony),
+      spaceships: {
+        ...source.spaceships,
+        nextRouteId: 2,
+        routes: [{
+          id: 1,
+          spaceshipId: 1,
+          originPlanetId: origin.id,
+          stops: [destination.id],
+          cargoByLeg: [{ minerals: 1, gas: 0, water: 0, food: 0 }],
+          cyclic: false,
+          paused: false,
+        }],
+      },
+    });
+    expect(service.demolitionProblem(origin, 20)).toBeNull();
+  });
+
+  it('allows demolition of a spaceport in a colony unused by routes', () => {
+    const planet = planets()[2];
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      nextBuildingId: 322,
+      colonies: [
+        ...source.colonies,
+        {
+          ...source.colonies[0],
+          planetId: planet.id,
+          buildings: source.colonies[0].buildings.map((building) => ({
+            ...building,
+            id: building.id + 300,
+          })),
+        },
+      ],
+    });
+    const colony = service.colonies()[planet.id];
+    const spaceport = colony?.buildings.find((building) =>
+      building.type === BuildingType.Spaceport && building.completed,
+    );
+    if (!spaceport) throw new Error('Expected unused colony spaceport.');
+    expect(service.demolitionProblem(planet, spaceport.id)).toBeNull();
   });
 
   it('cancels construction, releases reserved energy without refunds, and allows rebuilding', () => {

@@ -383,11 +383,21 @@ export class GameSessionService {
 
   demolitionProblem(planet: Planet, buildingId: number): DemolitionError | null {
     if (this.paused()) return DemolitionError.Paused;
-    if (this.colonies()[planet.id]?.buildings.some((building) => building.id === buildingId) &&
+    const colony = this.colonies()[planet.id];
+    if (colony?.buildings.some((building) => building.id === buildingId) &&
       ResearchRules.assignedProject(this.research(), buildingId)) return DemolitionError.ResearchActive;
     if (this.spaceships().projects.some((project) => project.shipyardId === buildingId))
       return DemolitionError.ShipyardActive;
-    return DemolitionRules.demolitionProblem(this.colonies()[planet.id], buildingId);
+    const building = colony?.buildings.find((placed) => placed.id === buildingId);
+    if (building?.completed && building.type === BuildingType.Spaceport &&
+      TradeRouteRules.routeUsesColony(this.spaceships(), planet.id) &&
+      !colony.buildings.some((placed) =>
+        placed.id !== buildingId &&
+        placed.completed &&
+        placed.type === BuildingType.Spaceport,
+      ))
+      return DemolitionError.TradeRouteActive;
+    return DemolitionRules.demolitionProblem(colony, buildingId);
   }
 
   toggleBuilding(planet: Planet, buildingId: number): BuildingOperationError | null {
@@ -763,9 +773,7 @@ export class GameSessionService {
     const destination = state.colonies[destinationPlanetId];
     if (!origin) return 'Колония отправления не найдена.';
     if (!destination) return 'Колония назначения не найдена.';
-    const ship = state.spaceships.ships.find((item) =>
-      item.type === SpaceshipTypeValue.Cargo && item.colonyId === originPlanetId,
-    );
+    const ship = TradeRouteRules.freeCargoShips(state.spaceships, originPlanetId)[0];
     if (!ship) return 'Доступный грузовой корабль на колонии отправления отсутствует.';
     if (!origin.buildings.some((building) =>
       building.type === BuildingType.Spaceport && building.completed,
@@ -798,9 +806,7 @@ export class GameSessionService {
     const problem = this.tradeProblem(originPlanetId, destinationPlanetId, cargo);
     if (problem) return problem;
     const state = this.sessionState();
-    const ship = state.spaceships.ships.find((item) =>
-      item.type === SpaceshipTypeValue.Cargo && item.colonyId === originPlanetId,
-    );
+    const ship = TradeRouteRules.freeCargoShips(state.spaceships, originPlanetId)[0];
     const origin = state.colonies[originPlanetId];
     if (!ship || !origin) return 'Колония отправления или корабль не найдены.';
     const destination = state.planets.find((planet) => planet.id === destinationPlanetId);

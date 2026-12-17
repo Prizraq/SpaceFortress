@@ -33,6 +33,21 @@ export function routeLegCount(route: Pick<TradeRoute, 'stops' | 'cyclic'>): numb
   return route.stops.length + (route.cyclic ? 1 : 0);
 }
 
+export function freeCargoShips(state: SpaceshipState, colonyId: string) {
+  const assigned = new Set((state.routes ?? []).map((route) => route.spaceshipId));
+  return state.ships.filter((ship) =>
+    ship.type === SpaceshipType.Cargo &&
+    ship.colonyId === colonyId &&
+    !assigned.has(ship.id),
+  );
+}
+
+export function routeUsesColony(state: SpaceshipState, colonyId: string): boolean {
+  return (state.routes ?? []).some((route) =>
+    route.originPlanetId === colonyId || route.stops.includes(colonyId),
+  );
+}
+
 export function validateTradeRoute(
   state: SpaceshipState,
   originPlanetId: string,

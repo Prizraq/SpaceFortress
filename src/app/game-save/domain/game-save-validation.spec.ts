@@ -9,10 +9,10 @@ import * as GameSaveValidation from './game-save-validation';
 
 function validSave() {
   return {
-    version: 10,
+    version: 11,
     journal: [],
     research: { completed: [], projects: [] },
-    spaceships: { nextId: 1, ships: [], projects: [] },
+    spaceships: { nextId: 1, ships: [], projects: [], routes: [], nextRouteId: 1 },
     savedAt: '2030-01-01T00:00:00.000Z',
     gameTime: 101000,
     lastProductionTick: 100000,
@@ -62,6 +62,71 @@ function validSave() {
 type Fixture = ReturnType<typeof validSave>;
 
 describe('game save validation', () => {
+  it('reads and rejects invalid trade routes', () => {
+    const source = validSave();
+    const planet = new PlanetService().getPlanets().find((item) => item.id === source.colonies[0].planetId)!;
+    const destination = new PlanetService().getPlanets().find((item) => item.id !== planet.id)!;
+    const withStops = {
+      ...source,
+      nextBuildingId: 203,
+      colonies: [
+        ...source.colonies,
+        {
+          ...source.colonies[0],
+          planetId: destination.id,
+          deposits: { minerals: 100, gas: 100 },
+          buildings: source.colonies[0].buildings.map((building) => ({
+            ...building,
+            id: building.id + 100,
+          })),
+        },
+      ],
+      spaceships: {
+        nextId: 2,
+        nextRouteId: 2,
+        ships: [{ id: 1, type: 'cargo', colonyId: planet.id, builtAt: 0 }],
+        projects: [],
+        flights: [],
+        routes: [{
+          id: 1,
+          spaceshipId: 1,
+          originPlanetId: planet.id,
+          stops: [destination.id],
+          cargoByLeg: [{ minerals: 10, gas: 5, water: 20, food: 20 }],
+          cyclic: false,
+          paused: false,
+        }],
+      },
+    };
+    withStops.colonies[0].buildings.push({
+      id: 201,
+      type: BuildingType.Spaceport,
+      tile: 20,
+      startedAt: 4000,
+      completesAt: 100000,
+      completed: true,
+      enabled: true,
+      workerPriority: WorkerPriority.Normal,
+      disabledByFinance: false,
+    });
+    withStops.colonies[1].buildings.push({
+      id: 202,
+      type: BuildingType.Spaceport,
+      tile: 21,
+      startedAt: 4000,
+      completesAt: 100000,
+      completed: true,
+      enabled: true,
+      workerPriority: WorkerPriority.Normal,
+      disabledByFinance: false,
+    });
+    expect(GameSaveValidation.readGameSave(withStops).spaceships.routes).toHaveLength(1);
+    const duplicate = structuredClone(withStops);
+    duplicate.spaceships.routes.push({ ...duplicate.spaceships.routes[0], id: 2 });
+    duplicate.spaceships.nextRouteId = 3;
+    expect(() => GameSaveValidation.readGameSave(duplicate)).toThrow('несколько маршрутов');
+  });
+
   it('reads and preserves a trade flight without applying its cargo twice', () => {
     const source = validSave();
     const planets = new PlanetService().getPlanets();

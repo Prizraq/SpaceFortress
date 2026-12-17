@@ -39,6 +39,8 @@ import { SpaceshipType as SpaceshipTypeValue } from '../../shipyard/models/enum/
 import type { SessionState } from '../models/interface/session-state';
 import type { TradeCargo } from '../../shipyard/models/interface/trade-cargo';
 import { cargoSpace, validTradeCargo } from '../../shipyard/domain/trade-cargo';
+import * as TradeRouteRules from '../../shipyard/domain/trade-route-rules';
+import type { TradeRoute } from '../../shipyard/models/interface/trade-route';
 
 @Injectable({ providedIn: 'root' })
 export class GameSessionService {
@@ -66,6 +68,10 @@ export class GameSessionService {
   readonly laboratories = computed(() => ResearchRules.laboratories(Object.values(this.colonies())));
   readonly spaceships = computed(() => this.sessionState().spaceships);
   readonly shipyards = computed(() => ShipyardRules.shipyards(Object.values(this.colonies())));
+  readonly tradeRoutes = computed(() => this.sessionState().spaceships.routes ?? []);
+  readonly availableRouteStarts = computed(() =>
+    TradeRouteRules.availableRouteStartColonies(this.spaceships(), Object.values(this.colonies())),
+  );
   readonly clock = computed(() => this.sessionState().gameTime);
   readonly manualPaused = computed(() => this.sessionState().manualPaused);
   readonly tabHidden = this.hiddenState.asReadonly();
@@ -612,6 +618,138 @@ export class GameSessionService {
       spaceships: freezeSpaceshipState({ ...flight, flights }),
     });
     return null;
+  }
+
+  createTradeRoute(
+    originPlanetId: string,
+    spaceshipId: number,
+    stops: readonly string[],
+    cargoByLeg: readonly TradeCargo[],
+    cyclic: boolean,
+  ): string | null {
+    this.tick();
+    if (this.paused()) return 'Игра на пауза.';
+    const state = this.sessionState();
+    const problem = TradeRouteRules.validateTradeRoute(
+      state.spaceships,
+      originPlanetId,
+      spaceshipId,
+      stops,
+      cargoByLeg,
+      cyclic,
+      Object.values(state.colonies),
+    );
+    if (problem) return problem;
+    const nextRouteId = state.spaceships.nextRouteId ?? 1;
+    if (!Number.isSafeInteger(nextRouteId + 1))
+      return 'Исчерпан безопасный диапазон идентификаторов маршрутов.';
+    const route: TradeRoute = Object.freeze({
+      id: nextRouteId,
+      spaceshipId,
+      originPlanetId,
+      stops: Object.freeze([...stops]),
+      cargoByLeg: Object.freeze(cargoByLeg.map((cargo) => Object.freeze({ ...cargo }))),
+      cyclic,
+      paused: false,
+    });
+    this.sessionState.set({
+      ...state,
+      spaceships: freezeSpaceshipState({
+        ...state.spaceships,
+        routes: Object.freeze([...(state.spaceships.routes ?? []), route]),
+        nextRouteId: nextRouteId + 1,
+      }),
+    });
+    return null;
+  }
+
+  editTradeRoute(
+    routeId: number,
+    stops: readonly string[],
+    cargoByLeg: readonly TradeCargo[],
+    cyclic: boolean,
+  ): string | null {
+    this.tick();
+    if (this.paused()) return 'Игра на пауза.';
+    const state = this.sessionState();
+    const route = (state.spaceships.routes ?? []).find((item) => item.id === routeId);
+    if (!route) return 'Торговый маршрут больше не найден.';
+    const problem = TradeRouteRules.validateTradeRoute(
+      state.spaceships,
+      route.originPlanetId,
+      route.spaceshipId,
+      stops,
+      cargoByLeg,
+      cyclic,
+      Object.values(state.colonies),
+      routeId,
+    );
+    if (problem) return problem;
+    const updated: TradeRoute = Object.freeze({
+      ...route,
+      stops: Object.freeze([...stops]),
+      cargoByLeg: Object.freeze(cargoByLeg.map((cargo) => Object.freeze({ ...cargo }))),
+      cyclic,
+    });
+    this.sessionState.set({
+      ...state,
+      spaceships: freezeSpaceshipState({
+        ...state.spaceships,
+        routes: Object.freeze((state.spaceships.routes ?? []).map((item) =>
+          item.id === routeId ? updated : item,
+        )),
+      }),
+    });
+    return null;
+  }
+
+  setTradeRoutePaused(routeId: number, paused: boolean): string | null {
+    this.tick();
+    const state = this.sessionState();
+    if (!this.tradeRoutes().some((route) => route.id === routeId))
+      return 'Торговый маршрут больше не найден.';
+    this.sessionState.set({
+      ...state,
+      spaceships: freezeSpaceshipState({
+        ...state.spaceships,
+        routes: Object.freeze((state.spaceships.routes ?? []).map((route) =>
+          route.id === routeId ? Object.freeze({ ...route, paused }) : route,
+        )),
+      }),
+    });
+    return null;
+  }
+
+  toggleTradeRoutePaused(routeId: number): string | null {
+    const route = this.tradeRoutes().find((item) => item.id === routeId);
+    return route ? this.setTradeRoutePaused(routeId, !route.paused) : 'Торговый маршрут больше не найден.';
+  }
+
+  pauseTradeRoute(routeId: number): string | null {
+    return this.setTradeRoutePaused(routeId, true);
+  }
+
+  resumeTradeRoute(routeId: number): string | null {
+    return this.setTradeRoutePaused(routeId, false);
+  }
+
+  deleteTradeRoute(routeId: number): string | null {
+    this.tick();
+    const state = this.sessionState();
+    if (!this.tradeRoutes().some((route) => route.id === routeId))
+      return 'Торговый маршрут больше не найден.';
+    this.sessionState.set({
+      ...state,
+      spaceships: freezeSpaceshipState({
+        ...state.spaceships,
+        routes: Object.freeze((state.spaceships.routes ?? []).filter((route) => route.id !== routeId)),
+      }),
+    });
+    return null;
+  }
+
+  removeTradeRoute(routeId: number): string | null {
+    return this.deleteTradeRoute(routeId);
   }
 
   tradeProblem(originPlanetId: string, destinationPlanetId: string, cargo: TradeCargo): string | null {

@@ -1,0 +1,71 @@
+import { BuildingType } from '../../planet/models/enum/building-type';
+import type { Colony } from '../../planet/models/interface/colony';
+import { SpaceshipType } from '../models/enum/spaceship-type';
+import type { SpaceshipState } from '../models/interface/spaceship-state';
+import type { TradeCargo } from '../models/interface/trade-cargo';
+import type { TradeRoute } from '../models/interface/trade-route';
+import { cargoSpace, validTradeCargo } from './trade-cargo';
+import { ShipyardConstants } from '../models/class/shipyard-constants';
+
+export function completedSpaceportColonies(colonies: readonly Colony[]): Colony[] {
+  return colonies.filter((colony) => colony.buildings.some((building) =>
+    building.type === BuildingType.Spaceport && building.completed,
+  ));
+}
+
+export function availableRouteStartColonies(
+  state: SpaceshipState,
+  colonies: readonly Colony[],
+): { colony: Colony; ships: readonly (SpaceshipState['ships'][number])[] }[] {
+  const occupiedShips = new Set((state.routes ?? []).map((route) => route.spaceshipId));
+  for (const flight of state.flights ?? []) occupiedShips.add(flight.id);
+  return completedSpaceportColonies(colonies).map((colony) => ({
+    colony,
+    ships: state.ships.filter((ship) =>
+      ship.type === SpaceshipType.Cargo &&
+      ship.colonyId === colony.planet.id &&
+      !occupiedShips.has(ship.id),
+    ),
+  })).filter((item) => item.ships.length > 0);
+}
+
+export function routeLegCount(route: Pick<TradeRoute, 'stops' | 'cyclic'>): number {
+  return route.stops.length + (route.cyclic ? 1 : 0);
+}
+
+export function validateTradeRoute(
+  state: SpaceshipState,
+  originPlanetId: string,
+  spaceshipId: number,
+  stops: readonly string[],
+  cargoByLeg: readonly TradeCargo[],
+  cyclic: boolean,
+  colonies: readonly Colony[],
+  editingRouteId?: number,
+): string | null {
+  if (!originPlanetId) return 'Выберите начальную колонию.';
+  if (!stops.length) return 'Добавьте хотя бы одну остановку.';
+  if (stops.includes(originPlanetId)) return 'Начальная колония не должна повторяться в остановках.';
+  if (new Set(stops).size !== stops.length) return 'Остановка не должна повторяться в маршруте.';
+  const availableColonies = new Map(completedSpaceportColonies(colonies).map((colony) => [colony.planet.id, colony]));
+  if (!availableColonies.has(originPlanetId)) return 'Начальная колония не имеет завершённого космодрома.';
+  if (stops.some((stop) => !availableColonies.has(stop))) return 'Каждая остановка должна иметь завершённый космодром.';
+  const ship = state.ships.find((item) => item.id === spaceshipId);
+  if (!ship || ship.type !== SpaceshipType.Cargo) return 'Выберите грузовой корабль.';
+  if (ship.colonyId !== originPlanetId) return 'Корабль должен находиться в начальной колонии.';
+  const occupiedByOther = (state.routes ?? []).some((route) =>
+    route.spaceshipId === spaceshipId && route.id !== editingRouteId,
+  );
+  if (occupiedByOther) return 'Этот грузовой корабль уже назначен на другой маршрут.';
+  if ((state.flights ?? []).some((flight) => flight.id === spaceshipId))
+    return 'Корабль занят другим игровым перелётом.';
+  const expectedLegs = stops.length + (cyclic ? 1 : 0);
+  if (cargoByLeg.length !== expectedLegs) return 'Для каждого участка маршрута должен быть настроен груз.';
+  const capacity = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].cargoCapacity;
+  if (capacity === undefined) return 'У грузового корабля не задана грузоподъёмность.';
+  for (const cargo of cargoByLeg) {
+    if (!validTradeCargo(cargo)) return 'Груз может содержать только неотрицательные значения.';
+    if (cargoSpace(cargo) > capacity) return `Груз участка превышает грузоподъёмность: ${capacity}.`;
+  }
+  return null;
+}

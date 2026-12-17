@@ -203,7 +203,7 @@ describe('GameSessionService and simulation', () => {
     service.restoreSave(JSON.stringify(legacy));
     service.setSystemPaused(false);
     expect(service.createSave(date)).toMatchObject({
-      version: 10, credits: 150, creditRemainder: 0, gameTime: 7000, lastProductionTick: 6000,
+      version: 11, credits: 150, creditRemainder: 0, gameTime: 7000, lastProductionTick: 6000,
     });
     expect(service.build(planet, BuildingType.Power, 1)).toBeNull();
     expect(service.credits()).toBe(50);
@@ -995,7 +995,7 @@ describe('GameSessionService and simulation', () => {
     vi.advanceTimersByTime(savedTime - 4000);
     const saved = service.createSave(date);
     expect(saved).toMatchObject({
-      version: 10, credits: 11, creditRemainder: 33,
+      version: 11, credits: 11, creditRemainder: 33,
       lastProductionTick: 6000, gameTime: savedTime,
     });
     expect(saved).not.toHaveProperty('finances');
@@ -2551,8 +2551,8 @@ describe('GameSessionService and simulation', () => {
     const save = service.createSave(new Date('2030-01-02T03:04:05.000Z'));
 
     expect(save).toEqual({
-      version: 10,
-      spaceships: { nextId: 1, ships: [], projects: [] },
+      version: 11,
+      spaceships: { nextId: 1, ships: [], projects: [], routes: [], nextRouteId: 1 },
       research: { completed: [], projects: [] },
       journal: [{
         gameTime: 4000, planetId: planet.id, kind: 'construction-completed',

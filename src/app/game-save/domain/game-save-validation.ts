@@ -24,6 +24,8 @@ import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constant
 import type { SpaceshipState } from '../../shipyard/models/interface/spaceship-state';
 import { SpaceshipType } from '../../shipyard/models/enum/spaceship-type';
 import { cargoSpace, validTradeCargo } from '../../shipyard/domain/trade-cargo';
+import type { TradeCargo } from '../../shipyard/models/interface/trade-cargo';
+import type { TradeRoute } from '../../shipyard/models/interface/trade-route';
 
 function invalid(path: string, reason: string): never {
   throw new Error(`Сохранение: ${path} — ${reason}.`);
@@ -379,6 +381,7 @@ function readSpaceshipState(
   colonies: readonly SavedColony[],
   planets: readonly SavedPlanet[],
   gameTime: number,
+  version: number,
 ): SpaceshipState {
   const value = record(input, 'spaceships');
   const ids = new Set<number>();
@@ -518,11 +521,89 @@ function readSpaceshipState(
   const nextId = integer(field(value, 'nextId', 'spaceships'), 'spaceships.nextId', 1);
   if ([...ids].some((id) => id >= nextId))
     invalid('spaceships.nextId', 'следующий идентификатор должен быть больше всех существующих');
+  const routeIds = new Set<number>();
+  const routeShips = new Set<number>();
+  const routes: TradeRoute[] = version < 11
+    ? []
+    : Array.from(Object.hasOwn(value, 'routes')
+      ? array(field(value, 'routes', 'spaceships'), 'spaceships.routes')
+      : [], (item, index) => {
+        const path = `spaceships.routes[${index}]`;
+        const route = record(item, path);
+        const id = integer(field(route, 'id', path), `${path}.id`, 1);
+        if (routeIds.has(id)) invalid(`${path}.id`, 'идентификатор маршрута повторяется');
+        routeIds.add(id);
+        const spaceshipId = integer(field(route, 'spaceshipId', path), `${path}.spaceshipId`, 1);
+        if (routeShips.has(spaceshipId)) invalid(`${path}.spaceshipId`, 'корабль назначен на несколько маршрутов');
+        routeShips.add(spaceshipId);
+        const ship = ships.find((candidate) => candidate.id === spaceshipId);
+        if (!ship || ship.type !== SpaceshipType.Cargo)
+          invalid(`${path}.spaceshipId`, 'маршрут назначен на отсутствующий или некорректный корабль');
+        const originPlanetId = identifier(field(route, 'originPlanetId', path), `${path}.originPlanetId`);
+        if (ship.colonyId !== originPlanetId)
+          invalid(`${path}.originPlanetId`, 'начальная колония не совпадает с местом корабля');
+        const stops = Array.from(
+          array(field(route, 'stops', path), `${path}.stops`),
+          (stop, stopIndex) => identifier(stop, `${path}.stops[${stopIndex}]`),
+        );
+        if (!stops.length) invalid(`${path}.stops`, 'маршрут требует хотя бы одну остановку');
+        if (stops.includes(originPlanetId)) invalid(`${path}.stops`, 'начальная колония не должна повторяться');
+        if (new Set(stops).size !== stops.length) invalid(`${path}.stops`, 'остановки маршрута не должны повторяться');
+        for (const planetId of [originPlanetId, ...stops]) {
+          const colony = colonies.find((candidate) => candidate.planetId === planetId);
+          if (!colony) invalid(path, 'маршрут содержит неизвестную колонию');
+          if (!colony.buildings.some((building) =>
+            building.type === BuildingType.Spaceport && building.completed,
+          )) invalid(path, 'у колонии маршрута нет завершённого космодрома');
+        }
+        const cyclic = boolean(field(route, 'cyclic', path), `${path}.cyclic`);
+        const paused = Object.hasOwn(route, 'paused')
+          ? boolean(field(route, 'paused', path), `${path}.paused`)
+          : false;
+        const cargoByLeg = Array.from(
+          array(field(route, 'cargoByLeg', path), `${path}.cargoByLeg`),
+          (cargoItem, cargoIndex) => {
+            const cargoPath = `${path}.cargoByLeg[${cargoIndex}]`;
+            const cargoValue = record(cargoItem, cargoPath);
+            const cargo: TradeCargo = {
+              minerals: number(field(cargoValue, 'minerals', cargoPath), `${cargoPath}.minerals`),
+              gas: number(field(cargoValue, 'gas', cargoPath), `${cargoPath}.gas`),
+              water: number(field(cargoValue, 'water', cargoPath), `${cargoPath}.water`),
+              food: number(field(cargoValue, 'food', cargoPath), `${cargoPath}.food`),
+            };
+            if (!validTradeCargo(cargo)) invalid(cargoPath, 'ресурсы должны быть неотрицательными');
+            const capacity = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].cargoCapacity;
+            if (capacity === undefined || cargoSpace(cargo) > capacity)
+              invalid(cargoPath, `груз превышает грузоподъёмность ${capacity ?? 0}`);
+            return cargo;
+          },
+        );
+        if (cargoByLeg.length !== stops.length + (cyclic ? 1 : 0))
+          invalid(`${path}.cargoByLeg`, 'количество участков не совпадает с маршрутом');
+        return { id, spaceshipId, originPlanetId, stops, cargoByLeg, cyclic, paused };
+      });
+  for (const route of routes) {
+    if ((flights as readonly unknown[]).some((flight) => {
+      const candidate = flight as { id: number };
+      return candidate.id === route.spaceshipId;
+    })) invalid('spaceships.routes', 'корабль занят игровым перелётом');
+  }
+  const nextRouteId = version < 11 ? 1 : integer(
+    Object.hasOwn(value, 'nextRouteId')
+      ? field(value, 'nextRouteId', 'spaceships')
+      : 1,
+    'spaceships.nextRouteId',
+    1,
+  );
+  for (const route of routes) if (route.id >= nextRouteId)
+    invalid('spaceships.nextRouteId', 'следующий идентификатор маршрута должен быть больше всех существующих');
   return {
     nextId,
     ships,
     projects,
     ...(Object.hasOwn(value, 'flights') ? { flights } : {}),
+    routes,
+    nextRouteId,
   };
 }
 
@@ -579,7 +660,7 @@ function readSnapshot(value: Record<string, unknown>, version: number): GameSave
     research: version < 8 ? EMPTY_RESEARCH : readResearch(field(value, 'research'), colonies, gameTime),
     spaceships: version < 9
       ? ShipyardConstants.EMPTY_SPACESHIP_STATE
-      : readSpaceshipState(field(value, 'spaceships'), colonies, planets, gameTime),
+      : readSpaceshipState(field(value, 'spaceships'), colonies, planets, gameTime, version),
     nextBuildingId,
     manualPaused: boolean(field(value, 'manualPaused'), 'manualPaused'),
   };
@@ -607,6 +688,7 @@ export function readGameSave(input: unknown): GameSave {
     case 7:
     case 8:
     case 9:
+    case 10:
     case GAME_SAVE_VERSION:
       return readSnapshot(value, version);
     default:

@@ -16,13 +16,14 @@ import { GameSessionService } from '../../services/game-session.service';
 import { FinancialSummaryComponent } from '../financial-summary/financial-summary.component';
 import { ResearchSummaryComponent } from '../../../research/components/research-summary/research-summary.component';
 import { ShipyardSummaryComponent } from '../../../shipyard/components/shipyard-summary/shipyard-summary.component';
+import { TradeRouteSummaryComponent } from '../../../shipyard/components/trade-route-summary/trade-route-summary.component';
 
 type Overview = ReturnType<typeof ColonyDiagnostics.inspectColony>;
 
 @Component({
   selector: 'app-colony-advisor',
   standalone: true,
-  imports: [FinancialSummaryComponent, ResearchSummaryComponent, ShipyardSummaryComponent],
+  imports: [FinancialSummaryComponent, ResearchSummaryComponent, ShipyardSummaryComponent, TradeRouteSummaryComponent],
   templateUrl: './colony-advisor.component.html',
   styleUrls: ['./colony-advisor.component.scss'],
   host: { '(document:keydown)': 'onKeydown($event)' },

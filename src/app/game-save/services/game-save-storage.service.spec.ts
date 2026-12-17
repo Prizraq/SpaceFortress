@@ -10,7 +10,7 @@ function snapshot(): GameSave {
     version: GAME_SAVE_VERSION,
     journal: [],
     research: { completed: [], projects: [] },
-    spaceships: { nextId: 1, ships: [], projects: [] },
+    spaceships: { nextId: 1, ships: [], projects: [], routes: [], nextRouteId: 1 },
     savedAt: '2030-01-01T00:00:00.000Z',
     gameTime: 1500,
     lastProductionTick: 0,

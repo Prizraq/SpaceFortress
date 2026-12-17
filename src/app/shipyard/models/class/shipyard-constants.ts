@@ -17,5 +17,7 @@ export class ShipyardConstants {
   static readonly SPACESHIP_TYPES: readonly SpaceshipType[] = [SpaceshipType.Cargo, SpaceshipType.Colony];
   static readonly NEIGHBOR_BONUS = 0.05;
   static readonly MAX_NEIGHBORS = 3;
-  static readonly EMPTY_SPACESHIP_STATE = freezeSpaceshipState({ nextId: 1, ships: [], projects: [], flights: [] });
+  static readonly EMPTY_SPACESHIP_STATE = freezeSpaceshipState({
+    nextId: 1, ships: [], projects: [], flights: [], routes: [], nextRouteId: 1,
+  });
 }

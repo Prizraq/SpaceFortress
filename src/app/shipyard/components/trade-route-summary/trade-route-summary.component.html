@@ -1,0 +1,37 @@
+<h2>Торговые маршруты</h2>
+@for (item of routes(); track item.route.id) {
+  <article [attr.data-trade-route]="item.route.id">
+    <header>
+      <h3>{{ item.shipName }}</h3>
+      <span [class.paused]="item.route.paused">{{ item.route.paused ? 'Приостановлен' : 'Активен' }}</span>
+    </header>
+    <dl>
+      <dt>Начальная колония</dt><dd>{{ item.origin }}</dd>
+      <dt>Остановки</dt><dd>{{ item.stops.join(' → ') }}</dd>
+      <dt>Тип</dt><dd>{{ item.route.cyclic ? 'Циклический' : 'Открытый' }}</dd>
+    </dl>
+    <div class="actions">
+      <button type="button" (click)="openEdit(item.route)">Изменить</button>
+      <button type="button" (click)="toggle(item.route)">
+        {{ item.route.paused ? 'Возобновить' : 'Приостановить' }}
+      </button>
+      <button type="button" class="danger" (click)="askDelete(item.route.id)">Удалить</button>
+    </div>
+  </article>
+} @empty {
+  <p>Торговых маршрутов пока нет.</p>
+}
+<button type="button" class="create" (click)="openCreate()">Создать маршрут</button>
+@if (dialogOpen()) {
+  <app-trade-route-dialog [route]="editing()" (closed)="dialogClosed()" />
+}
+
+<dialog #confirmation aria-labelledby="route-delete-title" (close)="pendingDelete.set(null)">
+  <h3 id="route-delete-title">Удалить торговый маршрут?</h3>
+  <p>Маршрут будет удалён, а корабль снова станет доступен для назначений.</p>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  <div class="confirm-actions">
+    <button type="button" autofocus (click)="closeConfirmation()">Назад</button>
+    <button type="button" class="danger" (click)="deleteRoute()">Удалить</button>
+  </div>
+</dialog>

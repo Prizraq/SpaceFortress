@@ -14,5 +14,11 @@ export function freezeSpaceshipState(state: SpaceshipState): SpaceshipState {
           : { ...flight }),
       )) }
       : {}),
+    routes: Object.freeze((state.routes ?? []).map((route) => Object.freeze({
+      ...route,
+      stops: Object.freeze([...route.stops]),
+      cargoByLeg: Object.freeze(route.cargoByLeg.map((cargo) => Object.freeze({ ...cargo }))),
+    }))),
+    nextRouteId: state.nextRouteId ?? 1,
   });
 }

@@ -478,7 +478,7 @@ describe('GameSaveService', () => {
     vi.advanceTimersByTime(3000);
     const exported = game.createSave(new Date());
     expect(exported).toMatchObject({
-      version: 10, credits: 11, creditRemainder: 33, gameTime: 13000, lastProductionTick: 12000,
+      version: 11, credits: 11, creditRemainder: 33, gameTime: 13000, lastProductionTick: 12000,
     });
     const create = vi.fn<(blob: Blob | MediaSource) => string>().mockReturnValue('blob:tax-save');
     vi.stubGlobal('URL', class extends URL {
@@ -533,7 +533,7 @@ describe('GameSaveService', () => {
     expect(saves.fileError()).toBeNull();
     expect(game.credits()).toBe(777);
     expect(storage.read()).toMatchObject({
-      version: 10, credits: 777, creditRemainder: 0, maintenanceShortfall: 0, gameTime: 0,
+      version: 11, credits: 777, creditRemainder: 0, maintenanceShortfall: 0, gameTime: 0,
     });
   });
 

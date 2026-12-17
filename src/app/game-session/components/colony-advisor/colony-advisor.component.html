@@ -117,5 +117,16 @@
         <p role="alert">Не удалось загрузить список кораблей. Перезагрузите страницу.</p>
       }
     </section>
+    <section id="colony-routes-panel" role="tabpanel" aria-labelledby="colony-routes-tab" tabindex="0" [hidden]="activeTab() !== 'routes'">
+      @defer (when activeTab() === 'routes') {
+        @if (activeTab() === 'routes') {
+          <app-trade-route-summary />
+        }
+      } @loading {
+        <p role="status">Загрузка торговых маршрутов…</p>
+      } @error {
+        <p role="alert">Не удалось загрузить торговые маршруты. Перезагрузите страницу.</p>
+      }
+    </section>
   </div>
 </div>

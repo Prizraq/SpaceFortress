@@ -1,0 +1,64 @@
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { GameSessionService } from '../../../game-session/services/game-session.service';
+import { ShipyardConstants } from '../../models/class/shipyard-constants';
+import type { TradeRoute } from '../../models/interface/trade-route';
+import { TradeRouteDialogComponent } from '../trade-route-dialog/trade-route-dialog.component';
+
+@Component({
+  selector: 'app-trade-route-summary',
+  standalone: true,
+  imports: [TradeRouteDialogComponent],
+  templateUrl: './trade-route-summary.component.html',
+  styleUrl: './trade-route-summary.component.scss',
+})
+export class TradeRouteSummaryComponent {
+  private readonly game = inject(GameSessionService);
+  private readonly confirmation = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
+  readonly dialogOpen = signal(false);
+  readonly editing = signal<TradeRoute | null>(null);
+  readonly pendingDelete = signal<number | null>(null);
+  readonly error = signal('');
+  readonly routes = computed(() => this.game.tradeRoutes().map((route) => ({
+    route,
+    shipName: `${ShipyardConstants.SPACESHIPS.cargo.name} #${route.spaceshipId}`,
+    origin: this.game.colonies()[route.originPlanetId]?.planet.name ?? route.originPlanetId,
+    stops: route.stops.map((id) => this.game.colonies()[id]?.planet.name ?? id),
+  })));
+
+  openCreate(): void {
+    this.editing.set(null);
+    this.dialogOpen.set(true);
+  }
+
+  openEdit(route: TradeRoute): void {
+    this.editing.set(route);
+    this.dialogOpen.set(true);
+  }
+
+  dialogClosed(): void {
+    this.dialogOpen.set(false);
+    this.editing.set(null);
+  }
+
+  toggle(route: TradeRoute): void {
+    this.error.set(this.game.toggleTradeRoutePaused(route.id) ?? '');
+  }
+
+  askDelete(routeId: number): void {
+    this.error.set('');
+    this.pendingDelete.set(routeId);
+    this.confirmation().nativeElement.showModal();
+  }
+
+  closeConfirmation(): void {
+    this.confirmation().nativeElement.close();
+  }
+
+  deleteRoute(): void {
+    const id = this.pendingDelete();
+    if (id === null) return;
+    const error = this.game.deleteTradeRoute(id);
+    if (error) this.error.set(error);
+    else this.closeConfirmation();
+  }
+}

@@ -695,6 +695,25 @@ describe('GameSessionService and simulation', () => {
     expect(service.colonies()[origin.id].stocks).toEqual(stocks);
   });
 
+  it('rejects manual route launch while the game is paused', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      colonies: source.colonies.map((colony) => colony.planetId === origin.id
+        ? { ...colony, stocks: { ...colony.stocks, minerals: 2 } }
+        : colony),
+    });
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 10, gas: 0, water: 0, food: 0 }], false)).toBeNull();
+    const route = service.tradeRoutes()[0];
+    const stocks = { ...service.colonies()[origin.id].stocks };
+    service.setManualPaused(true);
+    expect(service.manualLaunchTradeRoute(route.id)).toBe('Игра на паузе.');
+    expect(service.colonies()[origin.id].stocks).toEqual(stocks);
+    expect(service.spaceships().flights ?? []).toHaveLength(0);
+  });
+
   it('does not partially load or start a route when resources are insufficient', () => {
     const [destination, origin] = planets();
     const source = tradeSave();

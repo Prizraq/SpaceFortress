@@ -897,6 +897,7 @@ export class GameSessionService {
 
   manualLaunchTradeRoute(routeId: number): string | null {
     this.tick();
+    if (this.paused()) return 'Игра на паузе.';
     const state = this.sessionState();
     const route = (state.spaceships.routes ?? []).find((item) => item.id === routeId);
     if (!route) return 'Торговый маршрут больше не найден.';

@@ -48,6 +48,29 @@ export function routeUsesColony(state: SpaceshipState, colonyId: string): boolea
   );
 }
 
+export function nextRouteLeg(
+  route: TradeRoute,
+  colonyId: string,
+): { destinationPlanetId: string; cargoIndex: number } | null {
+  if (colonyId === route.originPlanetId) {
+    if (!route.stops.length) return null;
+    return { destinationPlanetId: route.stops[0], cargoIndex: 0 };
+  }
+  const stopIndex = route.stops.indexOf(colonyId);
+  if (stopIndex < 0) return null;
+  if (stopIndex + 1 < route.stops.length)
+    return {
+      destinationPlanetId: route.stops[stopIndex + 1],
+      cargoIndex: stopIndex + 1,
+    };
+  if (route.cyclic)
+    return {
+      destinationPlanetId: route.originPlanetId,
+      cargoIndex: route.stops.length,
+    };
+  return null;
+}
+
 export function validateTradeRoute(
   state: SpaceshipState,
   originPlanetId: string,

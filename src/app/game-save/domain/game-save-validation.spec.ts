@@ -121,6 +121,27 @@ describe('game save validation', () => {
       disabledByFinance: false,
     });
     expect(GameSaveValidation.readGameSave(withStops).spaceships.routes).toHaveLength(1);
+    const inFlight = {
+      ...withStops,
+      spaceships: {
+        nextId: 2,
+        nextRouteId: 2,
+        ships: [],
+        projects: [],
+        flights: [{
+          id: 1,
+          type: 'cargo',
+          mission: 'trade',
+          originPlanetId: planet.id,
+          destinationPlanetId: destination.id,
+          startedAt: 100000,
+          arrivesAt: 200000,
+          cargo: { minerals: 10, gas: 5, water: 20, food: 20 },
+        }],
+        routes: withStops.spaceships.routes,
+      },
+    };
+    expect(GameSaveValidation.readGameSave(inFlight).spaceships.routes).toHaveLength(1);
     const duplicate = structuredClone(withStops);
     duplicate.spaceships.routes.push({ ...duplicate.spaceships.routes[0], id: 2 });
     duplicate.spaceships.nextRouteId = 3;

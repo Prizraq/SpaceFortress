@@ -670,6 +670,7 @@ export class GameSessionService {
         nextRouteId: nextRouteId + 1,
       }),
     });
+    this.executeTradeRoutes();
     return null;
   }
 
@@ -710,11 +711,11 @@ export class GameSessionService {
         )),
       }),
     });
+    this.executeTradeRoutes();
     return null;
   }
 
   setTradeRoutePaused(routeId: number, paused: boolean): string | null {
-    this.tick();
     const state = this.sessionState();
     if (!this.tradeRoutes().some((route) => route.id === routeId))
       return 'Торговый маршрут больше не найден.';
@@ -727,6 +728,7 @@ export class GameSessionService {
         )),
       }),
     });
+    if (!paused) this.executeTradeRoutes();
     return null;
   }
 
@@ -744,7 +746,6 @@ export class GameSessionService {
   }
 
   deleteTradeRoute(routeId: number): string | null {
-    this.tick();
     const state = this.sessionState();
     if (!this.tradeRoutes().some((route) => route.id === routeId))
       return 'Торговый маршрут больше не найден.';
@@ -840,6 +841,98 @@ export class GameSessionService {
       }),
     });
     return null;
+  }
+
+  private executeTradeRoutes(): void {
+    const state = this.sessionState();
+    const progressed = this.advanceTradeRoutes(
+      { ...state, gameTime: state.gameTime },
+      state.colonies,
+      state.spaceships,
+    );
+    this.sessionState.set({
+      ...state,
+      colonies: progressed.colonies,
+      spaceships: progressed.spaceships,
+    });
+  }
+
+  private advanceTradeRoutes(
+    state: SessionState,
+    colonies: Readonly<Record<string, Colony>>,
+    spaceships: SessionState['spaceships'],
+  ): { colonies: Readonly<Record<string, Colony>>; spaceships: SessionState['spaceships'] } {
+    let nextColonies = { ...colonies };
+    const ships = [...spaceships.ships];
+    const flights = [...(spaceships.flights ?? [])];
+    const activeFlightIds = new Set(flights.map((flight) => flight.id));
+    let changed = false;
+
+    for (const route of spaceships.routes ?? []) {
+      if (route.paused || activeFlightIds.has(route.spaceshipId)) continue;
+      const shipIndex = ships.findIndex((ship) =>
+        ship.id === route.spaceshipId &&
+        ship.type === SpaceshipTypeValue.Cargo,
+      );
+      if (shipIndex < 0) continue;
+      const ship = ships[shipIndex];
+      const leg = TradeRouteRules.nextRouteLeg(route, ship.colonyId);
+      if (!leg) continue;
+      const cargo = route.cargoByLeg[leg.cargoIndex];
+      if (!cargo) continue;
+      const origin = nextColonies[ship.colonyId];
+      const destination = nextColonies[leg.destinationPlanetId] ??
+        state.planets.find((planet) => planet.id === leg.destinationPlanetId);
+      if (!origin || !destination) continue;
+      const definition = ShipyardConstants.SPACESHIPS[SpaceshipTypeValue.Cargo];
+      if (origin.stocks.minerals < cargo.minerals ||
+        origin.stocks.gas < cargo.gas + definition.launchCostGas ||
+        origin.stocks.water < cargo.water ||
+        origin.stocks.food < cargo.food)
+        continue;
+      const stocks = {
+        ...origin.stocks,
+        minerals: origin.stocks.minerals - cargo.minerals,
+        gas: origin.stocks.gas - cargo.gas - definition.launchCostGas,
+        water: origin.stocks.water - cargo.water,
+        food: origin.stocks.food - cargo.food,
+      };
+      nextColonies = {
+        ...nextColonies,
+        [ship.colonyId]: ColonySimulation.freezeColony({ ...origin, stocks }),
+      };
+      ships.splice(shipIndex, 1);
+      const originPlanet = nextColonies[ship.colonyId]?.planet ??
+        state.planets.find((planet) => planet.id === ship.colonyId);
+      const destinationPlanet = nextColonies[leg.destinationPlanetId]?.planet ??
+        state.planets.find((planet) => planet.id === leg.destinationPlanetId);
+      if (!originPlanet || !destinationPlanet) continue;
+      const distance = Math.abs(originPlanet.distanceFromSun - destinationPlanet.distanceFromSun);
+      const duration = 40000 + Math.round(distance * 13500);
+      const flight: TradeFlight = Object.freeze({
+        id: ship.id,
+        type: SpaceshipTypeValue.Cargo,
+        mission: 'trade',
+        originPlanetId: ship.colonyId,
+        destinationPlanetId: leg.destinationPlanetId,
+        startedAt: state.gameTime,
+        arrivesAt: state.gameTime + duration,
+        cargo: Object.freeze({ ...cargo }),
+      });
+      flights.push(flight);
+      activeFlightIds.add(ship.id);
+      changed = true;
+    }
+
+    if (!changed) return { colonies, spaceships };
+    return {
+      colonies: Object.freeze(nextColonies),
+      spaceships: freezeSpaceshipState({
+        ...spaceships,
+        ships: Object.freeze(ships),
+        flights: Object.freeze(flights),
+      }),
+    };
   }
 
   recallFlight(flightId: number): string | null {
@@ -1028,6 +1121,13 @@ export class GameSessionService {
     );
     colonies = progressed.colonies;
     spaceships = progressed.spaceships;
+    const routeProgressed = this.advanceTradeRoutes(
+      { ...state, gameTime: effectiveNow, colonies: progressed.colonies, spaceships: progressed.spaceships },
+      progressed.colonies,
+      progressed.spaceships,
+    );
+    colonies = routeProgressed.colonies;
+    spaceships = routeProgressed.spaceships;
     const nextBuildingId = progressed.nextBuildingId;
     journal = SessionJournal.advance(journal, colonies, effectiveNow);
     this.sessionState.set({

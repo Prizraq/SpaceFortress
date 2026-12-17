@@ -326,6 +326,9 @@ describe('GameSessionService and simulation', () => {
     const source = tradeSave();
     service.restoreSave({
       ...source,
+      colonies: source.colonies.map((colony) => colony.planetId === origin.id
+        ? { ...colony, stocks: { ...colony.stocks, minerals: 119 } }
+        : colony),
       spaceships: {
         ...source.spaceships,
         nextRouteId: 2,
@@ -334,7 +337,7 @@ describe('GameSessionService and simulation', () => {
           spaceshipId: 1,
           originPlanetId: origin.id,
           stops: [destination.id],
-          cargoByLeg: [{ minerals: 1, gas: 0, water: 0, food: 0 }],
+          cargoByLeg: [{ minerals: 120, gas: 0, water: 0, food: 0 }],
           cyclic: false,
           paused: false,
         }],
@@ -374,7 +377,8 @@ describe('GameSessionService and simulation', () => {
       },
     });
     expect(service.startTrade(origin.id, destination.id, { minerals: 10, gas: 0, water: 0, food: 0 })).toBeNull();
-    expect(service.spaceships().flights?.[0]).toMatchObject({ id: 2, originPlanetId: origin.id });
+    const freeShipFlight = service.spaceships().flights?.find((flight) => flight.id === 2);
+    expect(freeShipFlight).toMatchObject({ originPlanetId: origin.id });
     expect(service.tradeRoutes()[0].spaceshipId).toBe(1);
   });
 
@@ -397,10 +401,127 @@ describe('GameSessionService and simulation', () => {
         }],
       },
     });
-    expect(service.startTrade(origin.id, destination.id, { minerals: 10, gas: 0, water: 0, food: 0 }))
-      .toContain('грузовой корабль');
     expect(service.deleteTradeRoute(1)).toBeNull();
     expect(service.tradeProblem(origin.id, destination.id, { minerals: 10, gas: 0, water: 0, food: 0 })).toBeNull();
+  });
+
+  it('automatically starts an active route and deducts its first-leg cargo', () => {
+    const [destination, origin] = planets();
+    service.restoreSave(tradeSave());
+    const stocksBefore = { ...service.colonies()[origin.id].stocks };
+    const cargo = { minerals: 10, gas: 5, water: 10, food: 10 };
+    expect(service.createTradeRoute(origin.id, 1, [destination.id], [cargo], false)).toBeNull();
+    expect(service.spaceships().ships).toHaveLength(0);
+    expect(service.spaceships().flights?.[0]).toMatchObject({
+      id: 1,
+      mission: 'trade',
+      originPlanetId: origin.id,
+      destinationPlanetId: destination.id,
+      cargo,
+    });
+    expect(service.colonies()[origin.id].stocks).toMatchObject({
+      minerals: stocksBefore.minerals - 10,
+      gas: stocksBefore.gas - 5 - ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].launchCostGas,
+      water: stocksBefore.water - 10,
+      food: stocksBefore.food - 10,
+    });
+  });
+
+  it('credits arrival cargo and starts the next leg or stops for an open route', () => {
+    const [destination, origin] = planets();
+    service.restoreSave(tradeSave());
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 10, gas: 0, water: 0, food: 0 }], false)).toBeNull();
+    let flight = service.spaceships().flights?.[0];
+    if (!flight) throw new Error('Expected first route flight.');
+    vi.advanceTimersByTime(flight.arrivesAt - service.clock());
+    service.tick();
+    expect(service.colonies()[destination.id].stocks.minerals).toBe(30);
+    expect(service.spaceships().ships.some((ship) => ship.id === 1 && ship.colonyId === destination.id)).toBe(true);
+    expect(service.spaceships().flights ?? []).toHaveLength(0);
+  });
+
+  it('continues a cyclic route from the final stop back to the origin', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      colonies: source.colonies.map((colony) => colony.planetId === destination.id
+        ? { ...colony, stocks: { ...colony.stocks, gas: 120 } }
+        : colony),
+    });
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 5, gas: 0, water: 0, food: 0 }, { minerals: 6, gas: 0, water: 0, food: 0 }],
+      true)).toBeNull();
+    let flight = service.spaceships().flights?.[0];
+    if (!flight) throw new Error('Expected first cyclic flight.');
+    vi.advanceTimersByTime(flight.arrivesAt - service.clock());
+    service.tick();
+    flight = service.spaceships().flights?.[0];
+    if (!flight) throw new Error('Expected return leg.');
+    expect(flight.originPlanetId).toBe(destination.id);
+    expect(flight.destinationPlanetId).toBe(origin.id);
+  });
+
+  it('does not start a paused route and resumes it from the current colony', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      colonies: source.colonies.map((colony) => colony.planetId === destination.id
+        ? { ...colony, stocks: { ...colony.stocks, gas: 120 } }
+        : colony),
+    });
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 5, gas: 0, water: 0, food: 0 }, { minerals: 6, gas: 0, water: 0, food: 0 }],
+      true)).toBeNull();
+    const route = service.tradeRoutes()[0];
+    expect(service.pauseTradeRoute(route.id)).toBeNull();
+    expect(service.spaceships().flights?.length).toBe(1);
+    const flight = service.spaceships().flights?.[0];
+    if (!flight) throw new Error('Expected active flight.');
+    vi.advanceTimersByTime(flight.arrivesAt - service.clock());
+    service.tick();
+    expect(service.spaceships().ships.some((ship) => ship.id === 1 && ship.colonyId === destination.id)).toBe(true);
+    expect(service.spaceships().flights ?? []).toHaveLength(0);
+    expect(service.resumeTradeRoute(route.id)).toBeNull();
+    const resumed = service.spaceships().flights?.[0];
+    if (!resumed) throw new Error('Expected resumed route flight.');
+    expect(resumed.originPlanetId).toBe(destination.id);
+    expect(resumed.destinationPlanetId).toBe(origin.id);
+  });
+
+  it('deletes a route during flight without cancelling it', () => {
+    const [destination, origin] = planets();
+    service.restoreSave(tradeSave());
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 5, gas: 0, water: 0, food: 0 }], false)).toBeNull();
+    const route = service.tradeRoutes()[0];
+    const flight = service.spaceships().flights?.[0];
+    if (!flight) throw new Error('Expected route flight.');
+    expect(service.deleteTradeRoute(route.id)).toBeNull();
+    vi.advanceTimersByTime(flight.arrivesAt - service.clock());
+    service.tick();
+    expect(service.tradeRoutes()).toHaveLength(0);
+    expect(service.spaceships().ships.some((ship) => ship.id === 1 && ship.colonyId === destination.id)).toBe(true);
+    expect(service.spaceships().flights ?? []).toHaveLength(0);
+  });
+
+  it('does not partially load or start a route when resources are insufficient', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      colonies: source.colonies.map((colony) => colony.planetId === origin.id
+        ? { ...colony, stocks: { ...colony.stocks, minerals: 2 } }
+        : colony),
+    });
+    const stocksBefore = { ...service.colonies()[origin.id].stocks };
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 10, gas: 0, water: 0, food: 0 }], false)).toBeNull();
+    expect(service.spaceships().flights ?? []).toHaveLength(0);
+    expect(service.spaceships().ships.some((ship) => ship.id === 1)).toBe(true);
+    expect(service.colonies()[origin.id].stocks).toEqual(stocksBefore);
   });
 
   it('rejects trade for missing ships, ports, resources, gas, capacity, empty and invalid cargo', () => {

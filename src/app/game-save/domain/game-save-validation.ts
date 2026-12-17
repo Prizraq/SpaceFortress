@@ -536,11 +536,18 @@ function readSpaceshipState(
         const spaceshipId = integer(field(route, 'spaceshipId', path), `${path}.spaceshipId`, 1);
         if (routeShips.has(spaceshipId)) invalid(`${path}.spaceshipId`, 'корабль назначен на несколько маршрутов');
         routeShips.add(spaceshipId);
-        const ship = ships.find((candidate) => candidate.id === spaceshipId);
-        if (!ship || ship.type !== SpaceshipType.Cargo)
-          invalid(`${path}.spaceshipId`, 'маршрут назначен на отсутствующий или некорректный корабль');
         const originPlanetId = identifier(field(route, 'originPlanetId', path), `${path}.originPlanetId`);
-        if (ship.colonyId !== originPlanetId)
+        const ship = ships.find((candidate) => candidate.id === spaceshipId);
+        const tradeFlight = flights.find((candidate) =>
+          candidate.id === spaceshipId &&
+          candidate.type === SpaceshipType.Cargo &&
+          candidate.mission === 'trade',
+        );
+        if (!ship && !tradeFlight)
+          invalid(`${path}.spaceshipId`, 'маршрут назначен на отсутствующий или некорректный корабль');
+        if (ship && ship.type !== SpaceshipType.Cargo)
+          invalid(`${path}.spaceshipId`, 'маршрут назначен на некорректный тип корабля');
+        if (ship && ship.colonyId !== originPlanetId)
           invalid(`${path}.originPlanetId`, 'начальная колония не совпадает с местом корабля');
         const stops = Array.from(
           array(field(route, 'stops', path), `${path}.stops`),
@@ -582,12 +589,6 @@ function readSpaceshipState(
           invalid(`${path}.cargoByLeg`, 'количество участков не совпадает с маршрутом');
         return { id, spaceshipId, originPlanetId, stops, cargoByLeg, cyclic, paused };
       });
-  for (const route of routes) {
-    if ((flights as readonly unknown[]).some((flight) => {
-      const candidate = flight as { id: number };
-      return candidate.id === route.spaceshipId;
-    })) invalid('spaceships.routes', 'корабль занят игровым перелётом');
-  }
   const nextRouteId = version < 11 ? 1 : integer(
     Object.hasOwn(value, 'nextRouteId')
       ? field(value, 'nextRouteId', 'spaceships')

@@ -861,6 +861,7 @@ export class GameSessionService {
     state: SessionState,
     colonies: Readonly<Record<string, Colony>>,
     spaceships: SessionState['spaceships'],
+    arrivedShipIds?: ReadonlySet<number>,
   ): { colonies: Readonly<Record<string, Colony>>; spaceships: SessionState['spaceships'] } {
     let nextColonies = { ...colonies };
     const ships = [...spaceships.ships];
@@ -869,6 +870,7 @@ export class GameSessionService {
     let changed = false;
 
     for (const route of spaceships.routes ?? []) {
+      if (arrivedShipIds && !arrivedShipIds.has(route.spaceshipId)) continue;
       if (route.paused || activeFlightIds.has(route.spaceshipId)) continue;
       const shipIndex = ships.findIndex((ship) =>
         ship.id === route.spaceshipId &&
@@ -978,6 +980,7 @@ export class GameSessionService {
     let nextBuildingId = state.nextBuildingId;
     const ships = [...spaceships.ships];
     const flights: SpaceshipFlight[] = [];
+    const arrivedTradeShipIds = new Set<number>();
     for (const flight of spaceships.flights ?? []) {
       if (flight.arrivesAt > state.gameTime) {
         flights.push(flight);
@@ -1008,6 +1011,7 @@ export class GameSessionService {
           colonyId: flight.destinationPlanetId,
           builtAt: flight.arrivesAt,
         });
+        arrivedTradeShipIds.add(flight.id);
         continue;
       }
       if (flight.recalling) {
@@ -1059,13 +1063,27 @@ export class GameSessionService {
       });
       nextColonies = { ...nextColonies, [planet.id]: colony };
     }
-    return {
-      colonies: Object.freeze(nextColonies),
-      spaceships: freezeSpaceshipState({
+    const progressedSpaceships = freezeSpaceshipState({
         ...spaceships,
         ships: Object.freeze(ships),
         flights: Object.freeze(flights),
-      }),
+    });
+    if (!arrivedTradeShipIds.size) {
+      return {
+        colonies: Object.freeze(nextColonies),
+        spaceships: progressedSpaceships,
+        nextBuildingId,
+      };
+    }
+    const routeProgressed = this.advanceTradeRoutes(
+      { ...state, colonies: nextColonies, spaceships: progressedSpaceships },
+      nextColonies,
+      progressedSpaceships,
+      arrivedTradeShipIds,
+    );
+    return {
+      colonies: routeProgressed.colonies,
+      spaceships: routeProgressed.spaceships,
       nextBuildingId,
     };
   }
@@ -1121,13 +1139,6 @@ export class GameSessionService {
     );
     colonies = progressed.colonies;
     spaceships = progressed.spaceships;
-    const routeProgressed = this.advanceTradeRoutes(
-      { ...state, gameTime: effectiveNow, colonies: progressed.colonies, spaceships: progressed.spaceships },
-      progressed.colonies,
-      progressed.spaceships,
-    );
-    colonies = routeProgressed.colonies;
-    spaceships = routeProgressed.spaceships;
     const nextBuildingId = progressed.nextBuildingId;
     journal = SessionJournal.advance(journal, colonies, effectiveNow);
     this.sessionState.set({

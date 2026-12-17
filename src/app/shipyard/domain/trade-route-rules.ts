@@ -89,13 +89,17 @@ export function validateTradeRoute(
   if (!availableColonies.has(originPlanetId)) return 'Начальная колония не имеет завершённого космодрома.';
   if (stops.some((stop) => !availableColonies.has(stop))) return 'Каждая остановка должна иметь завершённый космодром.';
   const ship = state.ships.find((item) => item.id === spaceshipId);
-  if (!ship || ship.type !== SpaceshipType.Cargo) return 'Выберите грузовой корабль.';
-  if (ship.colonyId !== originPlanetId) return 'Корабль должен находиться в начальной колонии.';
+  const flying = (state.flights ?? []).some((flight) =>
+    flight.id === spaceshipId && flight.type === SpaceshipType.Cargo,
+  );
+  if (!ship && !flying) return 'Выберите грузовой корабль.';
+  if (ship && ship.type !== SpaceshipType.Cargo) return 'Выберите грузовой корабль.';
+  if (ship && ship.colonyId !== originPlanetId) return 'Корабль должен находиться в начальной колонии.';
   const occupiedByOther = (state.routes ?? []).some((route) =>
     route.spaceshipId === spaceshipId && route.id !== editingRouteId,
   );
   if (occupiedByOther) return 'Этот грузовой корабль уже назначен на другой маршрут.';
-  if ((state.flights ?? []).some((flight) => flight.id === spaceshipId))
+  if (!editingRouteId && (state.flights ?? []).some((flight) => flight.id === spaceshipId))
     return 'Корабль занят другим игровым перелётом.';
   const expectedLegs = stops.length + (cyclic ? 1 : 0);
   if (cargoByLeg.length !== expectedLegs) return 'Для каждого участка маршрута должен быть настроен груз.';

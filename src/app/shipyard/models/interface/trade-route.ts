@@ -8,4 +8,5 @@ export interface TradeRoute {
   readonly cargoByLeg: readonly TradeCargo[];
   readonly cyclic: boolean;
   readonly paused: boolean;
+  readonly nextCheckAt?: number;
 }

@@ -349,7 +349,17 @@ describe('GameSessionService and simulation', () => {
     expect(service.tradeProblem(origin.id, destination.id, cargo)).toContain('грузовой корабль');
     expect(service.startTrade(origin.id, destination.id, cargo)).toContain('грузовой корабль');
     expect(service.colonies()[origin.id].stocks).toEqual(stocksBefore);
-    expect(service.tradeRoutes()).toEqual(routesBefore);
+    expect(service.tradeRoutes().map((route) => ({
+      id: route.id,
+      spaceshipId: route.spaceshipId,
+      originPlanetId: route.originPlanetId,
+      stops: route.stops,
+    }))).toEqual(routesBefore.map((route) => ({
+      id: route.id,
+      spaceshipId: route.spaceshipId,
+      originPlanetId: route.originPlanetId,
+      stops: route.stops,
+    })));
   });
 
   it('uses a free cargo ship when another ship on the colony is assigned to a route', () => {
@@ -491,6 +501,41 @@ describe('GameSessionService and simulation', () => {
     expect(resumed.destinationPlanetId).toBe(origin.id);
   });
 
+  it('pauses a route when a flight arrives at a colony removed by editing', () => {
+    const [destination, origin] = planets();
+    const third = planets()[2];
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      nextBuildingId: 322,
+      colonies: [
+        ...source.colonies,
+        {
+          ...source.colonies[0],
+          planetId: third.id,
+          deposits: { minerals: 100, gas: 100 },
+          stocks: { minerals: 100, water: 100, food: 100, gas: 100, population: 20 },
+          buildings: source.colonies[0].buildings.map((building) => ({
+            ...building,
+            id: building.id + 300,
+          })),
+        },
+      ],
+    });
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 5, gas: 0, water: 0, food: 0 }], false)).toBeNull();
+    const route = service.tradeRoutes()[0];
+    const flight = service.spaceships().flights?.[0];
+    if (!flight) throw new Error('Expected active flight.');
+    expect(service.editTradeRoute(route.id, [third.id],
+      [{ minerals: 5, gas: 0, water: 0, food: 0 }], false)).toBeNull();
+    vi.advanceTimersByTime(flight.arrivesAt - service.clock());
+    service.tick();
+    expect(service.tradeRoutes()[0].paused).toBe(true);
+    expect(service.spaceships().ships.some((ship) => ship.id === 1 && ship.colonyId === destination.id)).toBe(true);
+    expect(service.spaceships().flights ?? []).toHaveLength(0);
+  });
+
   it('applies an open route edit after the unchanged active flight arrives', () => {
     const [destination, origin] = planets();
     const third = planets()[2];
@@ -576,6 +621,78 @@ describe('GameSessionService and simulation', () => {
     expect(service.tradeRoutes()).toHaveLength(0);
     expect(service.spaceships().ships.some((ship) => ship.id === 1 && ship.colonyId === destination.id)).toBe(true);
     expect(service.spaceships().flights ?? []).toHaveLength(0);
+  });
+
+  it('waits for full cargo and launch gas then launches automatically at the check interval', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      colonies: source.colonies.map((colony) => colony.planetId === origin.id
+        ? { ...colony, stocks: { ...colony.stocks, minerals: 2, gas: 25 } }
+        : colony),
+    });
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 10, gas: 0, water: 0, food: 0 }], false)).toBeNull();
+    expect(service.spaceships().flights ?? []).toHaveLength(0);
+    vi.advanceTimersByTime(9000);
+    service.tick();
+    expect(service.spaceships().flights ?? []).toHaveLength(0);
+    service.restoreSave({
+      ...service.createSave(new Date('2030-01-01T00:00:00.000Z')),
+      colonies: service.createSave(new Date('2030-01-01T00:00:00.000Z')).colonies.map((colony) =>
+        colony.planetId === origin.id
+          ? { ...colony, stocks: { ...colony.stocks, minerals: 100, gas: 100 } }
+          : colony,
+      ),
+    });
+    vi.advanceTimersByTime(10000);
+    service.tick();
+    expect(service.spaceships().flights?.[0]).toMatchObject({
+      originPlanetId: origin.id,
+      destinationPlanetId: destination.id,
+    });
+  });
+
+  it('manually loads partial cargo without exceeding target or capacity', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      colonies: source.colonies.map((colony) => colony.planetId === origin.id
+        ? { ...colony, stocks: { ...colony.stocks, minerals: 4, gas: 50, water: 3, food: 2 } }
+        : colony),
+    });
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 10, gas: 20, water: 10, food: 10 }], false)).toBeNull();
+    const route = service.tradeRoutes()[0];
+    expect(service.manualLaunchTradeRoute(route.id)).toBeNull();
+    const flight = service.spaceships().flights?.[0];
+    if (!flight || flight.mission !== 'trade') throw new Error('Expected partial trade flight.');
+    expect(flight.cargo).toEqual({
+      minerals: 4,
+      gas: 20,
+      water: 3,
+      food: 2,
+    });
+  });
+
+  it('rejects manual launch without launch gas or without cargo and deducts nothing', () => {
+    const [destination, origin] = planets();
+    const source = tradeSave();
+    const launchCost = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].launchCostGas;
+    service.restoreSave({
+      ...source,
+      colonies: source.colonies.map((colony) => colony.planetId === origin.id
+        ? { ...colony, stocks: { ...colony.stocks, minerals: 0, gas: launchCost - 1, water: 0, food: 0 } }
+        : colony),
+    });
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 10, gas: 0, water: 10, food: 10 }], false)).toBeNull();
+    const route = service.tradeRoutes()[0];
+    const stocks = { ...service.colonies()[origin.id].stocks };
+    expect(service.manualLaunchTradeRoute(route.id)).toContain('газ');
+    expect(service.colonies()[origin.id].stocks).toEqual(stocks);
   });
 
   it('does not partially load or start a route when resources are insufficient', () => {

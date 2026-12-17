@@ -15,6 +15,8 @@ describe('TradeRouteSummaryComponent', () => {
     colonies: WritableSignal<Record<string, Colony>>;
     toggleTradeRoutePaused: ReturnType<typeof vi.fn>;
     deleteTradeRoute: ReturnType<typeof vi.fn>;
+    tradeRouteWaitStatus: ReturnType<typeof vi.fn>;
+    manualLaunchTradeRoute: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -33,6 +35,12 @@ describe('TradeRouteSummaryComponent', () => {
       colonies: signal({}),
       toggleTradeRoutePaused: vi.fn().mockReturnValue(null),
       deleteTradeRoute: vi.fn().mockReturnValue(null),
+      tradeRouteWaitStatus: vi.fn().mockReturnValue({
+        waiting: false,
+        canManualLaunch: false,
+        reason: null,
+      }),
+      manualLaunchTradeRoute: vi.fn().mockReturnValue(null),
     };
     await TestBed.configureTestingModule({
       imports: [TradeRouteSummaryComponent],

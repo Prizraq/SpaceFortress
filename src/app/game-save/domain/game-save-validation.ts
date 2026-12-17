@@ -587,7 +587,13 @@ function readSpaceshipState(
         );
         if (cargoByLeg.length !== stops.length + (cyclic ? 1 : 0))
           invalid(`${path}.cargoByLeg`, 'количество участков не совпадает с маршрутом');
-        return { id, spaceshipId, originPlanetId, stops, cargoByLeg, cyclic, paused };
+        const nextCheckAt = Object.hasOwn(route, 'nextCheckAt')
+          ? number(field(route, 'nextCheckAt', path), `${path}.nextCheckAt`, 0)
+          : undefined;
+        return {
+          id, spaceshipId, originPlanetId, stops, cargoByLeg, cyclic, paused,
+          ...(nextCheckAt !== undefined ? { nextCheckAt } : {}),
+        };
       });
   const nextRouteId = version < 11 ? 1 : integer(
     Object.hasOwn(value, 'nextRouteId')

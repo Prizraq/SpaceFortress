@@ -48,6 +48,26 @@ export function routeUsesColony(state: SpaceshipState, colonyId: string): boolea
   );
 }
 
+export const TRADE_ROUTE_RESOURCE_CHECK_INTERVAL = 10000;
+
+export function partialRouteCargo(
+  colony: Colony,
+  target: TradeCargo,
+): { cargo: TradeCargo; launchCost: number; canLaunch: boolean } {
+  const launchCost = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].launchCostGas;
+  const cargo: TradeCargo = {
+    minerals: Math.min(Math.max(0, colony.stocks.minerals), target.minerals),
+    gas: Math.min(Math.max(0, colony.stocks.gas - launchCost), target.gas),
+    water: Math.min(Math.max(0, colony.stocks.water), target.water),
+    food: Math.min(Math.max(0, colony.stocks.food), target.food),
+  };
+  return {
+    cargo,
+    launchCost,
+    canLaunch: colony.stocks.gas >= launchCost && cargoSpace(cargo) > 0,
+  };
+}
+
 export function nextRouteLeg(
   route: TradeRoute,
   colonyId: string,

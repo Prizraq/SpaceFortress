@@ -23,6 +23,7 @@ export class TradeRouteSummaryComponent {
     shipName: `${ShipyardConstants.SPACESHIPS.cargo.name} #${route.spaceshipId}`,
     origin: this.game.colonies()[route.originPlanetId]?.planet.name ?? route.originPlanetId,
     stops: route.stops.map((id) => this.game.colonies()[id]?.planet.name ?? id),
+    wait: this.game.tradeRouteWaitStatus(route.id),
   })));
 
   openCreate(): void {
@@ -42,6 +43,10 @@ export class TradeRouteSummaryComponent {
 
   toggle(route: TradeRoute): void {
     this.error.set(this.game.toggleTradeRoutePaused(route.id) ?? '');
+  }
+
+  manualLaunch(routeId: number): void {
+    this.error.set(this.game.manualLaunchTradeRoute(routeId) ?? '');
   }
 
   askDelete(routeId: number): void {

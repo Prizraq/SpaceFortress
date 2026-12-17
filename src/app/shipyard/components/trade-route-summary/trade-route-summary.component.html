@@ -10,8 +10,15 @@
       <dt>Остановки</dt><dd>{{ item.stops.join(' → ') }}</dd>
       <dt>Тип</dt><dd>{{ item.route.cyclic ? 'Циклический' : 'Открытый' }}</dd>
     </dl>
+    @if (item.wait.waiting) {
+      <p class="waiting" role="status">{{ item.wait.reason }}</p>
+    }
     <div class="actions">
       <button type="button" (click)="openEdit(item.route)">Изменить</button>
+      @if (item.wait.waiting) {
+        <button type="button" [disabled]="!item.wait.canManualLaunch"
+          (click)="manualLaunch(item.route.id)">Запустить частично</button>
+      }
       <button type="button" (click)="toggle(item.route)">
         {{ item.route.paused ? 'Возобновить' : 'Приостановить' }}
       </button>

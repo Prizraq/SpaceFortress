@@ -1,13 +1,13 @@
-<dialog #dialog aria-labelledby="research-title" data-pause-blocker (close)="closed.emit()">
-  <header>
+<dialog #dialog class="ui-dialog ui-dialog--large" aria-labelledby="research-title" data-pause-blocker (close)="closed.emit()">
+  <header class="ui-dialog__header">
     <div><small>ГЕЛИОС / НАУЧНЫЙ КОНТУР</small><h2 id="research-title">Дерево технологий</h2></div>
-    <button type="button" aria-label="Закрыть окно исследований" (click)="close()">Закрыть</button>
+    <button type="button" class="ui-button" aria-label="Закрыть окно исследований" (click)="close()">Закрыть</button>
   </header>
-  <div #panels class="panels" [style.--split]="split() + '%'">
+  <div #panels class="panels ui-dialog__content" [style.--split]="split() + '%'">
     <section class="tree-panel" aria-label="Направления исследований">
       <div class="tabs" role="tablist" aria-label="Направления">
         @for (item of branches; track item) {
-          <button #branchTab type="button" role="tab" [id]="'research-tab-' + item"
+          <button #branchTab type="button" class="ui-button" role="tab" [id]="'research-tab-' + item"
             [attr.aria-controls]="'research-tree-' + item"
             [attr.aria-selected]="branch() === item" [attr.tabindex]="branch() === item ? 0 : -1"
             (click)="selectBranch(item)" (keydown)="tabKey($event, $index)">{{ branchNames[item] }}</button>
@@ -52,8 +52,8 @@
         <p>Базовое время: {{ researchTime(spec.seconds) }}</p>
         @if (project()) { <p>Прогресс: {{ progressLabel() }}</p> }
         @if (!research().completed.includes(tech.id)) {
-          <label for="research-lab">Лаборатория</label>
-          <select #labSelect id="research-lab" (change)="changeLab(labSelect.value)">
+          <label class="ui-label" for="research-lab">Лаборатория</label>
+          <select #labSelect class="ui-select" id="research-lab" (change)="changeLab(labSelect.value)">
             <option value="" [selected]="labId() === null">Выбрать лабораторию</option>
             @for (item of labs(); track item.id) {
               <option [value]="item.id" [selected]="item.id === labId()">{{ labLabel(item.id) }}</option>
@@ -82,10 +82,10 @@
           }
         }
       }
-      <footer>
+      <footer class="ui-dialog__footer">
         @if (problem(); as reason) { <p id="research-block-reason">{{ reason }}</p> }
         @if (error()) { <p role="alert">{{ error() }}</p> }
-        <button type="button" class="primary" [disabled]="!!problem()"
+        <button type="button" class="ui-button ui-button--primary primary" [disabled]="!!problem()"
           [attr.aria-describedby]="problem() ? 'research-block-reason' : null" (click)="start()">
           {{ joining() ? 'Присоединиться' : 'Начать' }}
         </button>

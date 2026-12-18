@@ -14,31 +14,31 @@
       <p class="waiting" role="status">{{ item.wait.reason }}</p>
     }
     <div class="actions">
-      <button type="button" (click)="openEdit(item.route)">Изменить</button>
+      <button type="button" class="ui-button" (click)="openEdit(item.route)">Изменить</button>
       @if (item.wait.waiting) {
-        <button type="button" [disabled]="!item.wait.canManualLaunch"
+        <button type="button" class="ui-button" [disabled]="!item.wait.canManualLaunch"
           (click)="manualLaunch(item.route.id)">Запустить частично</button>
       }
-      <button type="button" (click)="toggle(item.route)">
+      <button type="button" class="ui-button" (click)="toggle(item.route)">
         {{ item.route.paused ? 'Возобновить' : 'Приостановить' }}
       </button>
-      <button type="button" class="danger" (click)="askDelete(item.route.id)">Удалить</button>
+      <button type="button" class="ui-button ui-button--danger danger" (click)="askDelete(item.route.id)">Удалить</button>
     </div>
   </article>
 } @empty {
   <p>Торговых маршрутов пока нет.</p>
 }
-<button type="button" class="create" (click)="openCreate()">Создать маршрут</button>
+<button type="button" class="create ui-button" (click)="openCreate()">Создать маршрут</button>
 @if (dialogOpen()) {
   <app-trade-route-dialog [route]="editing()" (closed)="dialogClosed()" />
 }
 
-<dialog #confirmation aria-labelledby="route-delete-title" (close)="pendingDelete.set(null)">
+<dialog #confirmation class="ui-dialog ui-dialog--small" aria-labelledby="route-delete-title" (close)="pendingDelete.set(null)">
   <h3 id="route-delete-title">Удалить торговый маршрут?</h3>
   <p>Маршрут будет удалён, а корабль снова станет доступен для назначений.</p>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   <div class="confirm-actions">
-    <button type="button" autofocus (click)="closeConfirmation()">Назад</button>
-    <button type="button" class="danger" (click)="deleteRoute()">Удалить</button>
+    <button type="button" class="ui-button" autofocus (click)="closeConfirmation()">Назад</button>
+    <button type="button" class="ui-button ui-button--danger danger" (click)="deleteRoute()">Удалить</button>
   </div>
 </dialog>

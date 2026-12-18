@@ -1,25 +1,25 @@
-<dialog #dialog aria-labelledby="trade-route-title" data-pause-blocker (close)="closed.emit()">
-  <header>
+<dialog #dialog class="ui-dialog ui-dialog--medium" aria-labelledby="trade-route-title" data-pause-blocker (close)="closed.emit()">
+  <header class="ui-dialog__header">
     <div><small>ГЕЛИОС / ТОРГОВЫЙ КОНТУР</small><h2 id="trade-route-title">{{ editing() ? 'ИЗМЕНЕНИЕ МАРШРУТА' : 'НОВЫЙ ТОРГОВЫЙ МАРШРУТ' }}</h2></div>
-    <button type="button" aria-label="Закрыть диалог" (click)="close()">×</button>
+    <button type="button" class="ui-button" aria-label="Закрыть диалог" (click)="close()">×</button>
   </header>
-  <div class="content">
+  <div class="content ui-dialog__content">
     @if (editing()) {
       <section class="fixed">
         <small>НАЗНАЧЕНИЕ КОРАБЛЯ</small>
         <strong>{{ planetName(originId()) }} · {{ spaceshipId() ? 'Корабль #' + spaceshipId() : 'Корабль не выбран' }}</strong>
       </section>
     } @else {
-      <label for="route-origin">НАЧАЛЬНАЯ КОЛОНИЯ</label>
-      <select #originSelect id="route-origin" [value]="originId() ?? ''" (change)="selectOrigin(originSelect.value)">
+      <label class="ui-label" for="route-origin">НАЧАЛЬНАЯ КОЛОНИЯ</label>
+      <select #originSelect class="ui-select" id="route-origin" [value]="originId() ?? ''" (change)="selectOrigin(originSelect.value)">
         <option value="">Выберите колонию</option>
         @for (item of starts(); track item.colony.planet.id) {
           <option [value]="item.colony.planet.id">{{ item.colony.planet.name }} · кораблей: {{ item.ships.length }}</option>
         }
       </select>
       @if (origin(); as selectedOrigin) {
-        <label for="route-ship">ГРУЗОВОЙ КОРАБЛЬ</label>
-        <select #shipSelect id="route-ship" [value]="spaceshipId() ?? ''" (change)="selectShip(shipSelect.value)">
+        <label class="ui-label" for="route-ship">ГРУЗОВОЙ КОРАБЛЬ</label>
+        <select #shipSelect class="ui-select" id="route-ship" [value]="spaceshipId() ?? ''" (change)="selectShip(shipSelect.value)">
           @for (ship of selectedOrigin.ships; track ship.id) {
             <option [value]="ship.id">Корабль #{{ ship.id }}</option>
           }
@@ -34,17 +34,17 @@
           <li>
             <strong>{{ $index + 1 }}. {{ planetName(stop) }}</strong>
             <span>
-              <button type="button" [disabled]="$index === 0" (click)="moveStop($index, -1)" aria-label="Переместить остановку выше">↑</button>
-              <button type="button" [disabled]="$index === stops().length - 1" (click)="moveStop($index, 1)" aria-label="Переместить остановку ниже">↓</button>
-              <button type="button" class="danger" (click)="removeStop($index)" aria-label="Удалить остановку">×</button>
+              <button type="button" class="ui-button" [disabled]="$index === 0" (click)="moveStop($index, -1)" aria-label="Переместить остановку выше">↑</button>
+              <button type="button" class="ui-button" [disabled]="$index === stops().length - 1" (click)="moveStop($index, 1)" aria-label="Переместить остановку ниже">↓</button>
+              <button type="button" class="ui-button ui-button--danger danger" (click)="removeStop($index)" aria-label="Удалить остановку">×</button>
             </span>
           </li>
         } @empty {
           <li class="empty">Остановки не добавлены.</li>
         }
       </ol>
-      <label for="route-stop">ДОБАВИТЬ ОСТАНОВКУ</label>
-      <select #stopSelect id="route-stop" (change)="addStop(stopSelect.value); stopSelect.value = ''">
+      <label class="ui-label" for="route-stop">ДОБАВИТЬ ОСТАНОВКУ</label>
+      <select #stopSelect class="ui-select" id="route-stop" (change)="addStop(stopSelect.value); stopSelect.value = ''">
         <option value="">Выберите колонию с космодромом</option>
         @for (colony of allStopColonies(); track colony.planet.id) {
           @if (colony.planet.id !== originId() && !stops().includes(colony.planet.id)) {
@@ -56,8 +56,8 @@
 
     <fieldset>
       <legend>ТИП МАРШРУТА</legend>
-      <label><input type="radio" name="route-type" [checked]="!cyclic()" (change)="setCyclic(false)"> Открытый</label>
-      <label><input type="radio" name="route-type" [checked]="cyclic()" (change)="setCyclic(true)"> Циклический</label>
+      <label><input class="ui-radio" type="radio" name="route-type" [checked]="!cyclic()" (change)="setCyclic(false)"> Открытый</label>
+      <label><input class="ui-radio" type="radio" name="route-type" [checked]="cyclic()" (change)="setCyclic(true)"> Циклический</label>
     </fieldset>
 
     @if (stops().length) {
@@ -65,7 +65,7 @@
         <div class="section-heading"><span>ГРУЗ ПО УЧАСТКАМ</span><small>ВМЕСТИМОСТЬ {{ capacity }}</small></div>
         <div class="legs" role="tablist" aria-label="Участки маршрута">
           @for (_ of cargoByLeg(); track $index) {
-            <button type="button" role="tab" [class.selected]="selectedLeg() === $index"
+            <button type="button" class="ui-button" role="tab" [class.selected]="selectedLeg() === $index"
               [attr.aria-selected]="selectedLeg() === $index" (click)="selectedLeg.set($index)">
               Участок {{ $index + 1 }}
             </button>
@@ -75,8 +75,9 @@
         <div class="resource-list">
           @for (resource of resources; track resource.key) {
             <div class="resource-row">
-              <label [for]="'route-cargo-' + resource.key">{{ resource.label }}</label>
+              <label class="ui-label" [for]="'route-cargo-' + resource.key">{{ resource.label }}</label>
               <input
+                class="ui-input ui-number"
                 [id]="'route-cargo-' + resource.key"
                 type="number"
                 min="0"
@@ -84,7 +85,7 @@
                 [value]="legCargo()[resource.key]"
                 (input)="setCargoFromInput(resource.key, $event)"
               />
-              <button type="button" (click)="fillMax(resource.key)">МАКС</button>
+              <button type="button" class="ui-button" (click)="fillMax(resource.key)">МАКС</button>
             </div>
           }
         </div>
@@ -95,8 +96,8 @@
     @if (problem(); as reason) { <p class="problem" role="status">{{ reason }}</p> }
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   </div>
-  <footer>
-    <button type="button" class="primary" [disabled]="!!problem()" (click)="save()">
+  <footer class="ui-dialog__footer">
+    <button type="button" class="primary ui-button ui-button--primary" [disabled]="!!problem()" (click)="save()">
       {{ editing() ? 'Сохранить изменения' : 'Сохранить маршрут' }}
     </button>
   </footer>

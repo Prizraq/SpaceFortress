@@ -1,9 +1,9 @@
-<dialog #dialog aria-labelledby="shipyard-title" data-pause-blocker (close)="closed.emit()">
-  <header>
+<dialog #dialog class="ui-dialog ui-dialog--large" aria-labelledby="shipyard-title" data-pause-blocker (close)="closed.emit()">
+  <header class="ui-dialog__header">
     <div><small>ГЕЛИОС / ПРОМЫШЛЕННЫЙ КОНТУР</small><h2 id="shipyard-title">Сборка кораблей</h2></div>
-    <button type="button" aria-label="Закрыть верфь" (click)="close()">Закрыть</button>
+    <button type="button" class="ui-button" aria-label="Закрыть верфь" (click)="close()">Закрыть</button>
   </header>
-  <div #panels class="panels" [style.--split]="split() + '%'">
+  <div #panels class="panels ui-dialog__content" [style.--split]="split() + '%'">
     <section class="display" aria-label="Конструктор кораблей">
       @if (selected(); as ship) {
         <div class="artwork">
@@ -25,7 +25,7 @@
       <div class="catalogue">
         <small>КАТАЛОГ КОРАБЛЕЙ</small>
         @for (type of shipTypes(); track type) {
-          <button type="button" class="ship-option" [class.selected]="selectedType() === type"
+          <button type="button" class="ui-button ship-option" [class.selected]="selectedType() === type"
             [attr.aria-pressed]="selectedType() === type" (click)="selectType(type)">
             {{ definitions[type].name }}
           </button>
@@ -63,8 +63,8 @@
             <div><dt>Бонус соседних верфей</dt><dd>до {{ maxNeighbors * neighborBonus }}</dd></div>
           </dl>
           @if (colony()) {
-            <label for="shipyard-colony">Колония производства</label>
-            <select #colonySelect id="shipyard-colony" [value]="colonyId() ?? ''" (change)="selectColony(colonySelect.value)">
+            <label class="ui-label" for="shipyard-colony">Колония производства</label>
+            <select #colonySelect class="ui-select" id="shipyard-colony" [value]="colonyId() ?? ''" (change)="selectColony(colonySelect.value)">
               @for (item of colonies(); track item.id) {
                 <option [value]="item.id">{{ item.name }} · верфей: {{ item.facilities.length }}</option>
               }
@@ -76,10 +76,10 @@
           <p>Нет доступных схем кораблей. Изучите соответствующую технологию.</p>
         }
       </div>
-      <footer>
+      <footer class="ui-dialog__footer">
         @if (problem()) { <p>{{ problem() }}</p> }
         @if (error()) { <p role="alert">{{ error() }}</p> }
-        <button type="button" class="primary" [disabled]="!!problem()" (click)="start()">Построить</button>
+        <button type="button" class="ui-button ui-button--primary primary" [disabled]="!!problem()" (click)="start()">Построить</button>
       </footer>
     </section>
   </div>

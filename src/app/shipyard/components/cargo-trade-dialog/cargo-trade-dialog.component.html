@@ -1,16 +1,16 @@
-<dialog #dialog aria-labelledby="trade-title" data-pause-blocker (close)="closed.emit()">
-  <header>
+<dialog #dialog class="ui-dialog ui-dialog--compact" aria-labelledby="trade-title" data-pause-blocker (close)="closed.emit()">
+  <header class="ui-dialog__header">
     <div><small>ГЕЛИОС / ТОРГОВЫЙ КОНТУР</small><h2 id="trade-title">ТОРГОВАЯ ПЕРЕВОЗКА</h2></div>
-    <button class="close" type="button" aria-label="Закрыть диалог" (click)="close()">×</button>
+    <button class="close ui-button" type="button" aria-label="Закрыть диалог" (click)="close()">×</button>
   </header>
-  <div class="content">
+  <div class="content ui-dialog__content">
     <section class="destination" aria-label="Планета назначения">
       <small>ПЛАНЕТА НАЗНАЧЕНИЯ</small>
       <strong>{{ destination()?.name ?? destinationPlanetId() }}</strong>
     </section>
 
-    <label class="field-label" for="trade-origin">КОЛОНИЯ ОТПРАВЛЕНИЯ</label>
-    <select #originSelect id="trade-origin" [value]="colonyId() ?? ''" (change)="selectOrigin(originSelect.value)">
+    <label class="field-label ui-label" for="trade-origin">КОЛОНИЯ ОТПРАВЛЕНИЯ</label>
+    <select #originSelect class="ui-select" id="trade-origin" [value]="colonyId() ?? ''" (change)="selectOrigin(originSelect.value)">
       <option value="">Выберите колонию</option>
       @for (item of origins(); track item.colony.planet.id) {
         <option [value]="item.colony.planet.id">
@@ -25,9 +25,10 @@
         <div class="resource-list">
           @for (resource of resources; track resource.key) {
             <div class="resource-row">
-              <label [for]="'cargo-' + resource.key">{{ resource.label }}</label>
+              <label class="ui-label" [for]="'cargo-' + resource.key">{{ resource.label }}</label>
               <span class="stock">{{ numbers.format(selectedOrigin.colony.stocks[resource.key]) }}</span>
               <input
+                class="ui-input ui-number"
                 [id]="'cargo-' + resource.key"
                 type="number"
                 min="0"
@@ -38,7 +39,7 @@
                 (input)="setCargoFromInput(resource.key, $event)"
               />
               <button
-                class="max-button"
+                class="max-button ui-button"
                 type="button"
                 [attr.aria-label]="'Максимум: ' + resource.label"
                 (click)="fillMax(resource.key)"
@@ -71,8 +72,8 @@
     <div class="launch-cost"><span>СТОИМОСТЬ ЗАПУСКА</span><strong>{{ launchCostGas }} газа</strong></div>
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   </div>
-  <footer>
-    <button class="primary" type="button" [disabled]="!!problem()" (click)="start()">
+  <footer class="ui-dialog__footer">
+    <button class="primary ui-button ui-button--primary" type="button" [disabled]="!!problem()" (click)="start()">
       Отправить грузовой корабль
     </button>
   </footer>

@@ -22,7 +22,7 @@
           <span>{{ item.progress }}% ·
             {{ paused() ? 'игра на паузе' : item.status ? 'приостановлено: ' + item.status : item.eta === null ? 'ожидание' : 'осталось ' + time(item.eta) }}
           </span>
-          <button type="button" class="danger" [disabled]="paused()"
+          <button type="button" class="ui-button ui-button--danger danger" [disabled]="paused()"
             [attr.aria-label]="'Отменить производство: ' + item.name + ' на верфи #' + item.project.shipyardId"
             (click)="ask(item.project.id)">Отменить</button>
         </div>
@@ -32,9 +32,9 @@
 } @empty {
   <p>Построенных кораблей и активного производства пока нет.</p>
 }
-<button type="button" [disabled]="!hasCompletedShipyard()" (click)="openShipyard.emit()">Построить корабль</button>
+<button type="button" class="ui-button" [disabled]="!hasCompletedShipyard()" (click)="openShipyard.emit()">Построить корабль</button>
 
-<dialog #confirmation aria-labelledby="ship-cancel-title"
+<dialog #confirmation class="ui-dialog ui-dialog--small" aria-labelledby="ship-cancel-title"
   [attr.data-pause-blocker]="pending() === null ? null : ''" (close)="pending.set(null)">
   <h3 id="ship-cancel-title">Отменить производство корабля?</h3>
   @if (selected(); as project) {
@@ -44,6 +44,6 @@
     <p>Производство больше не найдено.</p>
   }
   @if (error()) { <p role="alert">{{ error() }}</p> }
-  <button type="button" autofocus (click)="close()">Назад</button>
-  <button type="button" class="danger" [disabled]="!selected() || paused()" (click)="cancelProduction()">Отменить постройку</button>
+  <button type="button" class="ui-button" autofocus (click)="close()">Назад</button>
+  <button type="button" class="ui-button ui-button--danger danger" [disabled]="!selected() || paused()" (click)="cancelProduction()">Отменить постройку</button>
 </dialog>

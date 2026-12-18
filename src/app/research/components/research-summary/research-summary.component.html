@@ -20,7 +20,7 @@
             }
           </div>
           @if (lab.project; as project) {
-            <button type="button" class="danger" [disabled]="paused()"
+            <button type="button" class="ui-button ui-button--danger danger" [disabled]="paused()"
               [attr.aria-label]="'Снять лабораторию #' + lab.id + ' с исследования «' + project.name + '»'"
               (click)="ask(lab.id)">×</button>
           }
@@ -31,9 +31,9 @@
 } @empty {
   <p>Нет лабораторий. Постройте исследовательскую лабораторию в одной из колоний.</p>
 }
-<button type="button" [disabled]="!hasCompletedLaboratory()" (click)="openResearch.emit()">Начать исследование</button>
+<button type="button" class="ui-button" [disabled]="!hasCompletedLaboratory()" (click)="openResearch.emit()">Начать исследование</button>
 
-<dialog #confirmation aria-labelledby="research-stop-title"
+<dialog #confirmation class="ui-dialog ui-dialog--tiny" aria-labelledby="research-stop-title"
   [attr.data-pause-blocker]="pending() === null ? null : ''" (close)="pending.set(null)">
   <h3 id="research-stop-title">Снять лабораторию #{{ pending() }} с исследования?</h3>
   @if (selected(); as project) {
@@ -43,6 +43,6 @@
     <p>Лаборатория больше не участвует в проекте.</p>
   }
   @if (error()) { <p role="alert">{{ error() }}</p> }
-  <button type="button" autofocus (click)="close()">Назад</button>
-  <button type="button" class="danger" [disabled]="!selected() || paused()" (click)="cancelAssignment()">Остановить</button>
+  <button type="button" class="ui-button" autofocus (click)="close()">Назад</button>
+  <button type="button" class="ui-button ui-button--danger danger" [disabled]="!selected() || paused()" (click)="cancelAssignment()">Остановить</button>
 </dialog>

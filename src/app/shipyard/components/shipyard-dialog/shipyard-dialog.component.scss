@@ -1,27 +1,4 @@
-dialog {
-  box-sizing: border-box;
-  width: min(1120px, 96vw);
-  max-width: none;
-  height: min(750px, 92dvh);
-  max-height: none;
-  padding: 0;
-  border: 4px solid #36575f;
-  border-radius: 18px;
-  background: #101f25;
-  color: #d9eaed;
-  box-shadow: 0 0 38px #56cad23d, inset 0 0 0 2px #6dc5c458;
-  font: 14px Consolas, monospace;
-}
-dialog[open] { display: flex; flex-direction: column; }
-dialog::backdrop { background: #020813cc; backdrop-filter: blur(4px); }
-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 22px; border-bottom: 1px solid #487078; background: linear-gradient(110deg, #203943, #111f25); }
-header h2, h3 { margin: 4px 0; color: #e3fbff; }
 small { color: #9cc9cc; }
-button, select { color: #b7f4f6; background: #142b31; border: 1px solid #4b7f86; border-radius: 4px; padding: 7px 10px; font: inherit; }
-button { cursor: pointer; }
-button:hover:not(:disabled) { background: #22474d; }
-button:disabled { opacity: .52; cursor: not-allowed; }
-:is(button, select, [tabindex]):focus-visible { outline: 2px solid #efcc81; outline-offset: -2px; }
 .panels { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0, var(--split, 58%)) 10px minmax(0, 1fr); }
 .display { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; padding: 22px; background: radial-gradient(ellipse at 50% 25%, #19444b, #0b1c23 68%); }
 .artwork { position: relative; display: grid; place-items: center; min-height: 180px; flex: 1; overflow: hidden; border: 1px solid #44808a55; background: radial-gradient(ellipse, #17444b55, transparent 70%); }
@@ -47,11 +24,8 @@ dl { display: grid; gap: 8px; }
 dl div { display: flex; justify-content: space-between; gap: 8px; }
 dt { color: #9cc9cc; }
 dd { margin: 0; text-align: right; }
-label, select { display: block; width: 100%; }
-select { margin: 4px 0 10px; }
-footer { padding: 10px 14px 14px; border-top: 1px solid #3c6970; }
 footer p { color: #e5bf7d; font-size: 12px; }
-.primary { width: 100%; border-color: #87dfdf; background: #22474d; }
+.primary { width: 100%; }
 @media (max-width: 740px) {
   dialog { height: min(850px, 94dvh); }
   .panels { display: block; overflow: auto; }

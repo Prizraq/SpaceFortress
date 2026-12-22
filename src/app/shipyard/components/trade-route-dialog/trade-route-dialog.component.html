@@ -73,7 +73,7 @@
         </div>
         <h3>{{ legLabel() }}</h3>
         <div class="resource-list">
-          @for (resource of resources; track resource.key) {
+          @for (resource of resources(); track resource.key) {
             <div class="resource-row">
               <label class="ui-label" [for]="'route-cargo-' + resource.key">{{ resource.label }}</label>
               <input

@@ -71,7 +71,7 @@
         @if (colony.planetId === current) {
           <strong>Текущая колония</strong> ·
         }
-        {{ colony.name }}: доход {{ numbers.format(colony.income) }}, расходы
+        {{ game.colonies()[colony.planetId] ? presentation.planetName(game.colonies()[colony.planetId].planet) : colony.name }}: доход {{ numbers.format(colony.income) }}, расходы
         {{ numbers.format(colony.maintenance) }}, вклад {{ colony.balance > 0 ? '+' : ''
         }}{{ numbers.format(colony.balance) }} / игровую мин; налог
         {{ taxPerResident(colony.planetId) }} / жителя / игровую мин

@@ -23,7 +23,7 @@
       <section class="cargo-section" aria-label="Состав груза">
         <div class="section-heading"><span>СОСТАВ ГРУЗА</span><small>ЗАПАС / КОЛИЧЕСТВО</small></div>
         <div class="resource-list">
-          @for (resource of resources; track resource.key) {
+          @for (resource of resources(); track resource.key) {
             <div class="resource-row">
               <label class="ui-label" [for]="'cargo-' + resource.key">{{ resource.label }}</label>
               <span class="stock">{{ numbers.format(selectedOrigin.colony.stocks[resource.key]) }}</span>

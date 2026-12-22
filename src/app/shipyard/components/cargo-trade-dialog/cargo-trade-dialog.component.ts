@@ -28,12 +28,12 @@ export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
   readonly numbers = TENTHS_FORMAT;
   readonly launchCostGas = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].launchCostGas;
   readonly cargoCapacity = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].cargoCapacity ?? 0;
-  readonly resources: readonly { key: keyof TradeCargo; label: string }[] = [
+  readonly resources = computed((): readonly { key: keyof TradeCargo; label: string }[] => [
     { key: 'minerals', label: this.presentation.resourceName(ProducedResource.Minerals) },
     { key: 'gas', label: this.presentation.resourceName(ProducedResource.Gas) },
     { key: 'water', label: this.presentation.resourceName(ProducedResource.Water) },
     { key: 'food', label: this.presentation.resourceName(ProducedResource.Food) },
-  ];
+  ]);
   readonly destination = computed(() =>
     this.game.planets().find((planet) => planet.id === this.destinationPlanetId()),
   );

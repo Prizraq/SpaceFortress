@@ -30,12 +30,12 @@ export class TradeRouteDialogComponent implements AfterViewInit, OnInit {
   readonly selectedLeg = signal(0);
   readonly error = signal('');
   readonly capacity = ShipyardConstants.SPACESHIPS.cargo.cargoCapacity ?? 0;
-  readonly resources: readonly { key: keyof TradeCargo; label: string }[] = [
+  readonly resources = computed((): readonly { key: keyof TradeCargo; label: string }[] => [
     { key: 'minerals', label: this.presentation.resourceName(ProducedResource.Minerals) },
     { key: 'gas', label: this.presentation.resourceName(ProducedResource.Gas) },
     { key: 'water', label: this.presentation.resourceName(ProducedResource.Water) },
     { key: 'food', label: this.presentation.resourceName(ProducedResource.Food) },
-  ];
+  ]);
   readonly starts = this.game.availableRouteStarts;
   readonly allStopColonies = computed(() =>
     Object.values(this.game.colonies()).filter((colony) =>

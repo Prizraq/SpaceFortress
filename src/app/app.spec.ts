@@ -16,6 +16,7 @@ describe('App', () => {
       addLangs: vi.fn(),
       use: vi.fn(() => of({})),
       translate: vi.fn((key: string) => () => key),
+      instant: vi.fn((key: string) => key),
     };
     await TestBed.configureTestingModule({
       imports: [App],

@@ -1,5 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { TranslateService } from '@ngx-translate/core';
+import {
+  provideTranslateService,
+  TranslateLoader,
+  TranslateService,
+  TranslationObject,
+} from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageCode } from '../models/enum/language-code';
@@ -181,5 +186,102 @@ describe('LocalizationService', () => {
     expect(service.getCurrentLanguage()).toBe(LanguageCode.Japanese);
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe(LanguageCode.Japanese);
     expect(document.documentElement.lang).toBe(LanguageCode.Japanese);
+  });
+});
+
+class ControlledTranslateLoader extends TranslateLoader {
+  readonly requests = new Map<string, Subject<TranslationObject>>();
+
+  getTranslation(language: string) {
+    const request = new Subject<TranslationObject>();
+    this.requests.set(language, request);
+    return request;
+  }
+}
+
+describe('LocalizationService with TranslateService', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.documentElement.lang = 'en';
+  });
+
+  it('keeps Japanese translations active when English finishes later', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService({
+          lang: 'ru',
+          fallbackLang: 'ru',
+          langs: ['ru', 'en', 'ja'],
+          loader: { provide: TranslateLoader, useExisting: ControlledTranslateLoader },
+        }),
+        ControlledTranslateLoader,
+        LocalizationService,
+      ],
+    });
+
+    const loader = TestBed.inject(ControlledTranslateLoader);
+    const translate = TestBed.inject(TranslateService);
+    const localization = TestBed.inject(LocalizationService);
+
+    const englishSwitch = localization.switchLanguage(LanguageCode.English);
+    const japaneseSwitch = localization.switchLanguage(LanguageCode.Japanese);
+    await Promise.resolve();
+
+    loader.requests
+      .get(LanguageCode.Japanese)!
+      .next({ localization: { testMessage: 'ローカライズテスト' } });
+    loader.requests.get(LanguageCode.Japanese)!.complete();
+
+    loader.requests
+      .get(LanguageCode.English)!
+      .next({ localization: { testMessage: 'Localization test' } });
+    loader.requests.get(LanguageCode.English)!.complete();
+
+    await Promise.all([englishSwitch, japaneseSwitch]);
+
+    expect(translate.getCurrentLang()).toBe(LanguageCode.Japanese);
+    expect(localization.getCurrentLanguage()).toBe(LanguageCode.Japanese);
+    expect(document.documentElement.lang).toBe(LanguageCode.Japanese);
+    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe(LanguageCode.Japanese);
+    expect(translate.instant('localization.testMessage')).toBe('ローカライズテスト');
+  });
+
+  it('ignores an error from stale English loading after Japanese becomes active', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService({
+          lang: 'ru',
+          fallbackLang: 'ru',
+          langs: ['ru', 'en', 'ja'],
+          loader: { provide: TranslateLoader, useExisting: ControlledTranslateLoader },
+        }),
+        ControlledTranslateLoader,
+        LocalizationService,
+      ],
+    });
+
+    const loader = TestBed.inject(ControlledTranslateLoader);
+    const translate = TestBed.inject(TranslateService);
+    const localization = TestBed.inject(LocalizationService);
+
+    const englishSwitch = localization.switchLanguage(LanguageCode.English);
+    const japaneseSwitch = localization.switchLanguage(LanguageCode.Japanese);
+    await Promise.resolve();
+
+    loader.requests
+      .get(LanguageCode.Japanese)!
+      .next({ localization: { testMessage: '日本語テスト' } });
+    loader.requests.get(LanguageCode.Japanese)!.complete();
+    loader.requests
+      .get(LanguageCode.English)!
+      .error(new Error('stale English load failed'));
+
+    await Promise.all([englishSwitch, japaneseSwitch]);
+
+    expect(translate.getCurrentLang()).toBe(LanguageCode.Japanese);
+    expect(localization.getCurrentLanguage()).toBe(LanguageCode.Japanese);
+    expect(document.documentElement.lang).toBe(LanguageCode.Japanese);
+    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe(LanguageCode.Japanese);
+    expect(translate.instant('localization.testMessage')).toBe('日本語テスト');
   });
 });

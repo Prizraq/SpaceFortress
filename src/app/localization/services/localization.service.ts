@@ -17,7 +17,7 @@ export class LocalizationService {
   readonly currentLanguage: Signal<LanguageCode>;
   readonly isLoading: Signal<boolean>;
 
-  private readonly translate = inject(TranslateService);
+  private readonly ngxTranslate = inject(TranslateService);
   private readonly loading = signal(false);
   private readonly current = signal<LanguageCode>(LanguageCode.Russian);
   private requestSequence = 0;
@@ -27,7 +27,7 @@ export class LocalizationService {
   constructor() {
     this.isLoading = this.loading.asReadonly();
     this.currentLanguage = this.current.asReadonly();
-    this.translate.addLangs(this.languages.map(({ code }) => code));
+    this.ngxTranslate.addLangs(this.languages.map(({ code }) => code));
   }
 
   initialize(): Promise<boolean> {
@@ -37,6 +37,12 @@ export class LocalizationService {
 
   getCurrentLanguage(): LanguageCode {
     return this.current();
+  }
+
+  translate(key: string): string {
+    this.current();
+    const translation = this.ngxTranslate.instant(key);
+    return typeof translation === 'string' ? translation : key;
   }
 
   switchLanguage(language: LanguageCode): Promise<boolean> {
@@ -69,7 +75,7 @@ export class LocalizationService {
         settle(false);
       };
 
-      this.activeSubscription = this.translate.use(language).subscribe({
+      this.activeSubscription = this.ngxTranslate.use(language).subscribe({
         next: () => {
           if (requestId !== this.requestSequence) {
             settle(false);
@@ -87,7 +93,7 @@ export class LocalizationService {
             return;
           }
 
-          this.activeSubscription = this.translate.use(LanguageCode.Russian).subscribe({
+          this.activeSubscription = this.ngxTranslate.use(LanguageCode.Russian).subscribe({
             next: () => {
               if (requestId !== this.requestSequence) {
                 settle(false);

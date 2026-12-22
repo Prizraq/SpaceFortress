@@ -5,6 +5,7 @@ import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-consta
 import { BUILDING_STATUS_LABELS } from '../../../planet/models/class/building-label-constants';
 import { estimateSeconds, productionProgress, refundFor } from '../../domain/shipyard-rules';
 import { ShipyardConstants } from '../../models/class/shipyard-constants';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 @Component({
   selector: 'app-shipyard-summary',
@@ -13,6 +14,7 @@ import { ShipyardConstants } from '../../models/class/shipyard-constants';
 })
 export class ShipyardSummaryComponent {
   private readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
   private readonly confirmation = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
   readonly openShipyard = output<void>();
   readonly pending = signal<number | null>(null);
@@ -34,7 +36,7 @@ export class ShipyardSummaryComponent {
             const facility = facilities.find((item) => item.id === project.shipyardId);
             return {
               project,
-              name: ShipyardConstants.SPACESHIPS[project.type].name,
+              name: this.presentation.spaceshipName(ShipyardConstants.SPACESHIPS[project.type]),
               progress: Math.floor(productionProgress(project, ShipyardConstants.SPACESHIPS[project.type]) * 100),
               eta: facility ? estimateSeconds(project, facility) : null,
               refund: refundFor(project),

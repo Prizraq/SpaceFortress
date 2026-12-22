@@ -47,6 +47,7 @@ import {
 import { clusterOutline, createHexMap } from '../../helpers/hex-map';
 import { formatEnergy } from '../../helpers/format-energy';
 import { createSurfaceTexture } from '../../helpers/surface-texture';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 type SidePanel = 'catalogue' | 'inspector';
 type InspectorTab = 'overview' | 'building';
@@ -66,6 +67,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly openResearch = output<number>();
   readonly openShipyard = output<string>();
   readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
   readonly catalogue: readonly BuildingDefinition[] = this.game.catalogue;
   readonly hasColony = computed(() => !!this.game.colonies()[this.planet().id]);
   readonly colony = computed(() =>

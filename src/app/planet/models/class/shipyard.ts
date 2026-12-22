@@ -4,9 +4,8 @@ import { Building } from './building';
 export class Shipyard extends Building {
   readonly type = BuildingType.Shipyard;
   readonly code = 'SYD';
-  readonly name = 'Верфь';
-  readonly overview =
-    'Орбитальный сборочный комплекс для малых межпланетных судов. Производство требует энергии и квалифицированного персонала; соседние работающие верфи ускоряют сборку.';
+  readonly nameKey = 'game.buildings.shipyard.name';
+  readonly overviewKey = 'game.buildings.shipyard.overview';
   readonly costCredits = 600;
   readonly costMinerals = 120;
   override readonly costWater = 50;

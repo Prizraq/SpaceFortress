@@ -4,9 +4,8 @@ import { Building } from './building';
 export class Spaceport extends Building {
   readonly type = BuildingType.Spaceport;
   readonly code = 'SPT';
-  readonly name = 'Космодром';
-  readonly overview =
-    'Орбитальный терминал для запуска, разгрузки и обслуживания межпланетных кораблей.';
+  readonly nameKey = 'game.buildings.spaceport.name';
+  readonly overviewKey = 'game.buildings.spaceport.overview';
   readonly costCredits = 800;
   readonly costMinerals = 160;
   override readonly costWater = 60;

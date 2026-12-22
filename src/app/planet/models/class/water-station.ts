@@ -5,9 +5,8 @@ import { Building } from './building';
 export class WaterStation extends Building {
   readonly type = BuildingType.Water;
   readonly code = 'H₂O';
-  readonly name = 'Водная станция';
-  readonly overview =
-    'Извлекает и очищает воду. Производительность зависит от содержания воды на планете. Занимает 5 энергии.';
+  readonly nameKey = 'game.buildings.water.name';
+  readonly overviewKey = 'game.buildings.water.overview';
   readonly costCredits = 90;
   readonly costMinerals = 25;
   override readonly costGas = 5;

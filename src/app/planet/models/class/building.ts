@@ -9,8 +9,8 @@ import { PlanetStockpile } from '../interface/planet-stockpile';
 export abstract class Building implements BuildingDefinition {
   abstract readonly type: BuildingType;
   abstract readonly code: string;
-  abstract readonly name: string;
-  abstract readonly overview: string;
+  abstract readonly nameKey: string;
+  abstract readonly overviewKey: string;
   abstract readonly costCredits: number;
   abstract readonly costMinerals: number;
   abstract readonly buildTime: number;

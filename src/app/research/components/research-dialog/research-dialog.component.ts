@@ -12,6 +12,7 @@ import { RESEARCH_BRANCHES, RESEARCH_BRANCH_KEYS, RESEARCH_RESOURCES, RESEARCH_R
 import type { ResearchBranch } from '../../models/interface/research-branch';
 import type { ResearchDefinition } from '../../models/interface/research-definition';
 import type { ResearchId } from '../../models/interface/research-id';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 @Component({
   selector: 'app-research-dialog',
@@ -20,6 +21,7 @@ import type { ResearchId } from '../../models/interface/research-id';
 })
 export class ResearchDialogComponent implements AfterViewInit, OnInit {
   private readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly panels = viewChild.required<ElementRef<HTMLDivElement>>('panels');
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('branchTab');
@@ -89,7 +91,7 @@ export class ResearchDialogComponent implements AfterViewInit, OnInit {
     const lab = this.labs().find((item) => item.id === id);
     if (!lab) return `Лаборатория #${id}`;
     const assigned = assignedProject(this.research(), id);
-    const status = assigned ? technology(assigned.technologyId).name :
+    const status = assigned ? this.presentation.researchName(technology(assigned.technologyId)) :
       lab.status ? BUILDING_STATUS_LABELS[lab.status] : 'Свободна';
     return `${lab.colony.planet.name} · #${id} · ${status}`;
   }

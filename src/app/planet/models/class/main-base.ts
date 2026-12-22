@@ -4,9 +4,8 @@ import { Building } from './building';
 export class MainBase extends Building {
   readonly type = BuildingType.Base;
   readonly code = 'HQ';
-  readonly name = 'Главная база';
-  readonly overview =
-    'Командный центр колонии. Даёт 10 энергии, места для 5 жителей и снабжает их водой и пищей: 0,5 воды и 1 пищи каждые 2 секунды. Одна база на планету. Снос невозможен.';
+  readonly nameKey = 'game.buildings.base.name';
+  readonly overviewKey = 'game.buildings.base.overview';
   readonly costCredits = 200;
   readonly costMinerals = 60;
   override readonly costWater = 20;

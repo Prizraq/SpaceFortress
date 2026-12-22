@@ -6,6 +6,7 @@ import { cargoSpace, maxCargoAmount, validTradeCargo } from '../../domain/trade-
 import { ShipyardConstants } from '../../models/class/shipyard-constants';
 import { SpaceshipType } from '../../models/enum/spaceship-type';
 import type { TradeCargo } from '../../models/interface/trade-cargo';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 @Component({
   selector: 'app-cargo-trade-dialog',
@@ -15,6 +16,7 @@ import type { TradeCargo } from '../../models/interface/trade-cargo';
 })
 export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
   private readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   readonly destinationPlanetId = input.required<string>();
   readonly closed = output<void>();

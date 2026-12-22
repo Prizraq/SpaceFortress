@@ -7,11 +7,11 @@
     <section class="display" aria-label="Конструктор кораблей">
       @if (selected(); as ship) {
         <div class="artwork">
-          <img [src]="ship.image" [alt]="ship.name" width="640" height="480" />
+          <img [src]="ship.image" [alt]="presentation.spaceshipName(ship)" width="640" height="480" />
           <span class="scanline" aria-hidden="true"></span>
         </div>
         <small>КОНФИГУРАЦИЯ / {{ selectedType() }}</small>
-        <h3>{{ ship.name }}</h3>
+        <h3>{{ presentation.spaceshipName(ship) }}</h3>
       } @else {
         <p>Исследуйте тип корабля, чтобы открыть его проектирование.</p>
       }
@@ -27,7 +27,7 @@
         @for (type of shipTypes(); track type) {
           <button type="button" class="ui-button ship-option" [class.selected]="selectedType() === type"
             [attr.aria-pressed]="selectedType() === type" (click)="selectType(type)">
-            {{ definitions[type].name }}
+            {{ presentation.spaceshipName(definitions[type]) }}
           </button>
         } @empty {
           <p>Сначала исследуйте тип корабля в разделе «Исследование».</p>
@@ -36,8 +36,8 @@
       <div class="specification">
         @if (selected(); as ship) {
           <small>ТЕХНИЧЕСКОЕ ДОСЬЕ / {{ selectedType() }}</small>
-          <h3>{{ ship.name }}</h3>
-          <p>{{ ship.description }}</p>
+          <h3>{{ presentation.spaceshipName(ship) }}</h3>
+          <p>{{ presentation.spaceshipDescription(ship) }}</p>
           <h4>Материалы и средства</h4>
           <table>
             <thead><tr><th scope="col">Ресурс</th><th scope="col">Нужно</th><th scope="col">Доступно</th></tr></thead>

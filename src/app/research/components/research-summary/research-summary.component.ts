@@ -6,6 +6,7 @@ import { estimateSeconds, Laboratory, progressFraction, refundFor, researchRate 
 import { formatDuration } from '../../../shared/helpers/format-duration';
 import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
 import { RESEARCH_RESOURCES, RESEARCH_RESOURCE_KEYS } from '../../models/class/research-constants';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 @Component({
   selector: 'app-research-summary',
@@ -14,6 +15,7 @@ import { RESEARCH_RESOURCES, RESEARCH_RESOURCE_KEYS } from '../../models/class/r
 })
 export class ResearchSummaryComponent {
   private readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
   private readonly confirmation = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
   readonly openResearch = output<void>();
   readonly pending = signal<number | null>(null);
@@ -27,7 +29,7 @@ export class ResearchSummaryComponent {
   readonly groups = computed(() => {
     const labs = this.game.laboratories();
     const assigned = new Map(this.game.research().projects.flatMap((project) => {
-      const name = technology(project.technologyId).name;
+      const name = this.presentation.researchName(technology(project.technologyId));
       const eta = estimateSeconds(project.technologyId, project, labs);
       const progress = Math.floor(progressFraction(project) * 100);
       const rates = researchRate(labs, project.labs.map((assignment) => assignment.labId));

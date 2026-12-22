@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuildingType } from '../../../planet/models/enum/building-type';
 import { FinancialSummaryComponent } from './financial-summary.component';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 
 describe('FinancialSummaryComponent', () => {
   let fixture: ComponentFixture<FinancialSummaryComponent>;
@@ -11,6 +13,17 @@ describe('FinancialSummaryComponent', () => {
     vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [FinancialSummaryComponent],
+      providers: [{
+        provide: TranslateService,
+        useValue: {
+          addLangs: vi.fn(),
+          use: vi.fn(() => of({})),
+          instant: vi.fn((key: string) => ({
+            'game.buildings.minerals.name': 'Минеральная шахта',
+            'game.buildings.gas.name': 'Газовая шахта',
+          } as Record<string, string>)[key] ?? key),
+        },
+      }],
     }).compileComponents();
     fixture = TestBed.createComponent(FinancialSummaryComponent);
     component = fixture.componentInstance;

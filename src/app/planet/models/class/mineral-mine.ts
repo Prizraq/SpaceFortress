@@ -5,9 +5,8 @@ import { Building } from './building';
 export class MineralMine extends Building {
   readonly type = BuildingType.Minerals;
   readonly code = 'MIN';
-  readonly name = 'Минеральная шахта';
-  readonly overview =
-    'Разрабатывает конечные минеральные запасы планеты. Добыча каждые 2 секунды требует 1 воды. Занимает 5 энергии.';
+  readonly nameKey = 'game.buildings.minerals.name';
+  readonly overviewKey = 'game.buildings.minerals.overview';
   readonly costCredits = 120;
   override readonly maintenancePerMinute = 15;
   readonly costMinerals = 30;

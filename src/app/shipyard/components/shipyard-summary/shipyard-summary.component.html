@@ -7,7 +7,7 @@
         @for (ship of group.ships; track ship.id) {
           <li>
             <img [src]="definitions[ship.type].image" alt="" width="50" height="38" />
-            <span>{{ definitions[ship.type].name }} #{{ ship.id }} · готов</span>
+            <span>{{ presentation.spaceshipName(definitions[ship.type]) }} #{{ ship.id }} · готов</span>
           </li>
         }
       </ul>

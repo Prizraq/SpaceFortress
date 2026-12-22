@@ -27,7 +27,7 @@
               [style.left.%]="node.x / 4.8" [style.top.px]="node.y"
               [attr.aria-pressed]="selected() === node.definition.id"
               (click)="select(node.definition.id)">
-              <span><strong>{{ node.definition.name }}</strong><small>{{ state(node.definition) }}</small></span>
+              <span><strong>{{ presentation.researchName(node.definition) }}</strong><small>{{ state(node.definition) }}</small></span>
             </button>
           }
         </div>
@@ -40,13 +40,13 @@
     <section class="details" aria-labelledby="technology-title">
       @let tech = definition();
       <small>{{ branchNames[tech.branch] }} / {{ state(tech) }}</small>
-      <h3 id="technology-title">{{ tech.name }}</h3>
-      <p>{{ tech.description }}</p>
+      <h3 id="technology-title">{{ presentation.researchName(tech) }}</h3>
+      <p>{{ presentation.researchDescription(tech) }}</p>
       <h4>Результат исследования</h4>
-      <p>{{ tech.result }}</p>
+      <p>{{ presentation.researchResult(tech) }}</p>
       @if (missing().length) {
         <h4>Необходимые незавершённые исследования</h4>
-        <ul>@for (dependency of missing(); track dependency.id) { <li>{{ dependency.name }}</li> }</ul>
+        <ul>@for (dependency of missing(); track dependency.id) { <li>{{ presentation.researchName(dependency) }}</li> }</ul>
       }
       @if (tech.research; as spec) {
         <p>Базовое время: {{ researchTime(spec.seconds) }}</p>

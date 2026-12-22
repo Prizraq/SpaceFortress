@@ -3,8 +3,8 @@ import type { SpaceshipType } from '../enum/spaceship-type';
 
 export interface Spaceship {
   readonly type: SpaceshipType;
-  readonly name: string;
-  readonly description: string;
+  readonly nameKey: string;
+  readonly descriptionKey: string;
   readonly image: string;
   readonly buildTime: number;
   readonly cost: SpaceshipCost;

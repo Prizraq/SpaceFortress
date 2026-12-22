@@ -4,7 +4,6 @@ import { BuildingType } from '../../planet/models/enum/building-type';
 import type { Colony } from '../../planet/models/interface/colony';
 import { ShipyardConstants } from '../models/class/shipyard-constants';
 import { freezeSpaceshipState } from '../helpers/shipyard-snapshot';
-import { technology } from '../../research/domain/research-catalogue';
 import type { ResearchId } from '../../research/models/interface/research-id';
 import type { Spaceship } from '../models/interface/spaceship';
 import type { SpaceshipCost } from '../models/interface/spaceship-cost';
@@ -71,10 +70,11 @@ export function startProblem(
   credits: number,
   paused: boolean,
   completedResearch: readonly ResearchId[],
+  technologyName: string,
 ): string | null {
   if (paused) return 'Игра на паузе.';
   if (!availableSpaceshipTypes(completedResearch).includes(type))
-    return `Сначала завершите исследование «${technology(ShipyardConstants.RESEARCH_BY_SPACESHIP[type]).name}».`;
+    return `Сначала завершите исследование «${technologyName}».`;
   if (!facility) return 'В выбранной колонии нет завершённой верфи.';
   if (facility.efficiency <= 0) return 'Верфи нужны энергия и работники.';
   if (busy) return 'Эта верфь уже занята. Выберите другую верфь или дождитесь завершения.';

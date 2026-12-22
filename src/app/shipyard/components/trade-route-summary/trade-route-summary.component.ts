@@ -3,6 +3,7 @@ import { GameSessionService } from '../../../game-session/services/game-session.
 import { ShipyardConstants } from '../../models/class/shipyard-constants';
 import type { TradeRoute } from '../../models/interface/trade-route';
 import { TradeRouteDialogComponent } from '../trade-route-dialog/trade-route-dialog.component';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 @Component({
   selector: 'app-trade-route-summary',
@@ -13,6 +14,7 @@ import { TradeRouteDialogComponent } from '../trade-route-dialog/trade-route-dia
 })
 export class TradeRouteSummaryComponent {
   private readonly game = inject(GameSessionService);
+  private readonly presentation = inject(GamePresentationService);
   private readonly confirmation = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
   readonly dialogOpen = signal(false);
   readonly editing = signal<TradeRoute | null>(null);
@@ -20,7 +22,7 @@ export class TradeRouteSummaryComponent {
   readonly error = signal('');
   readonly routes = computed(() => this.game.tradeRoutes().map((route) => ({
     route,
-    shipName: `${ShipyardConstants.SPACESHIPS.cargo.name} #${route.spaceshipId}`,
+    shipName: `${this.presentation.spaceshipName(ShipyardConstants.SPACESHIPS.cargo)} #${route.spaceshipId}`,
     origin: this.game.colonies()[route.originPlanetId]?.planet.name ?? route.originPlanetId,
     stops: route.stops.map((id) => this.game.colonies()[id]?.planet.name ?? id),
     wait: this.game.tradeRouteWaitStatus(route.id),

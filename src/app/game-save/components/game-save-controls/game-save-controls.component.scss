@@ -66,6 +66,12 @@
   margin-bottom: 6px;
   border-bottom-color: var(--line);
 }
+app-language-switcher {
+  display: block;
+  margin: 10px 0 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
 .feedback {
   position: fixed;
   top: auto;

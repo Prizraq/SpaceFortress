@@ -6,9 +6,9 @@ import type { ResearchId } from './research-id';
 export interface ResearchDefinition {
   readonly id: ResearchId;
   readonly branch: ResearchBranch;
-  readonly name: string;
-  readonly description: string;
-  readonly result: string;
+  readonly nameKey: string;
+  readonly descriptionKey: string;
+  readonly resultKey: string;
   readonly requires: readonly ResearchId[];
   readonly column: 0 | 1 | 2;
   readonly research?: {

@@ -17,6 +17,7 @@ import { FinancialSummaryComponent } from '../financial-summary/financial-summar
 import { ResearchSummaryComponent } from '../../../research/components/research-summary/research-summary.component';
 import { ShipyardSummaryComponent } from '../../../shipyard/components/shipyard-summary/shipyard-summary.component';
 import { TradeRouteSummaryComponent } from '../../../shipyard/components/trade-route-summary/trade-route-summary.component';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 type Overview = ReturnType<typeof ColonyDiagnostics.inspectColony>;
 
@@ -30,6 +31,7 @@ type Overview = ReturnType<typeof ColonyDiagnostics.inspectColony>;
 })
 export class ColonyAdvisorComponent {
   private readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
@@ -115,7 +117,7 @@ export class ColonyAdvisorComponent {
   }
 
   private buildingName(type: BuildingType, id: number): string {
-    return `${this.game.definition(type).name} #${id}`;
+    return `${this.presentation.buildingName(this.game.definition(type))} #${id}`;
   }
 
   private describe(problem: ColonyProblem, colony: Colony, overview: Overview) {
@@ -131,7 +133,7 @@ export class ColonyAdvisorComponent {
       case 'understaffed':
         return {
           key: `staffing:${problem.buildingId}`,
-          title: `${this.game.definition(problem.buildingType).name} #${problem.buildingId}: работников ${problem.assigned} из ${problem.required}`,
+          title: `${this.presentation.buildingName(this.game.definition(problem.buildingType))} #${problem.buildingId}: работников ${problem.assigned} из ${problem.required}`,
           action: overview.employed > problem.assigned
             ? 'Измените приоритеты зданий, чтобы перераспределить работников.'
             : overview.residents >= overview.capacity && this.canBuild(colony, BuildingType.Housing)
@@ -141,7 +143,7 @@ export class ColonyAdvisorComponent {
       case 'disabled':
         return {
           key: `disabled:${problem.buildingId}`,
-          title: `${this.game.definition(problem.buildingType).name} #${problem.buildingId}: отключено ${problem.financial ? 'из-за нехватки кредитов' : 'вручную'}`,
+          title: `${this.presentation.buildingName(this.game.definition(problem.buildingType))} #${problem.buildingId}: отключено ${problem.financial ? 'из-за нехватки кредитов' : 'вручную'}`,
           action: problem.financial
             ? 'Включите здание вручную, когда общий бюджет сможет покрыть его содержание.'
             : 'Если здание нужно, включите его в инспекторе.',

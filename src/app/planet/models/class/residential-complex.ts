@@ -4,9 +4,8 @@ import { Building } from './building';
 export class ResidentialComplex extends Building {
   readonly type = BuildingType.Housing;
   readonly code = 'HAB';
-  readonly name = 'Жилой комплекс';
-  readonly overview =
-    'Герметичные жилые модули. После завершения строительства лимит населения увеличивается на 20. Занимает 10 энергии.';
+  readonly nameKey = 'game.buildings.housing.name';
+  readonly overviewKey = 'game.buildings.housing.overview';
   readonly costCredits = 150;
   readonly costMinerals = 40;
   override readonly costWater = 30;

@@ -24,6 +24,8 @@ import { EMPTY_RESEARCH } from '../../research/models/class/research-constants';
 import { SpaceshipType } from '../../shipyard/models/enum/spaceship-type';
 import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constants';
 import { refundFor } from '../../shipyard/domain/shipyard-rules';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 
 describe('GameSessionService and simulation', () => {
   let service: GameSessionService;
@@ -163,7 +165,19 @@ describe('GameSessionService and simulation', () => {
     delayedTime = 0;
     const now = performance.now.bind(performance);
     vi.spyOn(performance, 'now').mockImplementation(() => now() + delayedTime);
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({
+      providers: [{
+        provide: TranslateService,
+        useValue: {
+          addLangs: vi.fn(),
+          use: vi.fn(() => of({})),
+          instant: vi.fn((key: string) => ({
+            'game.research.cargo-ship.name': 'Малый грузовой корабль',
+            'game.research.colony-ship.name': 'Колониальный корабль',
+          } as Record<string, string>)[key] ?? key),
+        },
+      }],
+    });
     service = TestBed.inject(GameSessionService);
     service.setSystemPaused(false);
   });

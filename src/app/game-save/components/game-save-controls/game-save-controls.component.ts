@@ -2,10 +2,11 @@ import { DatePipe } from '@angular/common';
 import { Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
 import { GameSaveService } from '../../services/game-save.service';
 import { GameIconComponent } from '../../../shared/components/game-icon/game-icon.component';
+import { LanguageSwitcherComponent } from '../../../localization/components/language-switcher/language-switcher.component';
 
 @Component({
   selector: 'app-game-save-controls',
-  imports: [DatePipe, GameIconComponent],
+  imports: [DatePipe, GameIconComponent, LanguageSwitcherComponent],
   templateUrl: './game-save-controls.component.html',
   styleUrl: './game-save-controls.component.scss',
   host: {

@@ -5,6 +5,8 @@ import { WorkerPriority } from '../../models/enum/worker-priority';
 import { TaxRate } from '../../models/enum/tax-rate';
 import { PlanetService } from '../../../shared/services/planet.service';
 import { PlanetMapComponent } from './planet-map.component';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 
 describe('PlanetMapComponent', () => {
   let fixture: ComponentFixture<PlanetMapComponent>;
@@ -40,7 +42,20 @@ describe('PlanetMapComponent', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
       'data:image/png;base64,surface',
     );
-    await TestBed.configureTestingModule({ imports: [PlanetMapComponent] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [PlanetMapComponent],
+      providers: [{
+        provide: TranslateService,
+        useValue: {
+          addLangs: vi.fn(),
+          use: vi.fn(() => of({})),
+          instant: vi.fn((key: string) => ({
+            'game.buildings.base.name': 'Главная база',
+            'game.buildings.base.overview': 'Командный центр колонии.',
+          } as Record<string, string>)[key] ?? key),
+        },
+      }],
+    }).compileComponents();
     fixture = TestBed.createComponent(PlanetMapComponent);
     component = fixture.componentInstance;
     component.game.setSystemPaused(false);

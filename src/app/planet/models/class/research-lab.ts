@@ -4,9 +4,8 @@ import { Building } from './building';
 export class ResearchLab extends Building {
   readonly type = BuildingType.ResearchLab;
   readonly code = 'LAB';
-  readonly name = 'Исследовательская лаборатория';
-  readonly overview =
-    'Комплекс для исследований. Резервирует 20 энергии при строительстве и пока включён. Для полной скорости исследований нужно 8 работников.';
+  readonly nameKey = 'game.buildings.research-lab.name';
+  readonly overviewKey = 'game.buildings.research-lab.overview';
   readonly costCredits = 280;
   readonly costMinerals = 60;
   override readonly costWater = 20;

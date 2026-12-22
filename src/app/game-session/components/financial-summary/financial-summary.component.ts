@@ -4,6 +4,7 @@ import { formatCredits } from '../../helpers/format-credits';
 import { FINANCIAL_NUMBERS } from '../../models/class/game-session-constants';
 import * as ColonyFinance from '../../../planet/domain/colony-finances';
 import * as ColonyTaxes from '../../../planet/domain/colony-taxes';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 @Component({
   selector: 'app-financial-summary',
@@ -13,6 +14,7 @@ import * as ColonyTaxes from '../../../planet/domain/colony-taxes';
 })
 export class FinancialSummaryComponent {
   readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
   readonly creditText = computed(() =>
     formatCredits(this.game.wholeCredits(), this.game.creditRemainder()),
   );
@@ -27,7 +29,7 @@ export class FinancialSummaryComponent {
         .map((building) => ({
           id: building.id,
           colonyName: colony.planet.name,
-          name: this.game.definition(building.type).name,
+          name: this.presentation.buildingName(this.game.definition(building.type)),
         })),
     ),
   );

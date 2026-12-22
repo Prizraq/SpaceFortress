@@ -5,9 +5,8 @@ import { Building } from './building';
 export class GasMine extends Building {
   readonly type = BuildingType.Gas;
   readonly code = 'GAS';
-  readonly name = 'Газовая шахта';
-  readonly overview =
-    'Извлекает газ каждые 2 секунды, расходуя 1 воды. Останавливается при истощении запасов или нехватке воды. Занимает 5 энергии.';
+  readonly nameKey = 'game.buildings.gas.name';
+  readonly overviewKey = 'game.buildings.gas.overview';
   readonly costCredits = 120;
   override readonly maintenancePerMinute = 15;
   readonly costMinerals = 35;

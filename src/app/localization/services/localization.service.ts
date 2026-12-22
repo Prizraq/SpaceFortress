@@ -17,7 +17,7 @@ export class LocalizationService {
   readonly currentLanguage: Signal<LanguageCode>;
   readonly isLoading: Signal<boolean>;
 
-  private readonly ngxTranslate = inject(TranslateService);
+  private readonly ngxTranslate = inject(TranslateService, { optional: true });
   private readonly loading = signal(false);
   private readonly current = signal<LanguageCode>(LanguageCode.Russian);
   private requestSequence = 0;
@@ -27,7 +27,7 @@ export class LocalizationService {
   constructor() {
     this.isLoading = this.loading.asReadonly();
     this.currentLanguage = this.current.asReadonly();
-    this.ngxTranslate.addLangs(this.languages.map(({ code }) => code));
+    this.ngxTranslate?.addLangs(this.languages.map(({ code }) => code));
   }
 
   initialize(): Promise<boolean> {
@@ -41,6 +41,7 @@ export class LocalizationService {
 
   translate(key: string): string {
     this.current();
+    if (!this.ngxTranslate) return key;
     const translation = this.ngxTranslate.instant(key);
     return typeof translation === 'string' ? translation : key;
   }
@@ -59,6 +60,15 @@ export class LocalizationService {
     this.activeSubscription?.unsubscribe();
     this.loading.set(true);
 
+    const ngxTranslate = this.ngxTranslate;
+    if (!ngxTranslate) {
+      this.current.set(language);
+      document.documentElement.lang = language;
+      if (saveSelection) this.saveLanguage(language);
+      this.loading.set(false);
+      return Promise.resolve(true);
+    }
+
     return new Promise((resolve) => {
       let settled = false;
       const settle = (result: boolean): void => {
@@ -75,7 +85,7 @@ export class LocalizationService {
         settle(false);
       };
 
-      this.activeSubscription = this.ngxTranslate.use(language).subscribe({
+      this.activeSubscription = ngxTranslate.use(language).subscribe({
         next: () => {
           if (requestId !== this.requestSequence) {
             settle(false);
@@ -93,7 +103,7 @@ export class LocalizationService {
             return;
           }
 
-          this.activeSubscription = this.ngxTranslate.use(LanguageCode.Russian).subscribe({
+          this.activeSubscription = ngxTranslate.use(LanguageCode.Russian).subscribe({
             next: () => {
               if (requestId !== this.requestSequence) {
                 settle(false);

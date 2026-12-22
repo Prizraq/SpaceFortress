@@ -5,10 +5,11 @@ import { GameSave } from '../../models/interface/game-save';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import { GameSaveStorageService } from '../../services/game-save-storage.service';
 import { GameSaveService } from '../../services/game-save.service';
+import { LanguageSwitcherComponent } from '../../../localization/components/language-switcher/language-switcher.component';
 
 @Component({
   selector: 'app-game-start',
-  imports: [DatePipe],
+  imports: [DatePipe, LanguageSwitcherComponent],
   templateUrl: './game-start.component.html',
   styleUrl: './game-start.component.scss',
 })

@@ -5,9 +5,8 @@ import { Building } from './building';
 export class PowerStation extends Building {
   readonly type = BuildingType.Power;
   readonly code = 'EN';
-  readonly name = 'Энергостанция';
-  readonly overview =
-    'Солнечный энергетический комплекс. Чем ближе планета к солнцу, тем больше свободной энергии добавляется после завершения строительства.';
+  readonly nameKey = 'game.buildings.power.name';
+  readonly overviewKey = 'game.buildings.power.overview';
   readonly costCredits = 100;
   readonly costMinerals = 40;
   override readonly costGas = 10;

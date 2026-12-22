@@ -7,6 +7,8 @@ import { SpaceshipType } from '../../models/enum/spaceship-type';
 import { ShipyardConstants } from '../../models/class/shipyard-constants';
 import { availableSpaceshipTypes, productionRate, startProblem } from '../../domain/shipyard-rules';
 import type { ShipyardFacility } from '../../domain/shipyard-rules';
+import { technology } from '../../../research/domain/research-catalogue';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 @Component({
   selector: 'app-shipyard-dialog',
@@ -15,6 +17,7 @@ import type { ShipyardFacility } from '../../domain/shipyard-rules';
 })
 export class ShipyardDialogComponent implements AfterViewInit, OnInit {
   private readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly panels = viewChild.required<ElementRef<HTMLDivElement>>('panels');
   readonly preferredColony = input<string>();
@@ -68,6 +71,9 @@ export class ShipyardDialogComponent implements AfterViewInit, OnInit {
       this.game.wholeCredits(),
       this.paused(),
       this.game.research().completed,
+      this.presentation.researchName(
+        technology(ShipyardConstants.RESEARCH_BY_SPACESHIP[type]),
+      ),
     );
   });
   readonly resources = computed(() => {

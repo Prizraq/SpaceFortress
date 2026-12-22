@@ -41,11 +41,13 @@ import type { TradeCargo } from '../../shipyard/models/interface/trade-cargo';
 import { cargoSpace, validTradeCargo } from '../../shipyard/domain/trade-cargo';
 import * as TradeRouteRules from '../../shipyard/domain/trade-route-rules';
 import type { TradeRoute } from '../../shipyard/models/interface/trade-route';
+import { GamePresentationService } from '../../localization/services/game-presentation.service';
 
 @Injectable({ providedIn: 'root' })
 export class GameSessionService {
   private readonly document = inject(DOCUMENT);
   private readonly planetFactory = inject(PlanetService);
+  private readonly presentation = inject(GamePresentationService);
   private readonly sessionState = signal(this.initialSession());
   private readonly hiddenState = signal(this.document.visibilityState === 'hidden');
   private readonly systemPausedState = signal(true);
@@ -162,7 +164,7 @@ export class GameSessionService {
       maintenanceShortfall: state.maintenanceShortfall,
       planets: state.planets.map((planet) => ({
         id: planet.id,
-        name: planet.name,
+        name: planet.nameOverride ?? planet.name,
         radius: planet.radius,
         distanceFromSun: planet.distanceFromSun,
         orbitalPeriod: planet.orbitalPeriod,
@@ -217,7 +219,18 @@ export class GameSessionService {
     const wasSystemPaused = this.systemPaused();
     this.setSystemPaused(true);
     try {
-      const planets = Object.freeze(save.planets.map(ColonySimulation.freezePlanet));
+      const planets = Object.freeze(save.planets.map((savedPlanet) => ColonySimulation.freezePlanet({
+        id: savedPlanet.id,
+        name: savedPlanet.name,
+        nameOverride: savedPlanet.name,
+        radius: savedPlanet.radius,
+        distanceFromSun: savedPlanet.distanceFromSun,
+        orbitalPeriod: savedPlanet.orbitalPeriod,
+        mass: savedPlanet.mass,
+        gravity: savedPlanet.gravity,
+        athmosphere: savedPlanet.athmosphere,
+        resourses: savedPlanet.resourses,
+      })));
       const byId = new Map(planets.map((planet) => [planet.id, planet]));
       const colonies: Record<string, Colony> = {};
       const bonuses = researchBonuses(save.research.completed);
@@ -523,6 +536,9 @@ export class GameSessionService {
     const problem = ShipyardRules.startProblem(
       type, facility, colonyYards.length > 0 && colonyYards.every((item) => busyIds.has(item.id)),
       facility?.colony.stocks, state.credits, this.paused(), state.research.completed,
+      this.presentation.researchName(
+        technology(ShipyardConstants.RESEARCH_BY_SPACESHIP[type]),
+      ),
     );
     if (problem) return problem;
     if (!facility) throw new Error('Validated shipyard assignment is missing its facility.');

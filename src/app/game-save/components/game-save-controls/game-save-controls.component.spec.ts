@@ -60,8 +60,9 @@ describe('GameSaveControlsComponent', () => {
     expect(menu.hidden).toBe(true);
     click('[data-game-menu-toggle]');
     expect(menu.hidden).toBe(false);
-    expect(Array.from(menu.querySelectorAll('button'), (button) => button.textContent?.trim()))
+    expect(Array.from(menu.querySelectorAll('.menu-actions button'), (button) => button.textContent?.trim()))
       .toEqual(['Новая игра', 'Сохранить', 'Загрузить', 'Экспорт', 'Импорт']);
+    expect(menu.querySelector('app-language-switcher')).not.toBeNull();
     document.body.click();
     fixture.detectChanges();
     expect(menu.hidden).toBe(true);

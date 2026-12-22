@@ -6,7 +6,7 @@
       </button>
       <div class="planet-name">
         <span>КОЛОНИАЛЬНОЕ УПРАВЛЕНИЕ / ГЕЛИОС</span>
-        <h1>{{ planet().name }}</h1>
+        <h1>{{ presentation.planetName(planet()) }}</h1>
       </div>
     </header>
 
@@ -16,14 +16,14 @@
         ><strong data-resource="credits" [title]="creditText()">{{ game.wholeCredits() }}</strong>
       </div>
       <div>
-        <app-game-icon name="minerals" /><span>Минералы</span
+        <app-game-icon name="minerals" /><span>{{ presentation.resourceName(resource.Minerals) }}</span
         ><strong data-resource="minerals">{{
           resourceNumbers.format(colony.stocks.minerals)
         }}</strong>
       </div>
       <div>
         <app-game-icon name="water" /><span
-          >Вода
+          >{{ presentation.resourceName(resource.Water) }}
           <small
             data-water-balance
             [class.water-deficit]="water().balance < 0"
@@ -46,7 +46,7 @@
         [class.food-deficit]="foodLevel() === 'deficit'"
       >
         <app-game-icon name="food" /><span
-          >Пища
+          >{{ presentation.resourceName(resource.Food) }}
           <small
             data-food-balance
             [title]="
@@ -67,11 +67,11 @@
         </strong>
       </div>
       <div>
-        <app-game-icon name="gas" /><span>Газ</span
+        <app-game-icon name="gas" /><span>{{ presentation.resourceName(resource.Gas) }}</span
         ><strong data-resource="gas">{{ headerNumbers.format(colony.stocks.gas) }}</strong>
       </div>
       <div class="energy">
-        <app-game-icon name="power" /><span>Свободная энергия</span
+        <app-game-icon name="power" /><span>{{ presentation.resourceName(resource.Energy) }}</span
         ><strong data-resource="energy" [title]="formatEnergy(workforce().energyUnits, true)">{{ formatEnergy(workforce().energyUnits, true, 0) }}</strong>
       </div>
       <div>
@@ -426,7 +426,7 @@
           [attr.aria-labelledby]="surfacePatternId + '-tab-overview'"
           [hidden]="activeTab() !== 'overview'"
         >
-          <div class="section-heading"><h2>{{ planet().name }}</h2></div>
+          <div class="section-heading"><h2>{{ presentation.planetName(planet()) }}</h2></div>
           <span class="eyebrow">ПЛАНЕТАРНАЯ ТЕЛЕМЕТРИЯ</span>
           <dl>
             <div><dt>Атмосфера</dt><dd>{{ planet().athmosphere ? 'Есть' : 'Нет' }}</dd></div>
@@ -435,9 +435,9 @@
             <div><dt>Радиус</dt><dd>{{ resourceNumbers.format(planet().radius) }} км</dd></div>
             <div><dt>Масса</dt><dd>{{ planet().mass }} М⊕</dd></div>
             <div><dt>Гравитация</dt><dd>{{ planet().gravity }} м/с²</dd></div>
-            <div><dt>Содержание минералов</dt><dd>{{ planet().resourses.minerals }}%</dd></div>
-            <div><dt>Содержание воды</dt><dd>{{ planet().resourses.water }}%</dd></div>
-            <div><dt>Содержание газа</dt><dd>{{ planet().resourses.gas }}%</dd></div>
+            <div><dt>Содержание {{ presentation.resourceName(resource.Minerals).toLowerCase() }}</dt><dd>{{ planet().resourses.minerals }}%</dd></div>
+            <div><dt>Содержание {{ presentation.resourceName(resource.Water).toLowerCase() }}</dt><dd>{{ planet().resourses.water }}%</dd></div>
+            <div><dt>Содержание {{ presentation.resourceName(resource.Gas).toLowerCase() }}</dt><dd>{{ planet().resourses.gas }}%</dd></div>
           </dl>
           <h2>Сводка колонии</h2>
           <dl data-colony-overview>

@@ -14,7 +14,7 @@
       <option value="">Выберите колонию</option>
       @for (item of origins(); track item.colony.planet.id) {
         <option [value]="item.colony.planet.id">
-          {{ item.colony.planet.name }} · кораблей: {{ item.ships.length }}
+          {{ presentation.planetName(item.colony.planet) }} · кораблей: {{ item.ships.length }}
         </option>
       }
     </select>

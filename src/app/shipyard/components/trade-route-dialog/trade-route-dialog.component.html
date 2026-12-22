@@ -14,7 +14,7 @@
       <select #originSelect class="ui-select" id="route-origin" [value]="originId() ?? ''" (change)="selectOrigin(originSelect.value)">
         <option value="">Выберите колонию</option>
         @for (item of starts(); track item.colony.planet.id) {
-          <option [value]="item.colony.planet.id">{{ item.colony.planet.name }} · кораблей: {{ item.ships.length }}</option>
+          <option [value]="item.colony.planet.id">{{ presentation.planetName(item.colony.planet) }} · кораблей: {{ item.ships.length }}</option>
         }
       </select>
       @if (origin(); as selectedOrigin) {
@@ -48,7 +48,7 @@
         <option value="">Выберите колонию с космодромом</option>
         @for (colony of allStopColonies(); track colony.planet.id) {
           @if (colony.planet.id !== originId() && !stops().includes(colony.planet.id)) {
-            <option [value]="colony.planet.id">{{ colony.planet.name }}</option>
+            <option [value]="colony.planet.id">{{ presentation.planetName(colony.planet) }}</option>
           }
         }
       </select>

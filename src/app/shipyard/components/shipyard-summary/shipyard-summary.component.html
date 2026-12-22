@@ -1,9 +1,9 @@
 <h2>Корабли и производство</h2>
 @for (group of groups(); track group.planet.id) {
   <article>
-    <h3>{{ group.planet.name }}</h3>
+    <h3>{{ presentation.planetName(group.planet) }}</h3>
     @if (group.ships.length) {
-      <ul class="ships" aria-label="Построенные корабли: {{ group.planet.name }}">
+      <ul class="ships" aria-label="Построенные корабли: {{ presentation.planetName(group.planet) }}">
         @for (ship of group.ships; track ship.id) {
           <li>
             <img [src]="definitions[ship.type].image" alt="" width="50" height="38" />

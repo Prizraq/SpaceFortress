@@ -28,7 +28,7 @@ export class FinancialSummaryComponent {
         .filter((building) => building.disabledByFinance)
         .map((building) => ({
           id: building.id,
-          colonyName: colony.planet.name,
+          colonyName: this.presentation.planetName(colony.planet),
           name: this.presentation.buildingName(this.game.definition(building.type)),
         })),
     ),

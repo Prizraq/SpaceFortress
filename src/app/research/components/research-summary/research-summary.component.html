@@ -1,7 +1,7 @@
 <h2>Исследования колоний</h2>
 @for (group of groups(); track group.planet.id) {
   <article>
-    <h3>{{ group.planet.name }}</h3>
+    <h3>{{ presentation.planetName(group.planet) }}</h3>
     <ul>
       @for (lab of group.labs; track lab.id) {
         <li>

@@ -2,12 +2,12 @@
 
 <section class="ui-panel" aria-labelledby="planet-title">
   <div class="panel-topline">
-    <span>ОБЪЕКТ / {{ data.name }}</span>
+    <span>ОБЪЕКТ / {{ presentation.planetName(data) }}</span>
     <button class="close-button" type="button" (click)="closed.emit()" aria-label="Закрыть панель" title="Закрыть панель">&times;</button>
   </div>
   <div class="planet-heading">
     <span class="eyebrow">ПЛАНЕТАРНАЯ ТЕЛЕМЕТРИЯ</span>
-    <h2 id="planet-title">{{ data.name }}</h2>
+    <h2 id="planet-title">{{ presentation.planetName(data) }}</h2>
     <span class="class-label">{{ data.athmosphere ? 'АТМОСФЕРА ОБНАРУЖЕНА' : 'БЕЗ АТМОСФЕРЫ' }}</span>
   </div>
   <div class="planet-actions" aria-label="Действия с планетой">
@@ -42,15 +42,15 @@
   </dl>
   <div class="section-label"><span>РЕСУРСНЫЕ СИГНАТУРЫ</span><span>03</span></div>
   <div class="resource">
-    <div><span>◆ <b>Минералы</b></span><strong>{{ data.resourses.minerals }}%</strong></div>
+    <div><span>◆ <b>{{ presentation.resourceName(resource.Minerals) }}</b></span><strong>{{ data.resourses.minerals }}%</strong></div>
     <div class="resource-track"><span [style.width.%]="data.resourses.minerals"></span></div>
   </div>
   <div class="resource water">
-    <div><span>H₂O <b>Вода</b></span><strong>{{ data.resourses.water }}%</strong></div>
+    <div><span>H₂O <b>{{ presentation.resourceName(resource.Water) }}</b></span><strong>{{ data.resourses.water }}%</strong></div>
     <div class="resource-track"><span [style.width.%]="data.resourses.water"></span></div>
   </div>
   <div class="resource">
-    <div><span>◌ <b>Газ</b></span><strong>{{ data.resourses.gas }}%</strong></div>
+    <div><span>◌ <b>{{ presentation.resourceName(resource.Gas) }}</b></span><strong>{{ data.resourses.gas }}%</strong></div>
     <div class="resource-track"><span [style.width.%]="data.resourses.gas"></span></div>
   </div>
   <footer class="panel-footer"><span class="signal-bars">▂▄▆█</span> ТЕЛЕМЕТРИЯ В РЕАЛЬНОМ ВРЕМЕНИ</footer>

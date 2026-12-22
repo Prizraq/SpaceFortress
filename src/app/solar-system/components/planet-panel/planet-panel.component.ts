@@ -3,6 +3,8 @@ import { Planet } from '../../../shared/models/interface/planet';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import { BuildingType } from '../../../planet/models/enum/building-type';
 import { SpaceshipType } from '../../../shipyard/models/enum/spaceship-type';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import { ProducedResource } from '../../../planet/models/enum/produced-resource';
 
 @Component({
   selector: 'app-planet-panel',
@@ -13,6 +15,8 @@ import { SpaceshipType } from '../../../shipyard/models/enum/spaceship-type';
 export class PlanetPanelComponent {
   readonly planet = input.required<Planet>();
   private readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
+  readonly resource = ProducedResource;
   readonly finances = computed(() =>
     this.game.colonyFinances().find((colony) => colony.planetId === this.planet().id),
   );

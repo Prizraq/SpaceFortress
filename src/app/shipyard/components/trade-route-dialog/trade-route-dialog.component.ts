@@ -5,6 +5,7 @@ import { cargoSpace, maxCargoAmount } from '../../domain/trade-cargo';
 import type { TradeCargo } from '../../models/interface/trade-cargo';
 import type { TradeRoute } from '../../models/interface/trade-route';
 import { BuildingType } from '../../../planet/models/enum/building-type';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 const EMPTY_CARGO: TradeCargo = { minerals: 0, gas: 0, water: 0, food: 0 };
 
@@ -16,6 +17,7 @@ const EMPTY_CARGO: TradeCargo = { minerals: 0, gas: 0, water: 0, food: 0 };
 })
 export class TradeRouteDialogComponent implements AfterViewInit, OnInit {
   private readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   readonly route = input<TradeRoute | null>(null);
   readonly closed = output<void>();
@@ -173,7 +175,7 @@ export class TradeRouteDialogComponent implements AfterViewInit, OnInit {
 
   planetName(id: string | null): string {
     if (!id) return 'Не выбрано';
-    return this.game.colonies()[id]?.planet.name ??
-      this.game.planets().find((planet) => planet.id === id)?.name ?? id;
+    const planet = this.game.colonies()[id]?.planet ?? this.game.planets().find((item) => item.id === id);
+    return planet ? this.presentation.planetName(planet) : id;
   }
 }

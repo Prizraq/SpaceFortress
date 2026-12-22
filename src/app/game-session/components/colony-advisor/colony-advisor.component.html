@@ -36,9 +36,9 @@
       @for (card of cards(); track card.planet.id) {
         <article [attr.data-advisor-colony]="card.planet.id">
           <header>
-            <h3>{{ card.planet.name }}</h3>
+            <h3>{{ presentation.planetName(card.planet) }}</h3>
             <button type="button" (click)="openColony(card.planet)"
-              [attr.aria-label]="(card.planet.id === currentPlanetId() ? 'Вернуться к карте: ' : 'Открыть поверхность: ') + card.planet.name">
+              [attr.aria-label]="(card.planet.id === currentPlanetId() ? 'Вернуться к карте: ' : 'Открыть поверхность: ') + presentation.planetName(card.planet)">
               {{ card.planet.id === currentPlanetId() ? 'К карте' : 'На поверхность' }}
             </button>
           </header>
@@ -52,7 +52,7 @@
             <dt>Свободная энергия</dt><dd>{{ formatEnergy(card.energyUnits, true) }}</dd>
           </dl>
           @if (card.warnings.length) {
-            <ul aria-label="Предупреждения: {{ card.planet.name }}">
+            <ul aria-label="Предупреждения: {{ presentation.planetName(card.planet) }}">
               @for (warning of card.warnings; track warning.key) {
                 <li [attr.data-advisor-warning]="warning.key">
                   <strong>{{ warning.title }}</strong>
@@ -83,8 +83,8 @@
           <li [attr.data-journal-planet]="item.planet.id">
             <p><strong>{{ journalTime(item.entry.gameTime) }}</strong> · {{ item.title }}</p>
             <button type="button" (click)="openColony(item.planet)"
-              [attr.aria-label]="(item.planet.id === currentPlanetId() ? 'Вернуться к карте: ' : 'Открыть поверхность: ') + item.planet.name">
-              {{ item.planet.name }}
+              [attr.aria-label]="(item.planet.id === currentPlanetId() ? 'Вернуться к карте: ' : 'Открыть поверхность: ') + presentation.planetName(item.planet)">
+              {{ presentation.planetName(item.planet) }}
             </button>
           </li>
         } @empty {

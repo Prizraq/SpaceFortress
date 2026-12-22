@@ -43,7 +43,7 @@ export class ShipyardDialogComponent implements AfterViewInit, OnInit {
       const id = facility.colony.planet.id;
       const group = groups.get(id);
       if (group) group.facilities.push(facility);
-      else groups.set(id, { id, name: facility.colony.planet.name, facilities: [facility] });
+      else groups.set(id, { id, name: this.presentation.planetName(facility.colony.planet), facilities: [facility] });
     }
     return [...groups.values()];
   });

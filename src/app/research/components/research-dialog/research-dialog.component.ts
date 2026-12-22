@@ -93,7 +93,7 @@ export class ResearchDialogComponent implements AfterViewInit, OnInit {
     const assigned = assignedProject(this.research(), id);
     const status = assigned ? this.presentation.researchName(technology(assigned.technologyId)) :
       lab.status ? BUILDING_STATUS_LABELS[lab.status] : 'Свободна';
-    return `${lab.colony.planet.name} · #${id} · ${status}`;
+    return `${this.presentation.planetName(lab.colony.planet)} · #${id} · ${status}`;
   }
 
   progressLabel(): string {

@@ -23,8 +23,13 @@ export class TradeRouteSummaryComponent {
   readonly routes = computed(() => this.game.tradeRoutes().map((route) => ({
     route,
     shipName: `${this.presentation.spaceshipName(ShipyardConstants.SPACESHIPS.cargo)} #${route.spaceshipId}`,
-    origin: this.game.colonies()[route.originPlanetId]?.planet.name ?? route.originPlanetId,
-    stops: route.stops.map((id) => this.game.colonies()[id]?.planet.name ?? id),
+    origin: this.game.colonies()[route.originPlanetId]
+      ? this.presentation.planetName(this.game.colonies()[route.originPlanetId].planet)
+      : route.originPlanetId,
+    stops: route.stops.map((id) => {
+      const planet = this.game.colonies()[id]?.planet;
+      return planet ? this.presentation.planetName(planet) : id;
+    }),
     wait: this.game.tradeRouteWaitStatus(route.id),
   })));
 

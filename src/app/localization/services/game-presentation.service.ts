@@ -3,6 +3,7 @@ import type { BuildingDefinition } from '../../planet/models/interface/building-
 import type { ResearchDefinition } from '../../research/models/interface/research-definition';
 import type { Spaceship } from '../../shipyard/models/interface/spaceship';
 import type { Planet } from '../../shared/models/interface/planet';
+import type { ProducedResource } from '../../planet/models/enum/produced-resource';
 import { LocalizationService } from './localization.service';
 
 @Injectable({ providedIn: 'root' })
@@ -38,6 +39,10 @@ export class GamePresentationService {
 
   spaceshipDescription(definition: Spaceship): string {
     return this.text(definition.descriptionKey);
+  }
+
+  resourceName(resource: ProducedResource): string {
+    return this.text(`game.resources.${resource}.name`);
   }
 
   planetName(planet: Planet): string {

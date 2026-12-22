@@ -5,5 +5,134 @@
     "en": "English",
     "ja": "Japanese",
     "testMessage": "Localization test"
+  },
+  "game": {
+    "planets": {
+      "ares-2": {
+        "name": "Ares-2"
+      },
+      "terra-3": {
+        "name": "Terra-3"
+      },
+      "boreya-4": {
+        "name": "Boreya-4"
+      }
+    },
+    "buildings": {
+      "base": {
+        "name": "Main Base",
+        "overview": "Colony command center. Provides 10 energy, housing for 5 residents, and supplies water and food. One base per planet; cannot be demolished."
+      },
+      "power": {
+        "name": "Power Station",
+        "overview": "Solar power complex. Closer planets generate more surplus energy when construction is complete."
+      },
+      "water": {
+        "name": "Water Station",
+        "overview": "Extracts and purifies water. Output depends on the planet’s water content. Uses 5 energy."
+      },
+      "minerals": {
+        "name": "Mineral Mine",
+        "overview": "Extracts finite planetary mineral deposits. Mining every 2 seconds requires 1 water. Uses 5 energy."
+      },
+      "gas": {
+        "name": "Gas Mine",
+        "overview": "Extracts gas every 2 seconds, consuming 1 water. Stops when deposits are depleted or water runs short. Uses 5 energy."
+      },
+      "housing": {
+        "name": "Residential Complex",
+        "overview": "Sealed residential modules. Adds 20 population capacity when complete. Uses 10 energy."
+      },
+      "farm": {
+        "name": "Farm",
+        "overview": "Grows food. Produces 4 food every 2 seconds using 1 water; pauses without water. Uses 5 energy."
+      },
+      "research-lab": {
+        "name": "Research Laboratory",
+        "overview": "Research complex. Reserves 20 energy while being built and enabled. Eight workers are needed for full research speed."
+      },
+      "shipyard": {
+        "name": "Shipyard",
+        "overview": "Orbital assembly complex for small interplanetary ships. Production requires power and skilled workers; neighboring active shipyards speed assembly."
+      },
+      "spaceport": {
+        "name": "Spaceport",
+        "overview": "Orbital terminal for launching, unloading, and servicing interplanetary ships."
+      }
+    },
+    "research": {
+      "water-recycling": {
+        "name": "Closed-Loop Water Recycling",
+        "description": "Orbital-alloy membranes recover water from waste once discarded through airlocks.",
+        "result": "All colonies: water station output +20%."
+      },
+      "closed-farming": {
+        "name": "Orbital Agronomy",
+        "description": "Plants no longer wait for sunrise: the farm tunes spectrum and daylight for every tier.",
+        "result": "All colonies: farm food output +25%, with no additional water use."
+      },
+      "precision-mining": {
+        "name": "Precision Mining",
+        "description": "Seismic tomography guides the drill along the vein instead of through barren rock.",
+        "result": "All colonies: mineral mining rate +25%; deposit sizes are unchanged."
+      },
+      "gas-separation": {
+        "name": "Cryogenic Separation",
+        "description": "A cooling cascade captures volatile fractions before they escape into the atmosphere.",
+        "result": "All colonies: gas mining rate +25%; deposit sizes are unchanged."
+      },
+      "solar-collectors": {
+        "name": "Multilayer Collectors",
+        "description": "Each panel layer captures its share of the spectrum, feeding diffuse light into distant colonies.",
+        "result": "All colonies: +4 base power for each fully staffed power station."
+      },
+      "shipyard": {
+        "name": "Shipyard",
+        "description": "Hull sections meet silently on an assembly frame, without weight or wind.",
+        "result": "Unlocks shipyard construction."
+      },
+      "cargo-ship": {
+        "name": "Small Cargo Ship",
+        "description": "Interchangeable containers turn the same tug into a tanker or ore carrier.",
+        "result": "Unlocks production of the Small Cargo Ship at the shipyard."
+      },
+      "colony-ship": {
+        "name": "Colony Ship",
+        "description": "Its hold contains sealed modules and everything needed for the first night beneath a new sky.",
+        "result": "Unlocks production of the Colony Ship at the shipyard."
+      },
+      "spaceport": {
+        "name": "Spaceport",
+        "description": "Landing beacons, fuel farms, and control link the surface to orbit.",
+        "result": "Unlocks spaceport construction."
+      }
+    },
+    "spaceships": {
+      "cargo": {
+        "name": "Small Cargo Ship",
+        "description": "A compact Cascade-class interplanetary transport. Its reinforced hold supplies remote settlements, while maneuvering engines let it use small orbital docks."
+      },
+      "colony": {
+        "name": "Colony Ship",
+        "description": "The New Horizon autonomous module combines living quarters, navigation, and equipment for a first base. Built for a long colonist voyage, it begins settlement after launch."
+      }
+    },
+    "resources": {
+      "minerals": {
+        "name": "Minerals"
+      },
+      "water": {
+        "name": "Water"
+      },
+      "gas": {
+        "name": "Gas"
+      },
+      "energy": {
+        "name": "Energy"
+      },
+      "food": {
+        "name": "Food"
+      }
+    }
   }
 }

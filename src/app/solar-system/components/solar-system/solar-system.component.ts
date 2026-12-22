@@ -23,6 +23,7 @@ import { ColonyAdvisorComponent } from '../../../game-session/components/colony-
 import { ResearchDialogComponent } from '../../../research/components/research-dialog/research-dialog.component';
 import { ShipyardDialogComponent } from '../../../shipyard/components/shipyard-dialog/shipyard-dialog.component';
 import { CargoTradeDialogComponent } from '../../../shipyard/components/cargo-trade-dialog/cargo-trade-dialog.component';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 @Component({
   selector: 'app-solar-system',
@@ -41,6 +42,7 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
   private readonly renderer = inject(SolarSystemRendererService);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
   readonly connectionDescription = computed(() => {
     if (this.game.systemPaused()) return 'Служебная остановка';
     if (this.game.tabHidden()) return 'Пауза: вкладка скрыта';
@@ -174,7 +176,8 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
   }
 
   planetName(planetId: string): string {
-    return this.game.planets().find((planet) => planet.id === planetId)?.name ?? planetId;
+    const planet = this.game.planets().find((item) => item.id === planetId);
+    return planet ? this.presentation.planetName(planet) : planetId;
   }
 
   togglePause(): void {

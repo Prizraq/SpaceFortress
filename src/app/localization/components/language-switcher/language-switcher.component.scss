@@ -1,0 +1,45 @@
+:host {
+  position: fixed;
+  z-index: 1000;
+  top: 12px;
+  right: 12px;
+  color: var(--color-text-primary-alt);
+  font:
+    12px 'Bahnschrift',
+    'Trebuchet MS',
+    sans-serif;
+}
+.language-switcher {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+  padding: 7px;
+  border: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-background) 92%, transparent);
+}
+.language-actions {
+  display: flex;
+  gap: 4px;
+}
+.language-label,
+.test-message {
+  color: var(--color-text-secondary);
+}
+button {
+  border: 1px solid var(--color-border-control);
+  border-radius: 2px;
+  padding: 4px 7px;
+  background: var(--color-background-element);
+  color: var(--color-text-control);
+  font: inherit;
+  cursor: pointer;
+}
+button.active {
+  border-color: var(--color-primary-border);
+  background: var(--color-background-hover);
+  color: var(--color-accent);
+}
+button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

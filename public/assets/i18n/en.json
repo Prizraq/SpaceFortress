@@ -1,0 +1,9 @@
+{
+  "localization": {
+    "language": "Language",
+    "ru": "Russian",
+    "en": "English",
+    "ja": "Japanese",
+    "testMessage": "Localization test"
+  }
+}

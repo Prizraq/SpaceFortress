@@ -1,0 +1,17 @@
+<aside class="language-switcher" aria-label="Language">
+  <span class="language-label">{{ 'localization.language' | translate }}</span>
+  <div class="language-actions" role="group" [attr.aria-label]="'localization.language' | translate">
+    @for (language of localization.languages; track language.code) {
+      <button
+        type="button"
+        [class.active]="localization.currentLanguage() === language.code"
+        [attr.aria-pressed]="localization.currentLanguage() === language.code"
+        [attr.aria-busy]="localization.isLoading()"
+        (click)="selectLanguage(language.code)"
+      >
+        {{ language.nameKey | translate }}
+      </button>
+    }
+  </div>
+  <span class="test-message">{{ 'localization.testMessage' | translate }}</span>
+</aside>

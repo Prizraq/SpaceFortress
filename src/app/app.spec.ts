@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { App } from './app';
 import { routes } from './app.routes';
@@ -10,9 +12,17 @@ import { GAME_SAVE_STORAGE_KEY } from './game-save/models/class/game-save-consta
 
 describe('App', () => {
   beforeEach(async () => {
+    const translate = {
+      addLangs: vi.fn(),
+      use: vi.fn(() => of({})),
+      translate: vi.fn((key: string) => () => key),
+    };
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      providers: [
+        provideRouter(routes),
+        { provide: TranslateService, useValue: translate },
+      ],
     })
       .compileComponents();
   });

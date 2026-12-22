@@ -26,6 +26,7 @@ import { ShipyardConstants } from '../../shipyard/models/class/shipyard-constant
 import { refundFor } from '../../shipyard/domain/shipyard-rules';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { GamePresentationService } from '../../localization/services/game-presentation.service';
 
 describe('GameSessionService and simulation', () => {
   let service: GameSessionService;
@@ -174,6 +175,7 @@ describe('GameSessionService and simulation', () => {
           instant: vi.fn((key: string) => ({
             'game.research.cargo-ship.name': 'Малый грузовой корабль',
             'game.research.colony-ship.name': 'Колониальный корабль',
+            'game.planets.terra-3.name': 'Localized Terra',
           } as Record<string, string>)[key] ?? key),
         },
       }],
@@ -185,6 +187,41 @@ describe('GameSessionService and simulation', () => {
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  it('does not treat a standard Russian planet name as a user override after restore', () => {
+    const standardPlanet = planets()[1];
+    const save = service.createSave(new Date('2030-01-01T00:00:00.000Z'));
+    service.restoreSave(save);
+
+    const restored = service.planets().find((planet) => planet.id === standardPlanet.id)!;
+    const presentation = TestBed.inject(GamePresentationService);
+
+    expect(restored.name).toBe('Терра-3');
+    expect(restored.nameOverride).toBeUndefined();
+    expect(presentation.planetName(restored)).toBe('Localized Terra');
+  });
+
+  it('restores a legacy planet name override when it differs from the standard name', () => {
+    const planet = planets()[1];
+    const save = service.createSave(new Date('2030-01-01T00:00:00.000Z'));
+    const renamedSave = {
+      ...save,
+      planets: save.planets.map((savedPlanet) =>
+        savedPlanet.id === planet.id
+          ? { ...savedPlanet, name: 'Restored Terra' }
+          : savedPlanet,
+      ),
+    };
+
+    service.restoreSave(renamedSave);
+
+    const restored = service.planets().find((item) => item.id === planet.id)!;
+    const presentation = TestBed.inject(GamePresentationService);
+
+    expect(restored.name).toBe('Restored Terra');
+    expect(restored.nameOverride).toBe('Restored Terra');
+    expect(presentation.planetName(restored)).toBe('Restored Terra');
   });
 
   it('surveys uncolonized planets without provisioning another colony', () => {

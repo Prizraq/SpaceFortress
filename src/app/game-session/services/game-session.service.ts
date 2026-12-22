@@ -219,18 +219,25 @@ export class GameSessionService {
     const wasSystemPaused = this.systemPaused();
     this.setSystemPaused(true);
     try {
-      const planets = Object.freeze(save.planets.map((savedPlanet) => ColonySimulation.freezePlanet({
-        id: savedPlanet.id,
-        name: savedPlanet.name,
-        nameOverride: savedPlanet.name,
-        radius: savedPlanet.radius,
-        distanceFromSun: savedPlanet.distanceFromSun,
-        orbitalPeriod: savedPlanet.orbitalPeriod,
-        mass: savedPlanet.mass,
-        gravity: savedPlanet.gravity,
-        athmosphere: savedPlanet.athmosphere,
-        resourses: savedPlanet.resourses,
-      })));
+      const standardPlanets = this.planetFactory.getPlanets();
+      const planets = Object.freeze(save.planets.map((savedPlanet) => {
+        const standardPlanet = standardPlanets.find((planet) => planet.id === savedPlanet.id);
+        const nameOverride = standardPlanet && savedPlanet.name !== standardPlanet.name
+          ? savedPlanet.name
+          : undefined;
+        return ColonySimulation.freezePlanet({
+          id: savedPlanet.id,
+          name: nameOverride ?? standardPlanet?.name ?? savedPlanet.name,
+          nameOverride,
+          radius: savedPlanet.radius,
+          distanceFromSun: savedPlanet.distanceFromSun,
+          orbitalPeriod: savedPlanet.orbitalPeriod,
+          mass: savedPlanet.mass,
+          gravity: savedPlanet.gravity,
+          athmosphere: savedPlanet.athmosphere,
+          resourses: savedPlanet.resourses,
+        });
+      }));
       const byId = new Map(planets.map((planet) => [planet.id, planet]));
       const colonies: Record<string, Colony> = {};
       const bonuses = researchBonuses(save.research.completed);

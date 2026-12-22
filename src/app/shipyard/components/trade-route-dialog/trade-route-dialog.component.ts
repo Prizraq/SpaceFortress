@@ -6,6 +6,7 @@ import type { TradeCargo } from '../../models/interface/trade-cargo';
 import type { TradeRoute } from '../../models/interface/trade-route';
 import { BuildingType } from '../../../planet/models/enum/building-type';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import { ProducedResource } from '../../../planet/models/enum/produced-resource';
 
 const EMPTY_CARGO: TradeCargo = { minerals: 0, gas: 0, water: 0, food: 0 };
 
@@ -30,10 +31,10 @@ export class TradeRouteDialogComponent implements AfterViewInit, OnInit {
   readonly error = signal('');
   readonly capacity = ShipyardConstants.SPACESHIPS.cargo.cargoCapacity ?? 0;
   readonly resources: readonly { key: keyof TradeCargo; label: string }[] = [
-    { key: 'minerals', label: 'Минералы' },
-    { key: 'gas', label: 'Газ' },
-    { key: 'water', label: 'Вода' },
-    { key: 'food', label: 'Пища' },
+    { key: 'minerals', label: this.presentation.resourceName(ProducedResource.Minerals) },
+    { key: 'gas', label: this.presentation.resourceName(ProducedResource.Gas) },
+    { key: 'water', label: this.presentation.resourceName(ProducedResource.Water) },
+    { key: 'food', label: this.presentation.resourceName(ProducedResource.Food) },
   ];
   readonly starts = this.game.availableRouteStarts;
   readonly allStopColonies = computed(() =>

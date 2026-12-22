@@ -6,7 +6,7 @@
   <div class="content ui-dialog__content">
     <section class="destination" aria-label="Планета назначения">
       <small>ПЛАНЕТА НАЗНАЧЕНИЯ</small>
-      <strong>{{ destination()?.name ?? destinationPlanetId() }}</strong>
+      <strong>{{ destination() ? presentation.planetName(destination()!) : destinationPlanetId() }}</strong>
     </section>
 
     <label class="field-label ui-label" for="trade-origin">КОЛОНИЯ ОТПРАВЛЕНИЯ</label>

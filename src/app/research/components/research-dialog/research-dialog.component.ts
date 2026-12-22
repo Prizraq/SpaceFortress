@@ -13,6 +13,7 @@ import type { ResearchBranch } from '../../models/interface/research-branch';
 import type { ResearchDefinition } from '../../models/interface/research-definition';
 import type { ResearchId } from '../../models/interface/research-id';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import { ProducedResource } from '../../../planet/models/enum/produced-resource';
 
 @Component({
   selector: 'app-research-dialog',
@@ -59,7 +60,7 @@ export class ResearchDialogComponent implements AfterViewInit, OnInit {
     if (!spec) return [];
     const stocks = this.lab()?.colony.stocks;
     return RESEARCH_RESOURCE_KEYS.map((key) => ({
-      key, name: RESEARCH_RESOURCES[key], required: spec.cost[key],
+      key, name: this.presentation.resourceName(key as ProducedResource), required: spec.cost[key],
       available: stocks?.[key], enough: stocks !== undefined && stocks[key] >= spec.cost[key],
     }));
   });

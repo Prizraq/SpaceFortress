@@ -7,6 +7,7 @@ import { ShipyardConstants } from '../../models/class/shipyard-constants';
 import { SpaceshipType } from '../../models/enum/spaceship-type';
 import type { TradeCargo } from '../../models/interface/trade-cargo';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import { ProducedResource } from '../../../planet/models/enum/produced-resource';
 
 @Component({
   selector: 'app-cargo-trade-dialog',
@@ -28,10 +29,10 @@ export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
   readonly launchCostGas = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].launchCostGas;
   readonly cargoCapacity = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].cargoCapacity ?? 0;
   readonly resources: readonly { key: keyof TradeCargo; label: string }[] = [
-    { key: 'minerals', label: 'Минералы' },
-    { key: 'gas', label: 'Газ' },
-    { key: 'water', label: 'Вода' },
-    { key: 'food', label: 'Пища' },
+    { key: 'minerals', label: this.presentation.resourceName(ProducedResource.Minerals) },
+    { key: 'gas', label: this.presentation.resourceName(ProducedResource.Gas) },
+    { key: 'water', label: this.presentation.resourceName(ProducedResource.Water) },
+    { key: 'food', label: this.presentation.resourceName(ProducedResource.Food) },
   ];
   readonly destination = computed(() =>
     this.game.planets().find((planet) => planet.id === this.destinationPlanetId()),
@@ -140,7 +141,8 @@ export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
       this.error.set(problem);
       return;
     }
-    this.sent.emit(this.destination()?.name ?? destinationId);
+    const destination = this.destination();
+    this.sent.emit(destination ? this.presentation.planetName(destination) : destinationId);
     this.close();
   }
 

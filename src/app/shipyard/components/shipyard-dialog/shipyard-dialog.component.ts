@@ -9,6 +9,7 @@ import { availableSpaceshipTypes, productionRate, startProblem } from '../../dom
 import type { ShipyardFacility } from '../../domain/shipyard-rules';
 import { technology } from '../../../research/domain/research-catalogue';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import { ProducedResource } from '../../../planet/models/enum/produced-resource';
 
 @Component({
   selector: 'app-shipyard-dialog',
@@ -82,9 +83,9 @@ export class ShipyardDialogComponent implements AfterViewInit, OnInit {
     const stocks = this.availableFacility()?.colony.stocks;
     return [
       { key: 'credits', label: 'Кредиты', required: cost.credits, available: this.game.wholeCredits() },
-      { key: 'minerals', label: 'Минералы', required: cost.minerals, available: stocks?.minerals },
-      { key: 'water', label: 'Вода', required: cost.water, available: stocks?.water },
-      { key: 'gas', label: 'Газ', required: cost.gas, available: stocks?.gas },
+      { key: 'minerals', label: this.presentation.resourceName(ProducedResource.Minerals), required: cost.minerals, available: stocks?.minerals },
+      { key: 'water', label: this.presentation.resourceName(ProducedResource.Water), required: cost.water, available: stocks?.water },
+      { key: 'gas', label: this.presentation.resourceName(ProducedResource.Gas), required: cost.gas, available: stocks?.gas },
     ].map((item) => ({ ...item, enough: item.available !== undefined && item.available >= item.required }));
   });
   readonly estimate = computed(() => {

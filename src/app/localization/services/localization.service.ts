@@ -1,5 +1,6 @@
 import { Injectable, Signal, inject, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 import { LanguageCode } from '../models/enum/language-code';
 import { LanguageDefinition } from '../models/interface/language-definition';
 
@@ -19,14 +20,19 @@ export class LocalizationService {
   private readonly translate = inject(TranslateService);
   private readonly loading = signal(false);
   private readonly current = signal<LanguageCode>(LanguageCode.Russian);
+  private requestSequence = 0;
+  private activeSubscription: Subscription | null = null;
+  private cancelActiveRequest: (() => void) | null = null;
 
   constructor() {
     this.isLoading = this.loading.asReadonly();
     this.currentLanguage = this.current.asReadonly();
     this.translate.addLangs(this.languages.map(({ code }) => code));
+  }
 
+  initialize(): Promise<boolean> {
     const initialLanguage = this.readStoredLanguage() ?? this.detectBrowserLanguage();
-    void this.switchLanguage(initialLanguage);
+    return this.switchLanguageInternal(initialLanguage, false);
   }
 
   getCurrentLanguage(): LanguageCode {
@@ -34,32 +40,73 @@ export class LocalizationService {
   }
 
   switchLanguage(language: LanguageCode): Promise<boolean> {
+    return this.switchLanguageInternal(language, true);
+  }
+
+  private switchLanguageInternal(language: LanguageCode, saveSelection: boolean): Promise<boolean> {
     if (!this.isSupported(language)) {
       language = LanguageCode.Russian;
     }
 
+    const requestId = ++this.requestSequence;
+    this.cancelActiveRequest?.();
+    this.activeSubscription?.unsubscribe();
     this.loading.set(true);
+
     return new Promise((resolve) => {
-      this.translate.use(language).subscribe({
+      let settled = false;
+      const settle = (result: boolean): void => {
+        if (settled) return;
+        settled = true;
+        if (requestId === this.requestSequence) {
+          this.cancelActiveRequest = null;
+        }
+        resolve(result);
+      };
+
+      this.cancelActiveRequest = () => {
+        this.activeSubscription?.unsubscribe();
+        settle(false);
+      };
+
+      this.activeSubscription = this.translate.use(language).subscribe({
         next: () => {
+          if (requestId !== this.requestSequence) {
+            settle(false);
+            return;
+          }
           this.current.set(language);
           document.documentElement.lang = language;
-          this.saveLanguage(language);
+          if (saveSelection) this.saveLanguage(language);
           this.loading.set(false);
-          resolve(true);
+          settle(true);
         },
         error: () => {
-          this.loading.set(false);
-          this.translate.use(LanguageCode.Russian).subscribe({
+          if (requestId !== this.requestSequence) {
+            settle(false);
+            return;
+          }
+
+          this.activeSubscription = this.translate.use(LanguageCode.Russian).subscribe({
             next: () => {
+              if (requestId !== this.requestSequence) {
+                settle(false);
+                return;
+              }
               this.current.set(LanguageCode.Russian);
               document.documentElement.lang = LanguageCode.Russian;
-              this.saveLanguage(LanguageCode.Russian);
-              resolve(false);
+              if (saveSelection) this.saveLanguage(LanguageCode.Russian);
+              this.loading.set(false);
+              settle(false);
             },
             error: (fallbackError) => {
+              if (requestId !== this.requestSequence) {
+                settle(false);
+                return;
+              }
+              this.loading.set(false);
               console.error('Failed to load the Russian fallback translations.', fallbackError);
-              resolve(false);
+              settle(false);
             },
           });
         },
@@ -74,7 +121,9 @@ export class LocalizationService {
   private readStoredLanguage(): LanguageCode | null {
     try {
       const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
-      return saved && this.isSupported(saved) ? saved : null;
+      if (saved && this.isSupported(saved)) return saved;
+      if (saved !== null) window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+      return null;
     } catch {
       return null;
     }

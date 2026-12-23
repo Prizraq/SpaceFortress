@@ -1,7 +1,7 @@
 @if (message(); as message) {
   <div class="financial-message" data-financial-notification>
-    <p role="status">{{ message }}</p>
-    <button type="button" aria-label="Закрыть финансовое уведомление" (click)="dismiss()">
+    <p role="status">{{ messageText() }}</p>
+    <button type="button" [attr.aria-label]="presentation.advisorText('dismiss-financial-notification')" (click)="dismiss()">
       &times;
     </button>
   </div>

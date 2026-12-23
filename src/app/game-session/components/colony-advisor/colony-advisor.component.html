@@ -8,87 +8,87 @@
     aria-controls="colony-summary"
     (click)="expanded.set(!expanded())"
   >
-    Сводка
+    {{ presentation.advisorText('drawer-toggle') }}
     @if (problemCount(); as count) {
       <span class="badge" data-summary-count aria-hidden="true">{{ count }}</span>
-      <span class="sr-only"> — активных предупреждений: {{ count }}</span>
+      <span class="sr-only"> — {{ presentation.advisorText('active-warnings') }}: {{ count }}</span>
     }
     <span class="chevron" aria-hidden="true"></span>
   </button>
   <div id="colony-summary" class="drawer-panel" [attr.inert]="expanded() ? null : ''" (keydown.space)="$event.stopPropagation()">
-    <div class="tabs" role="tablist" aria-label="Сводка колоний">
-      @for (tab of tabs; track tab.id) {
+    <div class="tabs" role="tablist" [attr.aria-label]="presentation.advisorText('tablist-label')">
+      @for (tab of tabs; track tab) {
         <button
           #tabButton
           type="button"
           role="tab"
-          [id]="'colony-' + tab.id + '-tab'"
-          [attr.aria-controls]="'colony-' + tab.id + '-panel'"
-          [attr.aria-selected]="activeTab() === tab.id"
-          [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
-          (click)="activeTab.set(tab.id)"
+          [id]="'colony-' + tab + '-tab'"
+          [attr.aria-controls]="'colony-' + tab + '-panel'"
+          [attr.aria-selected]="activeTab() === tab"
+          [attr.tabindex]="activeTab() === tab ? 0 : -1"
+          (click)="activeTab.set(tab)"
           (keydown)="onTabKey($event, $index)"
-        >{{ tab.label }}</button>
+        >{{ presentation.advisorTabLabel(tab) }}</button>
       }
     </div>
     <section id="colony-advisor-panel" role="tabpanel" aria-labelledby="colony-advisor-tab" tabindex="0" [hidden]="activeTab() !== 'advisor'">
-      <h2>Обзор колоний</h2>
+      <h2>{{ presentation.advisorText('overview-heading') }}</h2>
       @for (card of cards(); track card.planet.id) {
         <article [attr.data-advisor-colony]="card.planet.id">
           <header>
             <h3>{{ presentation.planetName(card.planet) }}</h3>
             <button type="button" (click)="openColony(card.planet)"
-              [attr.aria-label]="(card.planet.id === currentPlanetId() ? 'Вернуться к карте: ' : 'Открыть поверхность: ') + presentation.planetName(card.planet)">
-              {{ card.planet.id === currentPlanetId() ? 'К карте' : 'На поверхность' }}
+              [attr.aria-label]="presentation.advisorText(card.planet.id === currentPlanetId() ? 'back-to-map' : 'open-surface') + ': ' + presentation.planetName(card.planet)">
+              {{ presentation.advisorText(card.planet.id === currentPlanetId() ? 'back-to-map' : 'open-surface') }}
             </button>
           </header>
           <dl>
-            <dt>Жители / жильё</dt><dd>{{ card.residents }} / {{ card.capacity }}</dd>
-            <dt>Работают / свободны</dt><dd>{{ card.employed }} / {{ card.available }}</dd>
-            <dt>Удовлетворённость</dt>
-            <dd>{{ card.residents ? numbers.format(card.satisfaction.current) + ' / 100 · ' + trends[card.satisfaction.trend] : 'Нет жителей' }}</dd>
-            <dt>Вода · запас / баланс за 2 с</dt><dd>{{ numbers.format(card.water.stock) }} / {{ signed.format(card.water.balance) }}</dd>
-            <dt>Пища · запас / баланс за 2 с</dt><dd>{{ numbers.format(card.food.stock) }} / {{ signed.format(card.food.balance) }}</dd>
-            <dt>Свободная энергия</dt><dd>{{ formatEnergy(card.energyUnits, true) }}</dd>
+            <dt>{{ presentation.advisorText('residents-housing') }}</dt><dd>{{ card.residents }} / {{ card.capacity }}</dd>
+            <dt>{{ presentation.advisorText('employed-available') }}</dt><dd>{{ card.employed }} / {{ card.available }}</dd>
+            <dt>{{ presentation.advisorText('satisfaction') }}</dt>
+            <dd>{{ card.residents ? numbers.format(card.satisfaction.current) + ' / 100 · ' + presentation.advisorTrendLabel(card.satisfaction.trend) : presentation.advisorText('no-residents') }}</dd>
+            <dt>{{ presentation.resourceName(resources.Water) }} · {{ presentation.advisorText('water-stock-balance') }}</dt><dd>{{ numbers.format(card.water.stock) }} / {{ signed.format(card.water.balance) }}</dd>
+            <dt>{{ presentation.resourceName(resources.Food) }} · {{ presentation.advisorText('food-stock-balance') }}</dt><dd>{{ numbers.format(card.food.stock) }} / {{ signed.format(card.food.balance) }}</dd>
+            <dt>{{ presentation.advisorText('free-energy') }}</dt><dd>{{ formatEnergy(card.energyUnits, true) }}</dd>
           </dl>
           @if (card.warnings.length) {
-            <ul aria-label="Предупреждения: {{ presentation.planetName(card.planet) }}">
+            <ul [attr.aria-label]="presentation.advisorText('warnings-label') + ': ' + presentation.planetName(card.planet)">
               @for (warning of card.warnings; track warning.key) {
                 <li [attr.data-advisor-warning]="warning.key">
-                  <strong>{{ warning.title }}</strong>
+                  <strong>{{ warningTitle(warning.problem) }}</strong>
                   @if (warning.forecast; as forecast) {
                     <div data-advisor-countdown>
-                      Запас {{ numbers.format(forecast.stock) }} · {{ signed.format(forecast.balance) }} за 2 с · около {{ time(forecast.seconds) }}
+                      {{ presentation.advisorText('forecast-countdown', { stock: numbers.format(forecast.stock), balance: signed.format(forecast.balance), time: time(forecast.seconds) }) }}
                     </div>
                   }
-                  @if (warning.action) {
-                    <div>{{ warning.action }}</div>
+                  @if (warning.recommendation; as recommendation) {
+                    <div>{{ recommendationText(recommendation) }}</div>
                   }
                 </li>
               }
             </ul>
           } @else {
-            <p>Предупреждений нет.</p>
+            <p>{{ presentation.advisorText('no-warnings') }}</p>
           }
         </article>
       } @empty {
-        <p>Нет открытых колоний.</p>
+        <p>{{ presentation.advisorText('no-colonies') }}</p>
       }
-      <p>Время до исчерпания приблизительное и предполагает неизменные условия. Прогноз общего бюджета — во вкладке «Финансы».</p>
+      <p>{{ presentation.advisorText('forecast-note') }}</p>
     </section>
     <section id="colony-journal-panel" role="tabpanel" aria-labelledby="colony-journal-tab" tabindex="0" [hidden]="activeTab() !== 'journal'">
-      <h2>Журнал колоний</h2>
+      <h2>{{ presentation.advisorText('journal-heading') }}</h2>
       <ol>
         @for (item of history(); track item.entry) {
           <li [attr.data-journal-planet]="item.planet.id">
-            <p><strong>{{ journalTime(item.entry.gameTime) }}</strong> · {{ item.title }}</p>
+            <p><strong>{{ journalTime(item.entry.gameTime) }}</strong> · {{ journalTitle(item.entry) }}</p>
             <button type="button" (click)="openColony(item.planet)"
-              [attr.aria-label]="(item.planet.id === currentPlanetId() ? 'Вернуться к карте: ' : 'Открыть поверхность: ') + presentation.planetName(item.planet)">
+              [attr.aria-label]="presentation.advisorText(item.planet.id === currentPlanetId() ? 'back-to-map' : 'open-surface') + ': ' + presentation.planetName(item.planet)">
               {{ presentation.planetName(item.planet) }}
             </button>
           </li>
         } @empty {
-          <li>Записей пока нет.</li>
+          <li>{{ presentation.advisorText('journal-empty') }}</li>
         }
       </ol>
     </section>
@@ -101,9 +101,9 @@
           <app-research-summary (openResearch)="openResearch.emit()" />
         }
       } @loading {
-        <p role="status">Загрузка исследований…</p>
+        <p role="status">{{ presentation.advisorText('research-loading') }}</p>
       } @error {
-        <p role="alert">Не удалось загрузить исследования. Перезагрузите страницу.</p>
+        <p role="alert">{{ presentation.advisorText('research-error') }}</p>
       }
     </section>
     <section id="colony-ships-panel" role="tabpanel" aria-labelledby="colony-ships-tab" tabindex="0" [hidden]="activeTab() !== 'ships'">
@@ -112,9 +112,9 @@
           <app-shipyard-summary (openShipyard)="openShipyard.emit()" />
         }
       } @loading {
-        <p role="status">Загрузка списка кораблей…</p>
+        <p role="status">{{ presentation.advisorText('ships-loading') }}</p>
       } @error {
-        <p role="alert">Не удалось загрузить список кораблей. Перезагрузите страницу.</p>
+        <p role="alert">{{ presentation.advisorText('ships-error') }}</p>
       }
     </section>
     <section id="colony-routes-panel" role="tabpanel" aria-labelledby="colony-routes-tab" tabindex="0" [hidden]="activeTab() !== 'routes'">
@@ -123,9 +123,9 @@
           <app-trade-route-summary />
         }
       } @loading {
-        <p role="status">Загрузка торговых маршрутов…</p>
+        <p role="status">{{ presentation.advisorText('routes-loading') }}</p>
       } @error {
-        <p role="alert">Не удалось загрузить торговые маршруты. Перезагрузите страницу.</p>
+        <p role="alert">{{ presentation.advisorText('routes-error') }}</p>
       }
     </section>
   </div>

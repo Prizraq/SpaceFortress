@@ -10,6 +10,12 @@ import { BuildError } from '../../planet/models/enum/build-error';
 import { BuildingOperationError } from '../../planet/models/enum/building-operation-error';
 import { DemolitionError } from '../../planet/models/enum/demolition-error';
 import type { ResearchProblem, ResearchStopProblem, ShipyardProblem, ColonizationProblem, RecallFlightProblem, TradeProblem, TradeRouteProblem, TradeRouteWaitReason } from '../../game-session/models/interface/operation-problems';
+import type { ColonyProblem } from '../../planet/models/interface/colony-problem';
+import type { ColonyIssue } from '../../game-session/models/interface/colony-issue';
+import type { JournalEntry } from '../../game-session/models/interface/journal-entry';
+import type { AdvisorRecommendation, AdvisorUiText } from '../../game-session/models/interface/colony-advisor-presentation';
+import type { FinancialWarningMessage } from '../../game-session/models/interface/financial-warning-message';
+import { SUMMARY_TABS } from '../../game-session/models/class/game-session-constants';
 import { LocalizationService } from './localization.service';
 
 @Injectable({ providedIn: 'root' })
@@ -54,6 +60,68 @@ export class GamePresentationService {
   }
   tradeRouteWaitReason(reason: TradeRouteWaitReason): string {
     return this.text(`game.errors.tradeRoute.wait.${reason}`);
+  }
+  advisorTabLabel(tab: (typeof SUMMARY_TABS)[number]): string { return this.text(`game.advisor.tabs.${tab}`); }
+  advisorText(code: AdvisorUiText, params?: Record<string, unknown>): string {
+    return this.localization.translate(`game.advisor.ui.${code}`, params);
+  }
+  advisorTrendLabel(trend: 'rising' | 'falling' | 'stable'): string {
+    return this.text(`game.advisor.trends.${trend}`);
+  }
+  advisorWarningTitle(problem: ColonyProblem, buildingName?: string): string {
+    const building = buildingName ?? '';
+    switch (problem.kind) {
+      case 'supply-shortage':
+      case 'supply-risk':
+        return this.localization.translate(`game.advisor.warnings.${problem.kind}`, {
+          resource: this.text(`game.resources.${problem.resource}.name`),
+        });
+      case 'understaffed':
+        return this.localization.translate('game.advisor.warnings.understaffed', {
+          building: `${building} #${problem.buildingId}`, assigned: problem.assigned, required: problem.required,
+        });
+      case 'disabled':
+        return this.localization.translate(`game.advisor.warnings.building-disabled-${problem.financial ? 'financial' : 'manual'}`, {
+          building: `${building} #${problem.buildingId}`,
+        });
+      case 'no-energy':
+        return this.localization.translate('game.advisor.warnings.no-energy', { building: `${building} #${problem.buildingId}` });
+      case 'deposit-depleted':
+      case 'deposit-risk':
+        return this.localization.translate(`game.advisor.warnings.${problem.kind}`, {
+          deposit: this.localization.translate(`game.advisor.deposits.${problem.resource}`),
+        });
+      case 'negative-finances':
+        return this.text('game.advisor.warnings.negative-finances');
+      case 'bootstrap-blocked':
+        return this.text(`game.advisor.warnings.bootstrap-${problem.resource}`);
+    }
+  }
+  advisorRecommendation(recommendation: AdvisorRecommendation): string {
+    const key = recommendation.code === 'enable-supply' || recommendation.code === 'rebalance-supply' || recommendation.code === 'build-supply'
+      ? `game.advisor.actions.${recommendation.code}.${recommendation.resource}`
+      : `game.advisor.actions.${recommendation.code}`;
+    return this.text(key);
+  }
+  journalIssue(issue: ColonyIssue, buildingName?: string): string {
+    return this.localization.translate(`game.journal.issues.${issue.code}`, buildingName ? { building: buildingName } : {});
+  }
+  journalEntry(entry: JournalEntry, buildingName?: string): string {
+    if (entry.kind === 'construction-completed' || entry.kind === 'financial-shutdown') {
+      return this.localization.translate(`game.journal.entries.${entry.kind}`, {
+        building: buildingName ?? `#${entry.buildingId}`,
+      });
+    }
+    if ('issue' in entry) {
+      return this.localization.translate(`game.journal.entries.${entry.kind}`, {
+        issue: this.journalIssue(entry.issue, buildingName),
+      });
+    }
+    return this.text(`game.journal.entries.${entry.kind}`);
+  }
+  financialWarning(message: FinancialWarningMessage): string {
+    return this.localization.translate(`game.messages.financialWarnings.${message.code}`,
+      message.code === 'buildings-disabled' ? { count: message.count } : {});
   }
 
   buildingName(definition: BuildingDefinition): string {

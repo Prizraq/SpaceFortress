@@ -3,15 +3,39 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuildingType } from '../../../planet/models/enum/building-type';
 import { GameSessionService } from '../../services/game-session.service';
 import { FinancialWarningsComponent } from './financial-warnings.component';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import ru from '../../../../../public/assets/i18n/ru.json';
+import en from '../../../../../public/assets/i18n/en.json';
+import { LanguageCode } from '../../../localization/models/enum/language-code';
+import { LocalizationService } from '../../../localization/services/localization.service';
+
+function lookup(source: unknown, path: string, params?: Record<string, unknown>): string | undefined {
+  const value = path.split('.').reduce<unknown>((current, part) =>
+    current && typeof current === 'object' ? (current as Record<string, unknown>)[part] : undefined, source);
+  if (typeof value !== 'string') return undefined;
+  return value.replace(/{{\s*(\w+)\s*}}/g, (_match, key: string) => String(params?.[key] ?? ''));
+}
 
 describe('FinancialWarningsComponent', () => {
   let fixture: ComponentFixture<FinancialWarningsComponent>;
   let game: GameSessionService;
+  let activeLanguage: LanguageCode;
 
   beforeEach(async () => {
     vi.useFakeTimers();
+    activeLanguage = LanguageCode.Russian;
     await TestBed.configureTestingModule({
       imports: [FinancialWarningsComponent],
+      providers: [{
+        provide: TranslateService,
+        useValue: {
+          addLangs: vi.fn(),
+          use: vi.fn((language: LanguageCode) => { activeLanguage = language; return of({}); }),
+          instant: vi.fn((key: string, params?: Record<string, unknown>) =>
+            lookup(activeLanguage === LanguageCode.Russian ? ru : en, key, params) ?? key),
+        },
+      }],
     }).compileComponents();
     fixture = TestBed.createComponent(FinancialWarningsComponent);
     game = TestBed.inject(GameSessionService);
@@ -98,5 +122,19 @@ describe('FinancialWarningsComponent', () => {
     vi.advanceTimersByTime(4000);
     fixture.detectChanges();
     expect(notification()).toBeUndefined();
+  });
+
+  it('updates a visible financial notification after switching language without changing its structured result', async () => {
+    prepare(10);
+    fixture.detectChanges();
+    const result = fixture.componentInstance.message();
+    expect(notification()).toContain('Отрицательный регулярный баланс');
+    expect(result).toEqual([{ code: 'deficit-started' }]);
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.English);
+    fixture.detectChanges();
+
+    expect(notification()).toContain('The regular balance is negative');
+    expect(fixture.componentInstance.message()).toEqual(result);
   });
 });

@@ -288,7 +288,122 @@
       "construction-started": "建設を開始しました",
       "building-demolished": "建物を解体し、区画を解放しました",
       "building-disabled": "建物を停止しました",
-      "building-enabled": "建物を稼働させました"
+      "building-enabled": "建物を稼働させました",
+      "financialWarnings": {
+        "deficit-started": "定期収支が赤字です。財政概要でクレジット枯渇予測を確認してください。",
+        "buildings-disabled": "クレジット不足により{{count}}件の施設が停止しました。再稼働は手動で行ってください。",
+        "recovery-complete": "財政問題が解消しました。定期収支は黒字または均衡で、財政上の停止施設はありません。",
+        "deficit-resolved-buildings-still-disabled": "定期収支の赤字は解消しました。財政上停止した施設は停止したままです。"
+      }
+    },
+    "advisor": {
+      "ui": {
+        "drawer-toggle": "概要",
+        "active-warnings": "件の警告",
+        "tablist-label": "コロニー概要",
+        "overview-heading": "コロニー概要",
+        "back-to-map": "マップに戻る",
+        "open-surface": "地表を開く",
+        "residents-housing": "居住者 / 住宅数",
+        "employed-available": "就業中 / 空き",
+        "satisfaction": "満足度",
+        "no-residents": "居住者なし",
+        "water-stock-balance": "備蓄 / 2秒ごとの収支",
+        "food-stock-balance": "備蓄 / 2秒ごとの収支",
+        "free-energy": "余剰エネルギー",
+        "warnings-label": "警告",
+        "no-warnings": "警告はありません。",
+        "no-colonies": "開かれたコロニーはありません。",
+        "forecast-countdown": "備蓄 {{stock}} · 2秒ごとの収支 {{balance}} · 約{{time}}",
+        "forecast-note": "枯渇時間は条件が変わらない場合の推定です。全体予算の予測は「財政」タブを確認してください。",
+        "journal-heading": "コロニー記録",
+        "journal-empty": "記録はありません。",
+        "research-loading": "研究を読み込み中…",
+        "research-error": "研究を読み込めませんでした。ページを再読み込みしてください。",
+        "ships-loading": "宇宙船一覧を読み込み中…",
+        "ships-error": "宇宙船一覧を読み込めませんでした。ページを再読み込みしてください。",
+        "routes-loading": "交易ルートを読み込み中…",
+        "routes-error": "交易ルートを読み込めませんでした。ページを再読み込みしてください。",
+        "dismiss-financial-notification": "財政通知を閉じる"
+      },
+      "tabs": {
+        "advisor": "アドバイザー",
+        "journal": "記録",
+        "finances": "財政",
+        "research": "研究",
+        "ships": "宇宙船",
+        "routes": "交易ルート"
+      },
+      "trends": {
+        "rising": "上昇",
+        "falling": "低下",
+        "stable": "安定"
+      },
+      "deposits": {
+        "minerals": "鉱床",
+        "gas": "ガス鉱床"
+      },
+      "warnings": {
+        "supply-shortage": "{{resource}}：住民に不足しています",
+        "supply-risk": "{{resource}}：備蓄が減少しています",
+        "understaffed": "{{building}}：{{required}}人中{{assigned}}人が配置",
+        "building-disabled-financial": "{{building}}：クレジット不足で停止中",
+        "building-disabled-manual": "{{building}}：手動で停止中",
+        "no-energy": "{{building}}：エネルギー不足",
+        "deposit-depleted": "{{deposit}}：枯渇",
+        "deposit-risk": "{{deposit}}：埋蔵量が減少しています",
+        "negative-finances": "地域支出が税収を上回っています",
+        "bootstrap-minerals": "最初の鉱山を建設するための鉱物が不足しています。クレジットで建設資材を代用することはできません。",
+        "bootstrap-water": "水処理施設にはガスが、ガス鉱山には水が必要です。クレジットだけではこの行き詰まりを解消できません。"
+      },
+      "actions": {
+        "enable-supply": {
+          "water": "水処理施設を稼働させ、作業員と電力が足りているか確認してください。",
+          "food": "農場を稼働させ、作業員と電力が足りているか確認してください。"
+        },
+        "rebalance-supply": {
+          "water": "施設の優先度を調整して、水処理施設に作業員を再配置してください。",
+          "food": "施設の優先度を調整して、農場に作業員を再配置してください。"
+        },
+        "build-supply": {
+          "water": "人員を確保できる場合は水処理施設を建設してください。",
+          "food": "人員を確保できる場合は農場を建設してください。"
+        },
+        "rebalance-workers": "施設の優先度を調整して作業員を再配置してください。",
+        "build-housing": "住宅を建設して居住者のための空きを増やしてください。",
+        "enable-financial-building": "全体予算で維持費を賄えるようになったら、施設を手動で再稼働してください。",
+        "enable-building": "必要な施設であれば、管理画面から再稼働してください。",
+        "restore-energy": "発電量を回復するか、電力需要を減らしてください。",
+        "disable-empty-mine": "維持費を避けるため、枯渇した鉱山を停止してください。",
+        "preserve-deposit": "埋蔵量を保つには、採掘施設を一時停止してください。",
+        "reduce-maintenance": "不要な有料鉱山を停止して全体支出を減らしてください。",
+        "reduce-water-use": "不要な鉱山を停止して水の消費を抑えてください。"
+      }
+    },
+    "journal": {
+      "entries": {
+        "construction-completed": "建設完了：{{building}}",
+        "financial-shutdown": "クレジット不足により停止：{{building}}",
+        "problem-started": "問題発生 — {{issue}}",
+        "problem-resolved": "問題解決 — {{issue}}"
+      },
+      "issues": {
+        "water-shortage": "住民向けの水が不足",
+        "food-shortage": "住民向けの食料が不足",
+        "water-risk": "水の枯渇リスク",
+        "food-risk": "食料の枯渇リスク",
+        "minerals-depleted": "鉱床が枯渇",
+        "gas-depleted": "ガス鉱床が枯渇",
+        "minerals-risk": "鉱物の枯渇リスク",
+        "gas-risk": "ガスの枯渇リスク",
+        "negative-finances": "地域支出が収入を上回る",
+        "minerals-blocked": "最初の鉱山に必要な鉱物が不足",
+        "water-blocked": "水処理施設とガス鉱山の資材が不足",
+        "understaffed": "作業員が不足：{{building}}",
+        "no-energy": "エネルギー不足：{{building}}",
+        "disabled": "施設を手動で停止：{{building}}",
+        "financially-disabled": "財政上の理由で施設を停止：{{building}}"
+      }
     }
   }
 }

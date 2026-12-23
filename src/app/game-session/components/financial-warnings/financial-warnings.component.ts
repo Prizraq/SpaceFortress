@@ -1,5 +1,7 @@
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { GameSessionService } from '../../services/game-session.service';
+import type { FinancialWarningMessage } from '../../models/interface/financial-warning-message';
+import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 
 @Component({
   selector: 'app-financial-warnings',
@@ -9,10 +11,12 @@ import { GameSessionService } from '../../services/game-session.service';
 })
 export class FinancialWarningsComponent {
   private readonly game = inject(GameSessionService);
+  readonly presentation = inject(GamePresentationService);
   private previousDeficit = false;
   private previousDisabled = new Set<number>();
   private messageTimer: ReturnType<typeof setTimeout> | null = null;
-  readonly message = signal<string | null>(null);
+  readonly message = signal<readonly FinancialWarningMessage[] | null>(null);
+  readonly messageText = computed(() => this.message()?.map((item) => this.presentation.financialWarning(item)).join(' ') ?? null);
 
   constructor() {
     effect(() => {
@@ -26,27 +30,19 @@ export class FinancialWarningsComponent {
         ),
       );
       const newlyDisabled = [...disabled].filter((id) => !this.previousDisabled.has(id)).length;
-      const messages: string[] = [];
+      const messages: FinancialWarningMessage[] = [];
       if (colonies.length === 0) {
         this.dismiss();
       } else {
         if (deficit && !this.previousDeficit)
-          messages.push(
-            'Отрицательный регулярный баланс. Проверьте прогноз исчерпания кредитов в финансовой сводке.',
-          );
+          messages.push({ code: 'deficit-started' });
         if (newlyDisabled)
-          messages.push(
-            `Недостаточно кредитов: отключено зданий — ${newlyDisabled}. Включение только вручную.`,
-          );
+          messages.push({ code: 'buildings-disabled', count: newlyDisabled });
         if (!deficit && disabled.size === 0 && (this.previousDeficit || this.previousDisabled.size))
-          messages.push(
-            'Финансовая проблема устранена: регулярный баланс неотрицательный, финансовых отключений нет.',
-          );
+          messages.push({ code: 'recovery-complete' });
         else if (!deficit && this.previousDeficit)
-          messages.push(
-            'Отрицательный регулярный баланс устранён. Финансово отключённые здания остаются выключенными.',
-          );
-        if (messages.length) this.showMessage(messages.join(' '));
+          messages.push({ code: 'deficit-resolved-buildings-still-disabled' });
+        if (messages.length) this.showMessage(messages);
       }
       this.previousDeficit = deficit;
       this.previousDisabled = disabled;
@@ -60,7 +56,7 @@ export class FinancialWarningsComponent {
     this.message.set(null);
   }
 
-  private showMessage(message: string): void {
+  private showMessage(message: readonly FinancialWarningMessage[]): void {
     this.dismiss();
     this.message.set(message);
     this.messageTimer = setTimeout(() => this.dismiss(), 4000);

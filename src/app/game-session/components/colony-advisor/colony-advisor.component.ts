@@ -2,15 +2,17 @@ import { Component, ElementRef, computed, inject, input, output, signal, viewChi
 import * as ColonyDiagnostics from '../../../planet/domain/colony-diagnostics';
 import { formatEnergy } from '../../../planet/helpers/format-energy';
 import { BuildingType } from '../../../planet/models/enum/building-type';
+import { ProducedResource } from '../../../planet/models/enum/produced-resource';
 import { Colony } from '../../../planet/models/interface/colony';
 import type { ColonyProblem } from '../../../planet/models/interface/colony-problem';
+import type { DepletionForecast } from '../../../planet/models/interface/depletion-forecast';
 import { Planet } from '../../../shared/models/interface/planet';
 import { formatDuration } from '../../../shared/helpers/format-duration';
 import { HUNDREDTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
 import type { JournalEntry } from '../../models/interface/journal-entry';
+import type { AdvisorRecommendation } from '../../models/interface/colony-advisor-presentation';
 import {
-  DEPOSIT_MINES, DEPOSIT_NAMES, ISSUE_NAMES, SUMMARY_SIGNED_NUMBERS,
-  SUMMARY_TABS, SUMMARY_TRENDS, SUPPLY_NAMES,
+  DEPOSIT_MINES, SUMMARY_SIGNED_NUMBERS, SUMMARY_TABS,
 } from '../../models/class/game-session-constants';
 import { GameSessionService } from '../../services/game-session.service';
 import { FinancialSummaryComponent } from '../financial-summary/financial-summary.component';
@@ -41,7 +43,8 @@ export class ColonyAdvisorComponent {
   readonly openShipyard = output<void>();
   readonly expanded = signal(false);
   readonly tabs = SUMMARY_TABS;
-  readonly activeTab = signal<(typeof this.tabs)[number]['id']>('advisor');
+  readonly resources = ProducedResource;
+  readonly activeTab = signal<(typeof this.tabs)[number]>('advisor');
   private readonly overviews = computed(() => Object.values(this.game.colonies()).map((colony) => ({
     colony, overview: ColonyDiagnostics.inspectColony(colony),
   })));
@@ -52,7 +55,6 @@ export class ColonyAdvisorComponent {
     return this.game.journal().slice().reverse().map((entry) => ({
       entry,
       planet: colonies[entry.planetId].planet,
-      title: this.entryTitle(entry),
     }));
   });
   readonly cards = computed(() => {
@@ -66,9 +68,28 @@ export class ColonyAdvisorComponent {
   readonly numbers = HUNDREDTHS_FORMAT;
   readonly formatEnergy = formatEnergy;
   readonly signed = SUMMARY_SIGNED_NUMBERS;
-  readonly trends = SUMMARY_TRENDS;
 
   readonly time = formatDuration;
+
+  warningTitle(problem: ColonyProblem): string {
+    const buildingName = 'buildingType' in problem
+      ? this.presentation.buildingName(this.game.definition(problem.buildingType))
+      : undefined;
+    return this.presentation.advisorWarningTitle(problem, buildingName);
+  }
+
+  journalTitle(entry: JournalEntry): string {
+    const building = 'buildingType' in entry
+      ? this.buildingName(entry.buildingType, entry.buildingId)
+      : 'issue' in entry && 'buildingType' in entry.issue
+        ? this.buildingName(entry.issue.buildingType, entry.issue.buildingId)
+        : undefined;
+    return this.presentation.journalEntry(entry, building);
+  }
+
+  recommendationText(recommendation: AdvisorRecommendation): string {
+    return this.presentation.advisorRecommendation(recommendation);
+  }
 
   openColony(planet: Planet): void {
     this.toggle().nativeElement.focus();
@@ -93,7 +114,7 @@ export class ColonyAdvisorComponent {
     else if (event.key === 'End') next = this.tabs.length - 1;
     else return;
     event.preventDefault();
-    this.activeTab.set(this.tabs[next].id);
+    this.activeTab.set(this.tabs[next]);
     this.tabButtons()[next].nativeElement.focus();
   }
 
@@ -103,101 +124,88 @@ export class ColonyAdvisorComponent {
       .map((part) => String(part).padStart(2, '0')).join(':');
   }
 
-  private entryTitle(entry: JournalEntry): string {
-    if ('issue' in entry) {
-      const issue = entry.issue;
-      const title = ISSUE_NAMES[issue.code];
-      const detail = 'buildingId' in issue ? `: ${this.buildingName(issue.buildingType, issue.buildingId)}` : '';
-      return `${entry.kind === 'problem-started' ? 'Появилась проблема' : 'Проблема устранена'} — ${title}${detail}`;
-    }
-    const building = this.buildingName(entry.buildingType, entry.buildingId);
-    return entry.kind === 'construction-completed'
-      ? `Завершено строительство: ${building}`
-      : `Отключено из-за нехватки кредитов: ${building}`;
-  }
-
   private buildingName(type: BuildingType, id: number): string {
     return `${this.presentation.buildingName(this.game.definition(type))} #${id}`;
   }
 
-  private describe(problem: ColonyProblem, colony: Colony, overview: Overview) {
+  private describe(problem: ColonyProblem, colony: Colony, overview: Overview): {
+    key: string;
+    problem: ColonyProblem;
+    recommendation?: AdvisorRecommendation;
+    forecast?: DepletionForecast;
+  } {
     switch (problem.kind) {
       case 'supply-shortage':
       case 'supply-risk':
         return {
           key: `supply:${problem.resource}`,
-          title: `${SUPPLY_NAMES[problem.resource]}: ${problem.kind === 'supply-shortage' ? 'не хватает жителям' : 'запас сокращается'}`,
-          action: this.supplyAction(colony, overview, problem.resource),
+          problem,
+          recommendation: this.supplyAction(colony, overview, problem.resource),
           forecast: problem.kind === 'supply-risk' ? problem.forecast : undefined,
         };
       case 'understaffed':
         return {
           key: `staffing:${problem.buildingId}`,
-          title: `${this.presentation.buildingName(this.game.definition(problem.buildingType))} #${problem.buildingId}: работников ${problem.assigned} из ${problem.required}`,
-          action: overview.employed > problem.assigned
-            ? 'Измените приоритеты зданий, чтобы перераспределить работников.'
+          problem,
+          recommendation: overview.employed > problem.assigned
+            ? { code: 'rebalance-workers' }
             : overview.residents >= overview.capacity && this.canBuild(colony, BuildingType.Housing)
-              ? 'Постройте жилой комплекс, чтобы освободить место для новых жителей.'
+              ? { code: 'build-housing' }
               : undefined,
         };
       case 'disabled':
         return {
           key: `disabled:${problem.buildingId}`,
-          title: `${this.presentation.buildingName(this.game.definition(problem.buildingType))} #${problem.buildingId}: отключено ${problem.financial ? 'из-за нехватки кредитов' : 'вручную'}`,
-          action: problem.financial
-            ? 'Включите здание вручную, когда общий бюджет сможет покрыть его содержание.'
-            : 'Если здание нужно, включите его в инспекторе.',
+          problem,
+          recommendation: { code: problem.financial ? 'enable-financial-building' : 'enable-building' },
         };
       case 'no-energy':
         return {
           key: `energy:${problem.buildingId}`,
-          title: `${this.buildingName(problem.buildingType, problem.buildingId)}: недостаточно энергии`,
-          action: 'Восстановите выработку энергостанций или сократите нагрузку.',
+          problem,
+          recommendation: { code: 'restore-energy' },
         };
       case 'deposit-depleted':
         return {
           key: `deposit:${problem.resource}`,
-          title: `${DEPOSIT_NAMES[problem.resource]}: истощено`,
-          action: colony.buildings.some((building) => building.type === DEPOSIT_MINES[problem.resource] && building.completed && building.enabled)
-            ? 'Отключите шахту без запасов, чтобы не платить за её содержание.'
+          problem,
+          recommendation: colony.buildings.some((building) => building.type === DEPOSIT_MINES[problem.resource] && building.completed && building.enabled)
+            ? { code: 'disable-empty-mine' }
             : undefined,
         };
       case 'deposit-risk':
         return {
           key: `deposit:${problem.resource}`,
-          title: `${DEPOSIT_NAMES[problem.resource]}: запас сокращается`,
-          action: 'Если нужно сохранить остаток, временно отключите добывающие шахты.',
+          problem,
+          recommendation: { code: 'preserve-deposit' },
           forecast: problem.forecast,
         };
       case 'negative-finances':
         return {
           key: 'finances',
-          title: 'Местные расходы превышают налоговый доход',
-          action: 'Отключите ненужную платную шахту, чтобы снизить расходы общего бюджета.',
+          problem,
+          recommendation: { code: 'reduce-maintenance' },
         };
       case 'bootstrap-blocked':
         return {
           key: `bootstrap:${problem.resource}`,
-          title: problem.resource === 'minerals'
-            ? 'Мало местных минералов для первой шахты. Кредиты не заменяют строительные материалы.'
-            : 'Для водной станции не хватает газа, а для газовой шахты — воды. Кредиты сами по себе не устраняют этот тупик.',
+          problem,
         };
     }
   }
 
-  private supplyAction(colony: Colony, overview: Overview, resource: 'water' | 'food'): string | undefined {
+  private supplyAction(colony: Colony, overview: Overview, resource: 'water' | 'food'): AdvisorRecommendation | undefined {
     const type = resource === 'water' ? BuildingType.Water : BuildingType.Farm;
     const buildings = colony.buildings.filter((building) => building.type === type);
-    const name = resource === 'water' ? 'водную станцию' : 'ферму';
     if (buildings.some((building) => building.completed && !building.enabled))
-      return `Включите ${name} в инспекторе и проверьте, хватает ли ей работников и энергии.`;
+      return { code: 'enable-supply', resource };
     if (overview.problems.some((problem) =>
       problem.kind === 'understaffed' && problem.buildingType === type && overview.employed > problem.assigned,
-    )) return `Перераспределите работников на ${name} через приоритеты зданий.`;
+    )) return { code: 'rebalance-supply', resource };
     if (this.canBuild(colony, type))
-      return `Постройте ${name}, если сможете обеспечить её работниками.`;
+      return { code: 'build-supply', resource };
     if (resource === 'water' && overview.problems.some((problem) => problem.kind === 'deposit-risk'))
-      return 'Приостановите ненужные шахты, чтобы сократить расход воды.';
+      return { code: 'reduce-water-use' };
     return undefined;
   }
 

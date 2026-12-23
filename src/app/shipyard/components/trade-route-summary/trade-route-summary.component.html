@@ -11,8 +11,10 @@
       <dt>Остановки</dt><dd>{{ item.stops.join(' → ') }}</dd>
       <dt>Тип</dt><dd>{{ item.route.cyclic ? 'Циклический' : 'Открытый' }}</dd>
     </dl>
-    @if (item.wait.waiting) {
-      <p class="waiting" role="status">{{ presentation.tradeRouteWaitReason(item.wait.reason!) }}</p>
+    @if (item.wait.waiting && item.wait.reason) {
+      <p class="waiting" role="status">
+        {{ presentation.tradeRouteWaitReason(item.wait.reason) }}
+      </p>
     }
     <div class="actions">
       <button type="button" class="ui-button" (click)="openEdit(item.route)">Изменить</button>

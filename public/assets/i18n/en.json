@@ -288,7 +288,122 @@
       "construction-started": "Construction started",
       "building-demolished": "Building demolished. Tile freed.",
       "building-disabled": "Building disabled.",
-      "building-enabled": "Building enabled."
+      "building-enabled": "Building enabled.",
+      "financialWarnings": {
+        "deficit-started": "The regular balance is negative. Check the financial summary for the credit depletion forecast.",
+        "buildings-disabled": "Insufficient credits: {{count}} buildings disabled. They can only be enabled manually.",
+        "recovery-complete": "Financial issue resolved: the regular balance is non-negative and no buildings are disabled for financial reasons.",
+        "deficit-resolved-buildings-still-disabled": "The negative regular balance has been resolved. Buildings disabled for financial reasons remain off."
+      }
+    },
+    "advisor": {
+      "ui": {
+        "drawer-toggle": "Overview",
+        "active-warnings": "active warnings",
+        "tablist-label": "Colony overview",
+        "overview-heading": "Colony overview",
+        "back-to-map": "Back to map",
+        "open-surface": "Open surface",
+        "residents-housing": "Residents / housing",
+        "employed-available": "Employed / available",
+        "satisfaction": "Satisfaction",
+        "no-residents": "No residents",
+        "water-stock-balance": "stock / balance per 2 s",
+        "food-stock-balance": "stock / balance per 2 s",
+        "free-energy": "Available energy",
+        "warnings-label": "Warnings",
+        "no-warnings": "No warnings.",
+        "no-colonies": "No colonies have been opened.",
+        "forecast-countdown": "Stock {{stock}} · balance {{balance}} per 2 s · about {{time}}",
+        "forecast-note": "Depletion time is an estimate based on unchanged conditions. See Finances for the overall budget forecast.",
+        "journal-heading": "Colony journal",
+        "journal-empty": "No entries yet.",
+        "research-loading": "Loading research…",
+        "research-error": "Could not load research. Reload the page.",
+        "ships-loading": "Loading ships…",
+        "ships-error": "Could not load ships. Reload the page.",
+        "routes-loading": "Loading trade routes…",
+        "routes-error": "Could not load trade routes. Reload the page.",
+        "dismiss-financial-notification": "Dismiss financial notification"
+      },
+      "tabs": {
+        "advisor": "Advisor",
+        "journal": "Journal",
+        "finances": "Finances",
+        "research": "Research",
+        "ships": "Ships",
+        "routes": "Trade routes"
+      },
+      "trends": {
+        "rising": "rising",
+        "falling": "falling",
+        "stable": "stable"
+      },
+      "deposits": {
+        "minerals": "Mineral deposit",
+        "gas": "Gas deposit"
+      },
+      "warnings": {
+        "supply-shortage": "{{resource}}: insufficient for residents",
+        "supply-risk": "{{resource}}: supplies are declining",
+        "understaffed": "{{building}}: {{assigned}} of {{required}} workers assigned",
+        "building-disabled-financial": "{{building}}: disabled due to insufficient credits",
+        "building-disabled-manual": "{{building}}: disabled manually",
+        "no-energy": "{{building}}: insufficient energy",
+        "deposit-depleted": "{{deposit}}: depleted",
+        "deposit-risk": "{{deposit}}: supplies are declining",
+        "negative-finances": "Local expenses exceed tax income",
+        "bootstrap-minerals": "Local minerals are too low to build the first mine. Credits cannot replace construction materials.",
+        "bootstrap-water": "The water station needs gas, while the gas mine needs water. Credits alone cannot resolve this deadlock."
+      },
+      "actions": {
+        "enable-supply": {
+          "water": "Enable the water station and check that it has enough workers and energy.",
+          "food": "Enable the farm and check that it has enough workers and energy."
+        },
+        "rebalance-supply": {
+          "water": "Reassign workers to the water station using building priorities.",
+          "food": "Reassign workers to the farm using building priorities."
+        },
+        "build-supply": {
+          "water": "Build a water station if you can staff it.",
+          "food": "Build a farm if you can staff it."
+        },
+        "rebalance-workers": "Adjust building priorities to reassign workers.",
+        "build-housing": "Build housing to make room for more residents.",
+        "enable-financial-building": "Enable the building manually once the overall budget can cover its upkeep.",
+        "enable-building": "If the building is needed, enable it in the inspector.",
+        "restore-energy": "Restore power generation or reduce demand.",
+        "disable-empty-mine": "Disable the depleted mine to avoid its upkeep.",
+        "preserve-deposit": "Temporarily disable mining buildings to preserve the remaining deposit.",
+        "reduce-maintenance": "Disable an unnecessary paid mine to reduce overall expenses.",
+        "reduce-water-use": "Pause unnecessary mines to reduce water use."
+      }
+    },
+    "journal": {
+      "entries": {
+        "construction-completed": "Construction completed: {{building}}",
+        "financial-shutdown": "Disabled due to insufficient credits: {{building}}",
+        "problem-started": "Problem started — {{issue}}",
+        "problem-resolved": "Problem resolved — {{issue}}"
+      },
+      "issues": {
+        "water-shortage": "insufficient water for residents",
+        "food-shortage": "insufficient food for residents",
+        "water-risk": "risk of running out of water",
+        "food-risk": "risk of running out of food",
+        "minerals-depleted": "mineral deposit depleted",
+        "gas-depleted": "gas deposit depleted",
+        "minerals-risk": "risk of running out of minerals",
+        "gas-risk": "risk of running out of gas",
+        "negative-finances": "local expenses exceed income",
+        "minerals-blocked": "not enough minerals for the first mine",
+        "water-blocked": "not enough materials for the water station and gas mine",
+        "understaffed": "not enough workers: {{building}}",
+        "no-energy": "insufficient energy: {{building}}",
+        "disabled": "building disabled manually: {{building}}",
+        "financially-disabled": "building disabled for financial reasons: {{building}}"
+      }
     }
   }
 }

@@ -193,6 +193,29 @@
         "colony-missing": "Colony is not initialized",
         "invalid-tax-rate": "Invalid tax rate"
       },
+      "research": {
+        "paused": "The game is paused; research is unavailable",
+        "not-researchable": "This technology cannot be researched",
+        "already-completed": "Research is already complete",
+        "requirements-incomplete": "Complete the required research first",
+        "lab-required": "A free laboratory is required to start research",
+        "lab-busy": "This laboratory is already assigned to another project",
+        "lab-inactive": "The laboratory is inactive",
+        "resources-insufficient": "There are not enough resources to start research",
+        "assignment-missing": "No research is assigned to this laboratory"
+      },
+      "shipyard": {
+        "paused": "The game is paused; ship production is unavailable",
+        "facility-missing": "Shipyard not found",
+        "facility-inactive": "The shipyard is inactive",
+        "facility-busy": "The shipyard is already building a ship",
+        "resources-insufficient": "There are not enough resources to build the ship",
+        "credits-insufficient": "There are not enough credits to build the ship",
+        "id-exhausted": "Ship ID range exhausted",
+        "project-missing": "Ship construction project not found",
+        "colony-missing": "Colony not found",
+        "research-required": "Research the technology required to build this ship first"
+      },
       "colonization": {
         "paused": "The game is paused.",
         "already-colonized": "This planet is already colonized.",

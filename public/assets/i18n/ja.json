@@ -193,6 +193,29 @@
         "colony-missing": "コロニーが初期化されていません",
         "invalid-tax-rate": "税率が無効です"
       },
+      "research": {
+        "paused": "ゲームが一時停止中のため研究を開始できません",
+        "not-researchable": "この技術は研究できません",
+        "already-completed": "この研究はすでに完了しています",
+        "requirements-incomplete": "先に必要な研究を完了してください",
+        "lab-required": "研究を開始するには空いている研究所が必要です",
+        "lab-busy": "この研究所はすでに別の研究に割り当てられています",
+        "lab-inactive": "研究所は稼働していません",
+        "resources-insufficient": "研究を開始するための資源が不足しています",
+        "assignment-missing": "この研究所には研究が割り当てられていません"
+      },
+      "shipyard": {
+        "paused": "ゲームが一時停止中のため船を建造できません",
+        "facility-missing": "造船所が見つかりません",
+        "facility-inactive": "造船所は稼働していません",
+        "facility-busy": "造船所はすでに船を建造中です",
+        "resources-insufficient": "船の建造に必要な資源が不足しています",
+        "credits-insufficient": "船の建造に必要なクレジットが不足しています",
+        "id-exhausted": "船のIDの安全な範囲を使い切りました",
+        "project-missing": "船の建造プロジェクトが見つかりません",
+        "colony-missing": "コロニーが見つかりません",
+        "research-required": "先にこの船の建造に必要な技術を研究してください"
+      },
       "colonization": {
         "paused": "ゲームは一時停止中です。",
         "already-colonized": "この惑星にはすでにコロニーがあります。",

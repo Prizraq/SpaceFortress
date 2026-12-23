@@ -133,6 +133,72 @@
       "food": {
         "name": "食料"
       }
+    },
+    "status": {
+      "building": {
+        "construction": "建設中",
+        "working": "稼働中",
+        "depleted": "鉱床枯渇",
+        "no-energy": "エネルギー不足",
+        "no-water": "水不足",
+        "no-workers": "作業員なし",
+        "disabled": "停止中",
+        "financially-disabled": "停止中：クレジット不足"
+      },
+      "workerPriority": {
+        "high": "高",
+        "normal": "通常",
+        "low": "低"
+      }
+    },
+    "errors": {
+      "build": {
+        "id-exhausted": "建物IDの安全な範囲を使い切りました",
+        "paused": "ゲームが一時停止中のため建設操作はできません",
+        "colony-missing": "コロニーが初期化されていません",
+        "technology-required": "必要な宇宙技術を先に研究してください",
+        "base-exists": "本部基地はすでに配置されています",
+        "base-required": "先に本部基地を完成させてください",
+        "map-full": "空き区画がありません",
+        "depleted": "鉱床が枯渇しています",
+        "water-unavailable": "この惑星に水はありません",
+        "credits": "クレジット不足",
+        "minerals": "鉱物不足",
+        "water": "水不足",
+        "gas": "ガス不足",
+        "energy": "エネルギー不足",
+        "invalid-tile": "無効な区画",
+        "occupied": "区画はすでに使用中です"
+      },
+      "buildingOperation": {
+        "paused": "ゲームが一時停止中のため建物操作はできません",
+        "colony-missing": "コロニーが初期化されていません",
+        "building-missing": "建物が見つかりません",
+        "protected": "本部基地と居住施設は停止できません",
+        "construction": "先に建設を完了してください",
+        "invalid-worker-priority": "作業員優先度が無効です"
+      },
+      "demolition": {
+        "paused": "ゲームが一時停止中のため建物操作はできません",
+        "colony-missing": "コロニーが初期化されていません",
+        "building-missing": "建物が見つかりません",
+        "base-protected": "本部基地は解体できません",
+        "energy": "先に電力を確保するか発電所を建設してください",
+        "research-active": "先に研究画面で研究から研究所を外してください",
+        "shipyard-active": "先にこの造船所の船の生産をキャンセルしてください",
+        "trade-route-active": "先にこの宇宙港を使う交易ルートを削除してください"
+      },
+      "tax": {
+        "paused": "ゲームが一時停止中のため税率を変更できません",
+        "colony-missing": "コロニーが初期化されていません",
+        "invalid-tax-rate": "税率が無効です"
+      }
+    },
+    "messages": {
+      "construction-started": "建設を開始しました",
+      "building-demolished": "建物を解体し、区画を解放しました",
+      "building-disabled": "建物を停止しました",
+      "building-enabled": "建物を稼働させました"
     }
   }
 }

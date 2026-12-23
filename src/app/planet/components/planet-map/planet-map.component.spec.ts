@@ -1,20 +1,33 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuildingType } from '../../models/enum/building-type';
+import { BuildError } from '../../models/enum/build-error';
 import { WorkerPriority } from '../../models/enum/worker-priority';
 import { TaxRate } from '../../models/enum/tax-rate';
 import { PlanetService } from '../../../shared/services/planet.service';
 import { PlanetMapComponent } from './planet-map.component';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { LocalizationService } from '../../../localization/services/localization.service';
+import { LanguageCode } from '../../../localization/models/enum/language-code';
+import ru from '../../../../../public/assets/i18n/ru.json';
+import en from '../../../../../public/assets/i18n/en.json';
+
+function lookup(source: unknown, path: string): string | undefined {
+  const value = path.split('.').reduce<unknown>((current, part) =>
+    current && typeof current === 'object' ? (current as Record<string, unknown>)[part] : undefined, source);
+  return typeof value === 'string' ? value : undefined;
+}
 
 describe('PlanetMapComponent', () => {
   let fixture: ComponentFixture<PlanetMapComponent>;
   let component: PlanetMapComponent;
   let resizeViewport: () => void;
   const disconnectObserver = vi.fn<() => void>();
+  let activeLanguage = 'ru';
 
   beforeEach(async () => {
+    activeLanguage = 'ru';
     vi.useFakeTimers();
     disconnectObserver.mockClear();
     vi.stubGlobal(
@@ -48,11 +61,8 @@ describe('PlanetMapComponent', () => {
         provide: TranslateService,
         useValue: {
           addLangs: vi.fn(),
-          use: vi.fn(() => of({})),
-          instant: vi.fn((key: string) => ({
-            'game.buildings.base.name': 'Главная база',
-            'game.buildings.base.overview': 'Командный центр колонии.',
-          } as Record<string, string>)[key] ?? key),
+          use: vi.fn((language: string) => { activeLanguage = language; return of({}); }),
+          instant: vi.fn((key: string) => lookup(activeLanguage === 'ru' ? ru : en, key) ?? key),
         },
       }],
     }).compileComponents();
@@ -128,6 +138,20 @@ describe('PlanetMapComponent', () => {
     expect(component.selectedTile()).toBeNull();
   });
 
+  it('updates an existing operation message when the language changes', async () => {
+    const build = vi.spyOn(component.game, 'build');
+    component.message.set({ kind: 'build-error', code: BuildError.Occupied });
+    fixture.detectChanges();
+    const message = () => fixture.nativeElement.querySelector('.action-message').textContent;
+    expect(message()).toContain('Участок уже занят');
+    const storedMessage = component.message();
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.English);
+    fixture.detectChanges();
+    expect(message()).toContain('Tile is already occupied');
+    expect(component.message()).toEqual(storedMessage);
+    expect(build).not.toHaveBeenCalled();
+  });
+
   it('opens an uncolonized surface as a read-only survey without a black screen', () => {
     const uncolonized = new PlanetService().getPlanets()[0];
     fixture.componentRef.setInput('planet', uncolonized);
@@ -135,7 +159,7 @@ describe('PlanetMapComponent', () => {
 
     expect(component.hasColony()).toBe(false);
     expect(fixture.nativeElement.querySelector('.back-button')).not.toBeNull();
-    expect(component.buildProblem(BuildingType.Base)).toContain('нет колонии');
+    expect(component.buildProblem(BuildingType.Base)).toBe('colony-missing');
     expect(
       fixture.nativeElement.querySelector(
         'button[aria-label="Строить: Главная база"]',
@@ -401,11 +425,11 @@ describe('PlanetMapComponent', () => {
       expect(toggle.title).toContain('Игра на паузе');
       expect(confirm.disabled).toBe(true);
       component.confirmDemolition();
-      expect(component.message()).toContain('Игра на паузе');
+      expect(component.message()).toMatchObject({ kind: 'demolition-error', code: 'paused' });
       component.toggleBuilding();
-      expect(component.message()).toContain('Игра на паузе');
+      expect(component.message()).toMatchObject({ kind: 'operation-error', code: 'paused' });
       component.selectTile(2);
-      expect(component.message()).toContain('Игра на паузе');
+      expect(component.message()).toMatchObject({ kind: 'build-error', code: 'paused' });
       const definition = component.game.definition(BuildingType.Power);
       const drag = new Event('dragstart', { cancelable: true }) as DragEvent;
       component.dragStart(drag, definition);
@@ -415,7 +439,7 @@ describe('PlanetMapComponent', () => {
         value: { getData: () => BuildingType.Power },
       });
       component.drop(drop, 2);
-      expect(component.message()).toContain('Игра на паузе');
+      expect(component.message()).toMatchObject({ kind: 'build-error', code: 'paused' });
       expect(component.game.colonies()).toBe(snapshot);
     },
   );
@@ -1173,7 +1197,7 @@ describe('PlanetMapComponent', () => {
     expect(fixture.nativeElement.querySelector('.inspector').textContent).toContain(
       'Свободный участок',
     );
-    expect(component.message()).toContain('Участок освобождён');
+    expect(component.message()).toMatchObject({ kind: 'success', code: 'building-demolished' });
     component.game.build(component.planet(), BuildingType.Power, 1);
     component.selectTile(1);
     component.requestDemolition();
@@ -1200,7 +1224,7 @@ describe('PlanetMapComponent', () => {
     );
     component.requestDemolition();
     expect(component.demolitionTarget()).toBeNull();
-    expect(component.message()).toContain('Сначала освободите энергию');
+    expect(component.message()).toMatchObject({ kind: 'demolition-error', code: 'energy' });
   });
 
   it('supports drop placement and rejects occupied tiles and unknown drag payloads', () => {
@@ -1220,7 +1244,7 @@ describe('PlanetMapComponent', () => {
     expect(component.colony().buildings).toHaveLength(2);
     const credits = component.game.credits();
     drop('gas', 1);
-    expect(component.message()).toBe('Участок уже занят');
+    expect(component.message()).toMatchObject({ kind: 'build-error', code: 'occupied' });
     expect(fixture.nativeElement.querySelector('[data-tile="1"] image').getAttribute('href')).toBe(
       'assets/buildings/MineralExtractionFacility.png',
     );

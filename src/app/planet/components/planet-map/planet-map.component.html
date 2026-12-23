@@ -191,7 +191,7 @@
               }}
             </button>
             @if (problem) {
-              <p class="availability">{{ problem }}</p>
+              <p class="availability">{{ presentation.buildError(problem) }}</p>
             }
           </article>
         }
@@ -376,7 +376,7 @@
           ><span>{{ colony.buildings.length }} ПОСТРОЕК</span><span>ЦИКЛ: 2 С</span>
         </div>
         <p class="action-message" role="status">
-          {{ message() }}
+          {{ messageText() }}
           @if (!water().populationSupplied) {
             <span>Недостаточно воды для населения: население убывает на 1 жителя за цикл.</span>
           }
@@ -522,7 +522,7 @@
           <dl>
             <div>
               <dt>Состояние</dt>
-              <dd>{{ statusLabels[building.status] }}</dd>
+              <dd>{{ presentation.buildingStatus(building.status) }}</dd>
             </div>
             <div>
               <dt>Цена строительства (разово)</dt>
@@ -573,7 +573,7 @@
                   >
                     @for (priority of workerPriorities; track priority) {
                       <option [value]="priority" [selected]="priority === building.workerPriority">
-                        {{ workerPriorityLabels[priority] }}
+                        {{ presentation.workerPriority(priority) }}
                       </option>
                     }
                   </select>
@@ -742,7 +742,7 @@
               </button>
             }
             @if (demolitionProblem(); as problem) {
-              <p class="availability">{{ problem }}</p>
+              <p class="availability">{{ presentation.demolitionError(problem) }}</p>
             }
             @if (demolitionForecast(); as forecast) {
               <h3>{{ demolitionProblem() ? 'Недоступный прогноз сноса' : 'Прогноз сноса' }}</h3>
@@ -772,7 +772,7 @@
             Подтвердить строительство
           </button>
           @if (buildProblem(forecast.type); as problem) {
-            <p class="availability">{{ problem }}</p>
+              <p class="availability">{{ presentation.buildError(problem) }}</p>
           }
         } @else {
           <span class="eyebrow">{{

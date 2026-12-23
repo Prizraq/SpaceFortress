@@ -20,6 +20,10 @@ import * as ColonyWorkforce from '../../domain/colony-workforce';
 import { afterDemolition } from '../../domain/demolition-rules';
 import { housingClusters, isClusterProducer, isMine, MiningType, productionClusters } from '../../domain/building-clusters';
 import { BuildingType } from '../../models/enum/building-type';
+import { BuildError } from '../../models/enum/build-error';
+import { BuildingStatus } from '../../models/enum/building-status';
+import { BuildingOperationError } from '../../models/enum/building-operation-error';
+import { DemolitionError } from '../../models/enum/demolition-error';
 import { WorkerPriority } from '../../models/enum/worker-priority';
 import { TaxRate } from '../../models/enum/tax-rate';
 import { BuildingDefinition } from '../../models/interface/building-definition';
@@ -31,13 +35,6 @@ import { GameIconComponent } from '../../../shared/components/game-icon/game-ico
 import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
 import { formatCredits } from '../../../game-session/helpers/format-credits';
 import * as ColonyFinance from '../../domain/colony-finances';
-import {
-  BUILD_ERROR_LABELS,
-  BUILDING_OPERATION_ERROR_LABELS,
-  BUILDING_STATUS_LABELS,
-  DEMOLITION_ERROR_LABELS,
-  WORKER_PRIORITY_LABELS,
-} from '../../models/class/building-label-constants';
 import {
   BUILDING_IMAGES, CLUSTER_REASONS, CLUSTER_TYPES as clusterTypes, CONTRIBUTION_NUMBERS,
   HEADER_BALANCE, HEADER_NUMBERS, HORIZON_CURVE, INSPECTOR_TABS, MAP_VERTICAL_SCALE, MAX_PANEL_WIDTH,
@@ -103,15 +100,31 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly side = computed(() => this.game.gridSize(this.planet().radius));
   readonly blueprint = signal<BuildingType | null>(null);
   readonly dragging = signal<BuildingType | null>(null);
-  readonly statusLabels = BUILDING_STATUS_LABELS;
   readonly workerPriorities = WORKER_PRIORITIES;
-  readonly workerPriorityLabels = WORKER_PRIORITY_LABELS;
   readonly buildingTypes = BuildingType;
   readonly solarBonus = computed(() => this.colony().researchBonuses?.[BuildingType.Power] ?? 0);
   readonly demolitionTarget = signal<number | null>(null);
   readonly buildingImages = BUILDING_IMAGES;
   readonly selectedTile = signal<number | null>(null);
-  readonly message = signal('');
+  readonly message = signal<
+    | { kind: 'build-error'; code: BuildError }
+    | { kind: 'operation-error'; code: BuildingOperationError }
+    | { kind: 'demolition-error'; code: DemolitionError }
+    | { kind: 'tax-error'; code: 'paused' | 'colony-missing' | 'invalid-tax-rate' }
+    | { kind: 'success'; code: 'construction-started' | 'building-demolished' | 'building-disabled' | 'building-enabled' }
+    | null
+  >(null);
+  readonly messageText = computed(() => {
+    const message = this.message();
+    if (!message) return '';
+    switch (message.kind) {
+      case 'build-error': return this.presentation.buildError(message.code);
+      case 'operation-error': return this.presentation.buildingOperationError(message.code);
+      case 'demolition-error': return this.presentation.demolitionError(message.code);
+      case 'tax-error': return this.presentation.taxError(message.code);
+      case 'success': return this.presentation.gameMessage(message.code);
+    }
+  });
   readonly zoom = signal(1.5);
   readonly mapOffset = signal({ x: 0, y: 0 });
   readonly panning = signal(false);
@@ -213,7 +226,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     const building = this.inspected();
     if (!building) return null;
     const problem = this.game.demolitionProblem(this.planet(), building.id);
-    return problem ? DEMOLITION_ERROR_LABELS[problem] : null;
+    return problem;
   });
   readonly geometry = computed(() => createHexMap(this.side()));
   readonly clusterOutlines = computed(() => {
@@ -275,7 +288,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.selectedTile.set(null);
     this.activeTab.set('overview');
     this.demolitionTarget.set(null);
-    this.message.set('');
+    this.message.set(null);
     this.zoom.set(1.5);
     this.mapOffset.set({ x: 0, y: 0 });
     this.panGesture = null;
@@ -288,12 +301,12 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   choose(definition: BuildingDefinition): void {
     const problem = this.buildProblem(definition.type);
     if (problem) {
-      this.message.set(problem);
+      this.message.set({ kind: 'build-error', code: problem });
       return;
     }
     this.demolitionTarget.set(null);
     this.blueprint.set(definition.type);
-    this.message.set('');
+    this.message.set(null);
     const tile = this.selectedTile();
     if (tile !== null && !this.tileBuildings().has(tile)) this.preparePlacement(definition.type, tile);
   }
@@ -306,7 +319,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.selectedTile.set(tile);
     this.activeTab.set('building');
     this.demolitionTarget.set(null);
-    this.message.set('');
+    this.message.set(null);
     const type = this.blueprint();
     if (type && !this.tileBuildings().has(tile)) this.preparePlacement(type, tile);
   }
@@ -379,25 +392,25 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.demolitionTarget.set(null);
     const problem = this.buildProblem(definition.type);
     if (problem) {
-      this.message.set(problem);
+      this.message.set({ kind: 'build-error', code: problem });
       event.preventDefault();
       return;
     }
     event.dataTransfer?.setData('text/plain', definition.type);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
     this.dragging.set(definition.type);
-    this.message.set('');
+    this.message.set(null);
   }
 
   dragEnd(): void {
     this.dragging.set(null);
   }
 
-  buildProblem(type: BuildingType): string | null {
+  buildProblem(type: BuildingType): BuildError | null {
     if (!this.hasColony())
-      return 'На планете нет колонии. Основание доступно только первой колонии или кораблём-колонизатором.';
+      return BuildError.ColonyMissing;
     const problem = this.game.buildProblem(this.planet(), type);
-    return problem ? BUILD_ERROR_LABELS[problem] : null;
+    return problem;
   }
 
   buildingYield(building: PlacedBuilding): number {
@@ -433,11 +446,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   changeTaxRate(select: HTMLSelectElement): void {
     const problem = this.game.setTaxRate(this.planet(), select.value);
     if (problem) select.value = this.colony().taxRate;
-    this.message.set(problem ? {
-      paused: 'Игра на паузе: изменение налога недоступно',
-      'colony-missing': 'Колония не инициализирована',
-      'invalid-tax-rate': 'Недопустимая ставка налога',
-    }[problem] : '');
+    this.message.set(problem ? { kind: 'tax-error', code: problem } : null);
   }
 
   paidBuildings(type: BuildingType): number {
@@ -457,7 +466,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (!building) return;
     const problem = this.demolitionProblem();
     if (problem) {
-      this.message.set(problem);
+      this.message.set({ kind: 'demolition-error', code: problem });
       return;
     }
 
@@ -469,19 +478,13 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (!building) return;
     this.demolitionTarget.set(null);
     const problem = this.game.toggleBuilding(this.planet(), building.id);
-    this.message.set(
-      problem
-        ? BUILDING_OPERATION_ERROR_LABELS[problem]
-        : building.enabled
-          ? 'Здание отключено.'
-          : 'Здание включено.',
-    );
+    this.message.set(problem ? { kind: 'operation-error', code: problem } : { kind: 'success', code: building.enabled ? 'building-disabled' : 'building-enabled' });
   }
 
   changeWorkerPriority(building: PlacedBuilding, select: HTMLSelectElement): void {
     const problem = this.game.setWorkerPriority(this.planet(), building.id, select.value);
     if (problem) select.value = building.workerPriority;
-    this.message.set(problem ? BUILDING_OPERATION_ERROR_LABELS[problem] : '');
+    this.message.set(problem ? { kind: 'operation-error', code: problem } : null);
   }
 
   confirmDemolition(): void {
@@ -490,12 +493,12 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     const problem = this.game.demolish(this.planet(), id);
     this.demolitionTarget.set(null);
     if (problem) {
-      this.message.set(DEMOLITION_ERROR_LABELS[problem]);
+      this.message.set({ kind: 'demolition-error', code: problem });
       return;
     }
     this.blueprint.set(null);
     this.dragEnd();
-    this.message.set('Здание снесено. Участок освобождён.');
+    this.message.set({ kind: 'success', code: 'building-demolished' });
   }
 
   allowDrop(event: Event): void {
@@ -650,13 +653,14 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     }
     this.activeTab.set('building');
     this.blueprint.set(type);
-    this.message.set(this.buildProblem(type) ?? '');
+    const problem = this.buildProblem(type);
+    this.message.set(problem ? { kind: 'build-error', code: problem } : null);
   }
 
   private place(type: BuildingType, tile: number): void {
     this.activeTab.set('building');
     const problem = this.game.build(this.planet(), type, tile);
-    this.message.set(problem ? BUILD_ERROR_LABELS[problem] : 'Строительство начато');
+    this.message.set(problem ? { kind: 'build-error', code: problem } : { kind: 'success', code: 'construction-started' });
     if (!problem) this.blueprint.set(null);
   }
 

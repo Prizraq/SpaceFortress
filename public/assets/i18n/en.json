@@ -133,6 +133,72 @@
       "food": {
         "name": "Food"
       }
+    },
+    "status": {
+      "building": {
+        "construction": "Under construction",
+        "working": "Working",
+        "depleted": "Deposit depleted",
+        "no-energy": "Insufficient energy",
+        "no-water": "Insufficient water",
+        "no-workers": "No workers",
+        "disabled": "Disabled",
+        "financially-disabled": "Disabled: insufficient credits"
+      },
+      "workerPriority": {
+        "high": "High",
+        "normal": "Normal",
+        "low": "Low"
+      }
+    },
+    "errors": {
+      "build": {
+        "id-exhausted": "Building ID range exhausted",
+        "paused": "The game is paused; building changes are unavailable",
+        "colony-missing": "Colony is not initialized",
+        "technology-required": "Research the required space technology first",
+        "base-exists": "The main base is already placed",
+        "base-required": "Complete the main base first",
+        "map-full": "No free tiles",
+        "depleted": "Deposit depleted",
+        "water-unavailable": "This planet has no water",
+        "credits": "Insufficient credits",
+        "minerals": "Insufficient minerals",
+        "water": "Insufficient water",
+        "gas": "Insufficient gas",
+        "energy": "Insufficient energy",
+        "invalid-tile": "Invalid tile",
+        "occupied": "Tile is already occupied"
+      },
+      "buildingOperation": {
+        "paused": "The game is paused; building changes are unavailable",
+        "colony-missing": "Colony is not initialized",
+        "building-missing": "Building not found",
+        "protected": "The main base and residential complexes cannot be disabled",
+        "construction": "Complete construction first",
+        "invalid-worker-priority": "Invalid worker priority"
+      },
+      "demolition": {
+        "paused": "The game is paused; building changes are unavailable",
+        "colony-missing": "Colony is not initialized",
+        "building-missing": "Building not found",
+        "base-protected": "The main base cannot be demolished",
+        "energy": "Free up energy or build another power station first",
+        "research-active": "Unassign the laboratory from research first",
+        "shipyard-active": "Cancel ship production at this shipyard first",
+        "trade-route-active": "Delete the trade route using this spaceport first"
+      },
+      "tax": {
+        "paused": "The game is paused; tax changes are unavailable",
+        "colony-missing": "Colony is not initialized",
+        "invalid-tax-rate": "Invalid tax rate"
+      }
+    },
+    "messages": {
+      "construction-started": "Construction started",
+      "building-demolished": "Building demolished. Tile freed.",
+      "building-disabled": "Building disabled.",
+      "building-enabled": "Building enabled."
     }
   }
 }

@@ -9,6 +9,7 @@ import { WorkerPriority } from '../../planet/models/enum/worker-priority';
 import { BuildError } from '../../planet/models/enum/build-error';
 import { BuildingOperationError } from '../../planet/models/enum/building-operation-error';
 import { DemolitionError } from '../../planet/models/enum/demolition-error';
+import type { ResearchProblem, ResearchStopProblem, ShipyardProblem, ColonizationProblem, RecallFlightProblem } from '../../game-session/models/interface/operation-problems';
 import { LocalizationService } from './localization.service';
 
 @Injectable({ providedIn: 'root' })
@@ -27,6 +28,16 @@ export class GamePresentationService {
   gameMessage(code: 'construction-started' | 'building-demolished' | 'building-disabled' | 'building-enabled'): string {
     return this.text(`game.messages.${code}`);
   }
+  researchProblem(problem: ResearchProblem | ResearchStopProblem): string { return this.text(`game.errors.research.${problem.code}`); }
+  shipyardProblem(problem: ShipyardProblem): string {
+    return this.text(problem.code === 'research-required'
+      ? `game.errors.shipyard.research-required` : `game.errors.shipyard.${problem.code}`);
+  }
+  colonizationProblem(problem: ColonizationProblem): string {
+    const key = `game.errors.colonization.${problem.code}`;
+    return this.localization.translate(key, problem.code === 'launch-gas-insufficient' ? { cost: problem.cost } : {});
+  }
+  recallFlightProblem(problem: RecallFlightProblem): string { return this.text(`game.errors.flight.${problem.code}`); }
 
   buildingName(definition: BuildingDefinition): string {
     return this.text(definition.nameKey);

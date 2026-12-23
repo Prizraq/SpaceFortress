@@ -42,6 +42,7 @@ import { cargoSpace, validTradeCargo } from '../../shipyard/domain/trade-cargo';
 import * as TradeRouteRules from '../../shipyard/domain/trade-route-rules';
 import type { TradeRoute } from '../../shipyard/models/interface/trade-route';
 import { GamePresentationService } from '../../localization/services/game-presentation.service';
+import type { ResearchProblem, ResearchStopProblem, ShipyardProblem, ColonizationProblem, RecallFlightProblem } from '../models/interface/operation-problems';
 
 @Injectable({ providedIn: 'root' })
 export class GameSessionService {
@@ -490,7 +491,7 @@ export class GameSessionService {
     return null;
   }
 
-  startResearch(id: ResearchId, labId: number): string | null {
+  startResearch(id: ResearchId, labId: number): ResearchProblem | null {
     this.tick();
     const state = this.sessionState();
     const definition = technology(id);
@@ -509,14 +510,14 @@ export class GameSessionService {
     return null;
   }
 
-  stopResearch(labId: number): string | null {
+  stopResearch(labId: number): ResearchStopProblem | null {
     this.tick();
-    if (this.paused()) return 'Игра на паузе.';
+    if (this.paused()) return { code: 'paused' };
     const state = this.sessionState();
     const project = ResearchRules.assignedProject(state.research, labId);
     const assignment = project?.labs.find((item) => item.labId === labId);
     const lab = this.laboratories().find((item) => item.id === labId);
-    if (!project || !assignment || !lab) return 'Эта лаборатория больше не участвует в исследовании.';
+    if (!project || !assignment || !lab) return { code: 'assignment-missing' };
     const refund = ResearchRules.refundFor(project, assignment.paid);
     const stocks = { ...lab.colony.stocks };
     for (const resource of RESEARCH_RESOURCE_KEYS) {
@@ -533,7 +534,7 @@ export class GameSessionService {
     return null;
   }
 
-  startSpaceship(type: SpaceshipType, colonyId: string): string | null {
+  startSpaceship(type: SpaceshipType, colonyId: string): ShipyardProblem | null {
     this.tick();
     const state = this.sessionState();
     const colonyYards = this.shipyards().filter((facility) => facility.colony.planet.id === colonyId);
@@ -543,14 +544,12 @@ export class GameSessionService {
     const problem = ShipyardRules.startProblem(
       type, facility, colonyYards.length > 0 && colonyYards.every((item) => busyIds.has(item.id)),
       facility?.colony.stocks, state.credits, this.paused(), state.research.completed,
-      this.presentation.researchName(
-        technology(ShipyardConstants.RESEARCH_BY_SPACESHIP[type]),
-      ),
+      ShipyardConstants.RESEARCH_BY_SPACESHIP[type],
     );
     if (problem) return problem;
     if (!facility) throw new Error('Validated shipyard assignment is missing its facility.');
     if (!Number.isSafeInteger(state.spaceships.nextId + 1))
-      return 'Исчерпан безопасный диапазон идентификаторов кораблей.';
+      return { code: 'id-exhausted' };
     const definition = ShipyardConstants.SPACESHIPS[type];
     const stocks = {
       ...facility.colony.stocks,
@@ -567,14 +566,14 @@ export class GameSessionService {
     return null;
   }
 
-  cancelSpaceship(projectId: number): string | null {
+  cancelSpaceship(projectId: number): ShipyardProblem | null {
     this.tick();
-    if (this.paused()) return 'Игра на паузе.';
+    if (this.paused()) return { code: 'paused' };
     const state = this.sessionState();
     const project = state.spaceships.projects.find((item) => item.id === projectId);
-    if (!project) return 'Производство корабля больше не найдено.';
+    if (!project) return { code: 'project-missing' };
     const colony = state.colonies[project.colonyId];
-    if (!colony) return 'Колония производства больше не существует.';
+    if (!colony) return { code: 'colony-missing' };
     const refund = ShipyardRules.refundFor(project);
     const stocks = { ...colony.stocks };
     stocks.minerals += refund.minerals;
@@ -591,37 +590,38 @@ export class GameSessionService {
     return null;
   }
 
-  colonizationProblem(destinationPlanetId: string): string | null {
+  colonizationProblem(destinationPlanetId: string): ColonizationProblem | null {
     this.tick();
-    if (this.paused()) return 'Игра на паузе.';
-    if (this.colonies()[destinationPlanetId]) return 'На этой планете уже есть колония.';
+    if (this.paused()) return { code: 'paused' };
+    if (this.colonies()[destinationPlanetId]) return { code: 'already-colonized' };
     if ((this.sessionState().spaceships.flights ?? []).some((flight) =>
       flight.mission === 'colonize' &&
       !flight.recalling &&
       flight.destinationPlanetId === destinationPlanetId,
     ))
-      return 'На эту планету уже отправлен корабль-колонизатор.';
+      return { code: 'flight-already-destined' };
     const ship = this.sessionState().spaceships.ships.find((item) =>
       item.type === SpaceshipTypeValue.Colony,
     );
-    if (!ship) return 'Корабль-колонизатор отсутствует.';
+    if (!ship) return { code: 'colony-ship-missing' };
     const origin = this.colonies()[ship.colonyId];
-    if (!origin) return 'Место отправления корабля не найдено.';
+    if (!origin) return { code: 'origin-missing' };
     const cost = ShipyardConstants.SPACESHIPS[SpaceshipTypeValue.Colony].launchCostGas;
     if (origin.stocks.gas < cost)
-      return `Недостаточно газа для старта: требуется ${cost}.`;
+      return { code: 'launch-gas-insufficient', cost };
     return null;
   }
 
-  startColonization(destinationPlanetId: string): string | null {
+  startColonization(destinationPlanetId: string): ColonizationProblem | null {
     const problem = this.colonizationProblem(destinationPlanetId);
     if (problem) return problem;
     const state = this.sessionState();
     const ship = state.spaceships.ships.find((item) => item.type === SpaceshipTypeValue.Colony);
-    if (!ship) return 'Корабль-колонизатор отсутствует.';
+    if (!ship) return { code: 'colony-ship-missing' };
     const origin = state.colonies[ship.colonyId];
     const destination = state.planets.find((planet) => planet.id === destinationPlanetId);
-    if (!origin || !destination) return 'Планета отправления или назначения не найдена.';
+    if (!origin) return { code: 'planet-missing', role: 'origin' };
+    if (!destination) return { code: 'planet-missing', role: 'destination' };
     const definition = ShipyardConstants.SPACESHIPS[SpaceshipTypeValue.Colony];
     const distance = Math.abs(origin.planet.distanceFromSun - destination.distanceFromSun);
     const duration = 40000 + Math.round(distance * 13500);
@@ -1095,14 +1095,14 @@ export class GameSessionService {
     };
   }
 
-  recallFlight(flightId: number): string | null {
+  recallFlight(flightId: number): RecallFlightProblem | null {
     this.tick();
-    if (this.paused()) return 'Игра на паузе.';
+    if (this.paused()) return { code: 'paused' };
     const state = this.sessionState();
     const flight = (state.spaceships.flights ?? []).find((item) => item.id === flightId);
-    if (!flight) return 'Перелёт больше не найден.';
-    if (flight.mission !== 'colonize') return 'Отзыв торгового перелёта не поддерживается.';
-    if (flight.recalling) return 'Корабль уже отозван.';
+    if (!flight) return { code: 'flight-missing' };
+    if (flight.mission !== 'colonize') return { code: 'trade-recall-unsupported' };
+    if (flight.recalling) return { code: 'already-recalling' };
     const duration = flight.arrivesAt - flight.startedAt;
     const progress = Math.max(0, Math.min(1, (state.gameTime - flight.startedAt) / duration));
     const remaining = Math.max(10000, duration * progress);

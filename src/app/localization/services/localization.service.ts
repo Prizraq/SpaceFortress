@@ -39,10 +39,10 @@ export class LocalizationService {
     return this.current();
   }
 
-  translate(key: string): string {
+  translate(key: string, params?: Record<string, unknown>): string {
     this.current();
     if (!this.ngxTranslate) return key;
-    const translation = this.ngxTranslate.instant(key);
+    const translation = this.ngxTranslate.instant(key, params);
     return typeof translation === 'string' ? translation : key;
   }
 

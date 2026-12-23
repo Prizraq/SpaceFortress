@@ -19,7 +19,8 @@ export class ResearchSummaryComponent {
   private readonly confirmation = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
   readonly openResearch = output<void>();
   readonly pending = signal<number | null>(null);
-  readonly error = signal('');
+  readonly error = signal<import('../../../game-session/models/interface/operation-problems').ResearchStopProblem | null>(null);
+  readonly errorText = computed(() => { const problem = this.error(); return problem ? this.presentation.researchProblem(problem) : ''; });
   readonly paused = this.game.paused;
   readonly time = formatDuration;
   readonly numbers = TENTHS_FORMAT;
@@ -64,7 +65,7 @@ export class ResearchSummaryComponent {
   });
 
   ask(id: number): void {
-    this.error.set('');
+    this.error.set(null);
     this.pending.set(id);
     this.confirmation().nativeElement.showModal();
   }

@@ -32,7 +32,7 @@ export class ResearchDialogComponent implements AfterViewInit, OnInit {
   readonly branch = signal<ResearchBranch>('life');
   readonly selected = signal<ResearchId>('water-recycling');
   readonly labId = signal<number | null>(null);
-  readonly error = signal('');
+  readonly error = signal<import('../../../game-session/models/interface/operation-problems').ResearchProblem | null>(null);
   readonly branches = RESEARCH_BRANCH_KEYS;
   readonly branchNames = RESEARCH_BRANCHES;
   readonly researchTime = formatDuration;
@@ -48,6 +48,8 @@ export class ResearchDialogComponent implements AfterViewInit, OnInit {
   readonly joining = computed(() => Boolean(this.project()?.labs.length));
   readonly missing = computed(() => missingRequirements(this.research(), this.definition()).map(technology));
   readonly problem = computed(() => startProblem(this.research(), this.definition(), this.lab(), this.game.paused()));
+  readonly problemText = computed(() => { const value = this.problem(); return value ? this.presentation.researchProblem(value) : ''; });
+  readonly errorText = computed(() => { const value = this.error(); return value ? this.presentation.researchProblem(value) : ''; });
   readonly completion = computed(() => {
     const definition = this.definition();
     if (!definition.research || this.research().completed.includes(definition.id)) return null;
@@ -104,7 +106,7 @@ export class ResearchDialogComponent implements AfterViewInit, OnInit {
 
   select(id: ResearchId): void {
     this.selected.set(id);
-    this.error.set('');
+    this.error.set(null);
   }
 
   selectBranch(branch: ResearchBranch): void {
@@ -125,7 +127,7 @@ export class ResearchDialogComponent implements AfterViewInit, OnInit {
 
   changeLab(value: string): void {
     this.labId.set(value ? Number(value) : null);
-    this.error.set('');
+    this.error.set(null);
   }
 
   start(): void {

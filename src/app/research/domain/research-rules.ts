@@ -10,6 +10,7 @@ import type { ResearchId } from '../models/interface/research-id';
 import type { ResearchProject } from '../models/interface/research-project';
 import type { ResearchState } from '../models/interface/research-state';
 import { technology } from './research-catalogue';
+import type { ResearchProblem } from '../../game-session/models/interface/operation-problems';
 
 export function laboratories(colonies: readonly Colony[]) {
   return colonies.flatMap((colony) => {
@@ -48,17 +49,17 @@ export function startProblem(
   definition: ResearchDefinition,
   lab: Laboratory | undefined,
   paused: boolean,
-): string | null {
-  if (paused) return 'Игра на паузе.';
+): ResearchProblem | null {
+  if (paused) return { code: 'paused' };
   const spec = definition.research;
-  if (!spec) return 'Механика этой технологии ещё не реализована.';
-  if (state.completed.includes(definition.id)) return 'Технология уже изучена.';
-  if (missingRequirements(state, definition).length) return 'Сначала завершите необходимые исследования.';
-  if (!lab) return 'Выберите лабораторию.';
-  if (assignedProject(state, lab.id)) return 'Лаборатория уже занята.';
-  if (lab.efficiency === 0) return 'Нужна построенная и работающая лаборатория с персоналом и энергией.';
+  if (!spec) return { code: 'not-researchable' };
+  if (state.completed.includes(definition.id)) return { code: 'already-completed' };
+  if (missingRequirements(state, definition).length) return { code: 'requirements-incomplete' };
+  if (!lab) return { code: 'lab-required' };
+  if (assignedProject(state, lab.id)) return { code: 'lab-busy' };
+  if (lab.efficiency === 0) return { code: 'lab-inactive' };
   if (RESEARCH_RESOURCE_KEYS.some((resource) => lab.colony.stocks[resource] < spec.cost[resource]))
-    return 'Не хватает местных ресурсов.';
+    return { code: 'resources-insufficient' };
   return null;
 }
 

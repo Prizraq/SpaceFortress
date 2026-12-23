@@ -24,6 +24,7 @@ import { ResearchDialogComponent } from '../../../research/components/research-d
 import { ShipyardDialogComponent } from '../../../shipyard/components/shipyard-dialog/shipyard-dialog.component';
 import { CargoTradeDialogComponent } from '../../../shipyard/components/cargo-trade-dialog/cargo-trade-dialog.component';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import type { ColonizationProblem, RecallFlightProblem } from '../../../game-session/models/interface/operation-problems';
 
 @Component({
   selector: 'app-solar-system',
@@ -61,7 +62,14 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
       ? null
       : (this.game.spaceships().flights ?? []).find((flight) => flight.id === id) ?? null;
   });
-  readonly colonizationError = signal('');
+  readonly colonizationError = signal<ColonizationProblem | RecallFlightProblem | null>(null);
+  readonly colonizationErrorText = computed(() => {
+    const problem = this.colonizationError();
+    if (!problem) return '';
+    return problem.code === 'flight-missing' || problem.code === 'trade-recall-unsupported' || problem.code === 'already-recalling'
+      ? this.presentation.recallFlightProblem(problem as RecallFlightProblem)
+      : this.presentation.colonizationProblem(problem as ColonizationProblem);
+  });
   readonly renderError = signal(false);
   readonly surfacePlanet = signal<Planet | null>(null);
   readonly researchDialog = signal<{ labId?: number } | null>(null);
@@ -156,7 +164,7 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
 
   colonizePlanet(planet: Planet): void {
     const problem = this.game.startColonization(planet.id);
-    this.colonizationError.set(problem ?? '');
+    this.colonizationError.set(problem);
   }
 
   openTradeDialog(destinationPlanetId: string): void {
@@ -172,7 +180,7 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
     const flight = this.selectedFlight();
     if (!flight) return;
     const problem = this.game.recallFlight(flight.id);
-    this.colonizationError.set(problem ?? '');
+    this.colonizationError.set(problem);
   }
 
   planetName(planetId: string): string {

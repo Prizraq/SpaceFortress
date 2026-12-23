@@ -192,6 +192,21 @@
         "paused": "ゲームが一時停止中のため税率を変更できません",
         "colony-missing": "コロニーが初期化されていません",
         "invalid-tax-rate": "税率が無効です"
+      },
+      "colonization": {
+        "paused": "ゲームは一時停止中です。",
+        "already-colonized": "この惑星にはすでにコロニーがあります。",
+        "flight-already-destined": "この惑星へ向かうコロニー船がすでに飛行中です。",
+        "colony-ship-missing": "利用可能なコロニー船がありません。",
+        "origin-missing": "船の出発地点が見つかりません。",
+        "launch-gas-insufficient": "打ち上げ用ガスが不足しています。必要量：{{cost}}。",
+        "planet-missing": "惑星が見つかりません。"
+      },
+      "flight": {
+        "paused": "ゲームは一時停止中です。",
+        "flight-missing": "フライトが見つかりません。",
+        "trade-recall-unsupported": "交易船の飛行は呼び戻せません。",
+        "already-recalling": "船はすでに帰還中です。"
       }
     },
     "messages": {

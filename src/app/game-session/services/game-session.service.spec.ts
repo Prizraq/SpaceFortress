@@ -310,9 +310,9 @@ describe('GameSessionService and simulation', () => {
     expect(service.buildProblem(planet, BuildingType.Shipyard)).toBe(BuildError.TechnologyRequired);
     expect(service.build(planet, BuildingType.Shipyard, 0)).toBe(BuildError.TechnologyRequired);
     expect(service.startSpaceship(SpaceshipType.Cargo, planet.id))
-      .toContain('Малый грузовой корабль');
+      .toEqual({ code: 'research-required', researchId: 'cargo-ship' });
     expect(service.startSpaceship(SpaceshipType.Colony, planet.id))
-      .toContain('Колониальный корабль');
+      .toEqual({ code: 'research-required', researchId: 'colony-ship' });
 
     const shipyardOnly = {
       ...completedShipyardSave(),
@@ -320,9 +320,9 @@ describe('GameSessionService and simulation', () => {
     };
     service.restoreSave(shipyardOnly);
     expect(service.startSpaceship(SpaceshipType.Cargo, planet.id))
-      .toContain('Малый грузовой корабль');
+      .toEqual({ code: 'research-required', researchId: 'cargo-ship' });
     expect(service.startSpaceship(SpaceshipType.Colony, planet.id))
-      .toContain('Колониальный корабль');
+      .toEqual({ code: 'research-required', researchId: 'colony-ship' });
     expect(service.buildProblem(planet, BuildingType.Shipyard)).toBeNull();
 
     const cargoUnlocked = {
@@ -332,7 +332,7 @@ describe('GameSessionService and simulation', () => {
     service.restoreSave(cargoUnlocked);
     expect(service.startSpaceship(SpaceshipType.Cargo, planet.id)).toBeNull();
     expect(service.startSpaceship(SpaceshipType.Colony, planet.id))
-      .toContain('Колониальный корабль');
+      .toEqual({ code: 'research-required', researchId: 'colony-ship' });
   });
 
   it('requires completed spaceport research before building a spaceport', () => {
@@ -883,7 +883,7 @@ describe('GameSessionService and simulation', () => {
     service.restoreSave(colonizationSave([1, 2]));
 
     expect(service.startColonization(firstDestination.id)).toBeNull();
-    expect(service.startColonization(firstDestination.id)).toContain('уже отправлен');
+    expect(service.startColonization(firstDestination.id)).toEqual({ code: 'flight-already-destined' });
     expect(service.spaceships().flights).toHaveLength(1);
     expect(service.spaceships().ships).toHaveLength(1);
 
@@ -1014,6 +1014,63 @@ describe('GameSessionService and simulation', () => {
     )).toBe(true);
   });
 
+  it('returns typed colonization problems for pause, occupied destination, missing ship, and launch gas', () => {
+    const [destination] = planets();
+    service.restoreSave(colonizationSave());
+    service.setManualPaused(true);
+    expect(service.colonizationProblem(destination.id)).toEqual({ code: 'paused' });
+    service.setManualPaused(false);
+    service.openPlanet(destination);
+    expect(service.colonizationProblem(destination.id)).toEqual({ code: 'already-colonized' });
+
+    const withShip = colonizationSave();
+    const noShip: GameSave = {
+      ...withShip,
+      spaceships: { ...withShip.spaceships, ships: [] },
+    };
+    service.restoreSave(noShip);
+    expect(service.startColonization(destination.id)).toEqual({ code: 'colony-ship-missing' });
+
+    const lowGas: GameSave = { ...colonizationSave(), colonies: colonizationSave().colonies.map((colony) => ({
+      ...colony, stocks: { ...colony.stocks, gas: 59 },
+    })) };
+    service.restoreSave(lowGas);
+    expect(service.colonizationProblem(destination.id)).toEqual({ code: 'launch-gas-insufficient', cost: 60 });
+  });
+
+  it('distinguishes missing origin and destination planets in defensive colonization results', () => {
+    const [destination] = planets();
+    service.restoreSave(colonizationSave());
+    vi.spyOn(service, 'colonizationProblem').mockImplementation(() => {
+      const state = (service as unknown as { sessionState: { update(fn: (value: any) => any): void } }).sessionState;
+      state.update((current) => ({ ...current, colonies: {} }));
+      return null;
+    });
+    expect(service.startColonization(destination.id)).toEqual({ code: 'planet-missing', role: 'origin' });
+
+    service.restoreSave(colonizationSave());
+    vi.spyOn(service, 'colonizationProblem').mockImplementation(() => {
+      const state = (service as unknown as { sessionState: { update(fn: (value: any) => any): void } }).sessionState;
+      state.update((current) => ({ ...current, planets: current.planets.filter((planet: { id: string }) => planet.id !== destination.id) }));
+      return null;
+    });
+    expect(service.startColonization(destination.id)).toEqual({ code: 'planet-missing', role: 'destination' });
+  });
+
+  it('returns typed recall problems for pause, missing flight, and trade flight', () => {
+    service.restoreSave(colonizationSave());
+    service.setManualPaused(true);
+    expect(service.recallFlight(999)).toEqual({ code: 'paused' });
+    service.setManualPaused(false);
+    expect(service.recallFlight(999)).toEqual({ code: 'flight-missing' });
+    const [destination, origin] = planets();
+    service.restoreSave(tradeSave());
+    expect(service.startTrade(origin.id, destination.id, { minerals: 1, gas: 0, water: 0, food: 0 })).toBeNull();
+    const tradeFlight = service.spaceships().flights?.[0];
+    if (!tradeFlight) throw new Error('Expected a trade flight.');
+    expect(service.recallFlight(tradeFlight.id)).toEqual({ code: 'trade-recall-unsupported' });
+  });
+
   it('recalls a ship shortly after departure and prevents a second recall', () => {
     const [destination, origin] = planets();
     service.restoreSave(colonizationSave());
@@ -1023,7 +1080,7 @@ describe('GameSessionService and simulation', () => {
 
     vi.advanceTimersByTime(1000);
     expect(service.recallFlight(outbound.id)).toBeNull();
-    expect(service.recallFlight(outbound.id)).toContain('уже отозван');
+    expect(service.recallFlight(outbound.id)).toEqual({ code: 'already-recalling' });
     const recalled = service.spaceships().flights?.[0];
     if (!recalled) throw new Error('Expected a recalled flight.');
     if (recalled.mission !== 'colonize') throw new Error('Expected a colonization flight.');
@@ -1127,8 +1184,8 @@ describe('GameSessionService and simulation', () => {
     const waterStation = service.definition(BuildingType.Water);
     const originalYield = known.map((planet) => service.yieldFor(planet, waterStation));
 
-    expect(service.startResearch('closed-farming', 5)).toContain('необходимые исследования');
-    expect(service.startResearch('spaceport', 5)).toContain('необходимые исследования');
+    expect(service.startResearch('closed-farming', 5)).toEqual({ code: 'requirements-incomplete' });
+    expect(service.startResearch('spaceport', 5)).toEqual({ code: 'requirements-incomplete' });
     expect(stocks(0).minerals).toBe(500);
     expect(service.startResearch('water-recycling', 5)).toBeNull();
     expect(stocks(0)).toMatchObject({ minerals: 480, water: 485, gas: 490 });
@@ -1137,7 +1194,7 @@ describe('GameSessionService and simulation', () => {
     expect(service.research().projects.map((project) => project.technologyId)).toEqual([
       'water-recycling', 'precision-mining',
     ]);
-    expect(service.startResearch('water-recycling', 11)).toContain('уже занята');
+    expect(service.startResearch('water-recycling', 11)).toEqual({ code: 'lab-busy' });
     expect(service.stopResearch(11)).toBeNull();
     expect(stocks(1)).toMatchObject({ minerals: 500, water: 500, gas: 500 });
     expect(service.startResearch('water-recycling', 11)).toBeNull();

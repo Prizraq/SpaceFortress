@@ -78,7 +78,7 @@
       </div>
       <footer class="ui-dialog__footer">
         @if (problem()) { <p>{{ problem() }}</p> }
-        @if (error()) { <p role="alert">{{ error() }}</p> }
+        @if (error(); as problem) { <p role="alert">{{ presentation.shipyardProblem(problem) }}</p> }
         <button type="button" class="ui-button ui-button--primary primary" [disabled]="!!problem()" (click)="start()">Построить</button>
       </footer>
     </section>

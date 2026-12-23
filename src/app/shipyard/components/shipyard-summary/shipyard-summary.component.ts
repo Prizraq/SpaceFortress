@@ -18,7 +18,8 @@ export class ShipyardSummaryComponent {
   private readonly confirmation = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
   readonly openShipyard = output<void>();
   readonly pending = signal<number | null>(null);
-  readonly error = signal('');
+  readonly error = signal<import('../../../game-session/models/interface/operation-problems').ShipyardProblem | null>(null);
+  readonly errorText = computed(() => { const problem = this.error(); return problem ? this.presentation.shipyardProblem(problem) : ''; });
   readonly paused = this.game.paused;
   readonly numbers = TENTHS_FORMAT;
   readonly time = formatDuration;
@@ -56,7 +57,7 @@ export class ShipyardSummaryComponent {
   });
 
   ask(projectId: number): void {
-    this.error.set('');
+    this.error.set(null);
     this.pending.set(projectId);
     this.confirmation().nativeElement.showModal();
   }

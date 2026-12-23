@@ -42,7 +42,7 @@
   } @else {
     <p>Лаборатория больше не участвует в проекте.</p>
   }
-  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (error()) { <p role="alert">{{ errorText() }}</p> }
   <button type="button" class="ui-button" autofocus (click)="close()">Назад</button>
   <button type="button" class="ui-button ui-button--danger danger" [disabled]="!selected() || paused()" (click)="cancelAssignment()">Остановить</button>
 </dialog>

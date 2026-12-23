@@ -192,6 +192,21 @@
         "paused": "The game is paused; tax changes are unavailable",
         "colony-missing": "Colony is not initialized",
         "invalid-tax-rate": "Invalid tax rate"
+      },
+      "colonization": {
+        "paused": "The game is paused.",
+        "already-colonized": "This planet is already colonized.",
+        "flight-already-destined": "A colony ship is already heading to this planet.",
+        "colony-ship-missing": "No colony ship is available.",
+        "origin-missing": "The ship origin could not be found.",
+        "launch-gas-insufficient": "Insufficient launch gas: {{cost}} required.",
+        "planet-missing": "Planet not found."
+      },
+      "flight": {
+        "paused": "The game is paused.",
+        "flight-missing": "Flight not found.",
+        "trade-recall-unsupported": "Trade flights cannot be recalled.",
+        "already-recalling": "The ship is already returning."
       }
     },
     "messages": {

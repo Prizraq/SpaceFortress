@@ -73,8 +73,8 @@
       }
     </section>
   }
-  @if (colonizationError(); as error) {
-    @if (error) { <p class="action-error" role="alert">{{ error }}</p> }
+  @if (colonizationError()) {
+    <p class="action-error" role="alert">{{ colonizationErrorText() }}</p>
   }
   @if (tradeNotice(); as notice) {
     @if (notice) { <p class="trade-notice" role="status">{{ notice }}</p> }

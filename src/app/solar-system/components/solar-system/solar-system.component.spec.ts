@@ -1,14 +1,28 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
+import ru from '../../../../../public/assets/i18n/ru.json';
+import en from '../../../../../public/assets/i18n/en.json';
+import { LanguageCode } from '../../../localization/models/enum/language-code';
+import { LocalizationService } from '../../../localization/services/localization.service';
 import { PlanetMapComponent } from '../../../planet/components/planet-map/planet-map.component';
 import { BuildingType } from '../../../planet/models/enum/building-type';
 import { SolarSystemRendererService } from '../../services/solar-system-renderer.service';
 import { SolarSystemComponent } from './solar-system.component';
 
+function lookup(source: unknown, path: string, params?: Record<string, unknown>): string | undefined {
+  const value = path.split('.').reduce<unknown>((current, part) =>
+    current && typeof current === 'object' ? (current as Record<string, unknown>)[part] : undefined, source);
+  if (typeof value !== 'string') return undefined;
+  return value.replace(/{{\s*(\w+)\s*}}/g, (_match, key: string) => String(params?.[key] ?? ''));
+}
+
 describe('SolarSystemComponent', () => {
   let component: SolarSystemComponent;
   let fixture: ComponentFixture<SolarSystemComponent>;
+  let activeLanguage: LanguageCode;
   let renderer: {
     init: ReturnType<typeof vi.fn>;
     updatePlanets: ReturnType<typeof vi.fn>;
@@ -21,6 +35,7 @@ describe('SolarSystemComponent', () => {
   };
 
   beforeEach(async () => {
+    activeLanguage = LanguageCode.Russian;
     vi.useFakeTimers();
     vi.stubGlobal('ResizeObserver', class {
       observe(): void {}
@@ -51,6 +66,15 @@ describe('SolarSystemComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [SolarSystemComponent],
+      providers: [{
+        provide: TranslateService,
+        useValue: {
+          addLangs: vi.fn(),
+          use: vi.fn((language: LanguageCode) => { activeLanguage = language; return of({}); }),
+          instant: vi.fn((key: string, params?: Record<string, unknown>) =>
+            lookup(activeLanguage === LanguageCode.Russian ? ru : en, key, params) ?? key),
+        },
+      }],
     })
       .overrideComponent(SolarSystemComponent, {
         set: { providers: [{ provide: SolarSystemRendererService, useValue: renderer }] },
@@ -75,6 +99,26 @@ describe('SolarSystemComponent', () => {
     expect(component.tradeDestination()).toBe(destination.id);
     component.showTradeSuccess(destination.name);
     expect(component.tradeNotice()).toContain(destination.name);
+  });
+
+  it('updates an existing colonization result in the DOM when the language changes without retrying the operation', async () => {
+    const destination = component.planets[0];
+    const startColonization = vi.spyOn(component.game, 'startColonization')
+      .mockReturnValue({ code: 'launch-gas-insufficient', cost: 60 });
+
+    component.colonizePlanet(destination);
+    fixture.detectChanges();
+    const alert = () => fixture.nativeElement.querySelector('.action-error')?.textContent?.trim();
+    expect(alert()).toBe('Недостаточно газа для старта: требуется 60.');
+    expect(startColonization).toHaveBeenCalledTimes(1);
+    expect(component.colonizationError()).toEqual({ code: 'launch-gas-insufficient', cost: 60 });
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.English);
+    fixture.detectChanges();
+
+    expect(alert()).toBe('Insufficient launch gas: 60 required.');
+    expect(component.colonizationError()).toEqual({ code: 'launch-gas-insufficient', cost: 60 });
+    expect(startColonization).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the shared budget in the summary finances tab on the orbit and surface', () => {

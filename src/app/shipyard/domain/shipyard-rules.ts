@@ -5,6 +5,7 @@ import type { Colony } from '../../planet/models/interface/colony';
 import { ShipyardConstants } from '../models/class/shipyard-constants';
 import { freezeSpaceshipState } from '../helpers/shipyard-snapshot';
 import type { ResearchId } from '../../research/models/interface/research-id';
+import type { ShipyardProblem } from '../../game-session/models/interface/operation-problems';
 import type { Spaceship } from '../models/interface/spaceship';
 import type { SpaceshipCost } from '../models/interface/spaceship-cost';
 import type { SpaceshipType } from '../models/enum/spaceship-type';
@@ -70,18 +71,18 @@ export function startProblem(
   credits: number,
   paused: boolean,
   completedResearch: readonly ResearchId[],
-  technologyName: string,
-): string | null {
-  if (paused) return 'Игра на паузе.';
+  requiredResearchId: ResearchId,
+): ShipyardProblem | null {
+  if (paused) return { code: 'paused' };
   if (!availableSpaceshipTypes(completedResearch).includes(type))
-    return `Сначала завершите исследование «${technologyName}».`;
-  if (!facility) return 'В выбранной колонии нет завершённой верфи.';
-  if (facility.efficiency <= 0) return 'Верфи нужны энергия и работники.';
-  if (busy) return 'Эта верфь уже занята. Выберите другую верфь или дождитесь завершения.';
+    return { code: 'research-required', researchId: requiredResearchId };
+  if (!facility) return { code: 'facility-missing' };
+  if (facility.efficiency <= 0) return { code: 'facility-inactive' };
+  if (busy) return { code: 'facility-busy' };
   const { cost } = ShipyardConstants.SPACESHIPS[type];
   if (!stocks || stocks.minerals < cost.minerals || stocks.water < cost.water || stocks.gas < cost.gas)
-    return 'Не хватает местных ресурсов.';
-  if (credits < cost.credits) return 'Недостаточно кредитов.';
+    return { code: 'resources-insufficient' };
+  if (credits < cost.credits) return { code: 'credits-insufficient' };
   return null;
 }
 

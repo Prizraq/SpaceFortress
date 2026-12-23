@@ -32,7 +32,7 @@ export class ShipyardDialogComponent implements AfterViewInit, OnInit {
     return requested && available.includes(requested) ? requested : available[0] ?? null;
   });
   readonly colonyId = signal<string | null>(null);
-  readonly error = signal('');
+  readonly error = signal<import('../../../game-session/models/interface/operation-problems').ShipyardProblem | null>(null);
   readonly definitions = ShipyardConstants.SPACESHIPS;
   readonly ships = this.game.spaceships;
   readonly paused = this.game.paused;
@@ -72,9 +72,7 @@ export class ShipyardDialogComponent implements AfterViewInit, OnInit {
       this.game.wholeCredits(),
       this.paused(),
       this.game.research().completed,
-      this.presentation.researchName(
-        technology(ShipyardConstants.RESEARCH_BY_SPACESHIP[type]),
-      ),
+      ShipyardConstants.RESEARCH_BY_SPACESHIP[type],
     );
   });
   readonly resources = computed(() => {
@@ -109,12 +107,12 @@ export class ShipyardDialogComponent implements AfterViewInit, OnInit {
   selectType(type: SpaceshipType): void {
     if (!this.shipTypes().includes(type)) return;
     this.requestedType.set(type);
-    this.error.set('');
+    this.error.set(null);
   }
 
   selectColony(value: string): void {
     this.colonyId.set(value || null);
-    this.error.set('');
+    this.error.set(null);
   }
 
   start(): void {

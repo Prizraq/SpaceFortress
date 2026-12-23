@@ -397,8 +397,8 @@ describe('GameSessionService and simulation', () => {
     const cargo = { minerals: 10, gas: 0, water: 0, food: 0 };
     const stocksBefore = { ...service.colonies()[origin.id].stocks };
     const routesBefore = service.tradeRoutes();
-    expect(service.tradeProblem(origin.id, destination.id, cargo)).toContain('грузовой корабль');
-    expect(service.startTrade(origin.id, destination.id, cargo)).toContain('грузовой корабль');
+    expect(service.tradeProblem(origin.id, destination.id, cargo)).toEqual({ code: 'ship-missing' });
+    expect(service.startTrade(origin.id, destination.id, cargo)).toEqual({ code: 'ship-missing' });
     expect(service.colonies()[origin.id].stocks).toEqual(stocksBefore);
     expect(service.tradeRoutes().map((route) => ({
       id: route.id,
@@ -472,6 +472,7 @@ describe('GameSessionService and simulation', () => {
     const stocksBefore = { ...service.colonies()[origin.id].stocks };
     const cargo = { minerals: 10, gas: 5, water: 10, food: 10 };
     expect(service.createTradeRoute(origin.id, 1, [destination.id], [cargo], false)).toBeNull();
+    expect(service.manualLaunchTradeRoute(service.tradeRoutes()[0].id)).toEqual({ code: 'ship-in-flight' });
     expect(service.spaceships().ships).toHaveLength(0);
     expect(service.spaceships().flights?.[0]).toMatchObject({
       id: 1,
@@ -680,11 +681,17 @@ describe('GameSessionService and simulation', () => {
     service.restoreSave({
       ...source,
       colonies: source.colonies.map((colony) => colony.planetId === origin.id
-        ? { ...colony, stocks: { ...colony.stocks, minerals: 2, gas: 25 } }
+        ? { ...colony, stocks: { ...colony.stocks, minerals: 2, gas: 40 } }
         : colony),
     });
     expect(service.createTradeRoute(origin.id, 1, [destination.id],
       [{ minerals: 10, gas: 0, water: 0, food: 0 }], false)).toBeNull();
+    const route = service.tradeRoutes()[0];
+    expect(service.tradeRouteWaitStatus(route.id)).toMatchObject({
+      waiting: true,
+      canManualLaunch: true,
+      reason: 'waiting-resources',
+    });
     expect(service.spaceships().flights ?? []).toHaveLength(0);
     vi.advanceTimersByTime(9000);
     service.tick();
@@ -742,8 +749,30 @@ describe('GameSessionService and simulation', () => {
       [{ minerals: 10, gas: 0, water: 10, food: 10 }], false)).toBeNull();
     const route = service.tradeRoutes()[0];
     const stocks = { ...service.colonies()[origin.id].stocks };
-    expect(service.manualLaunchTradeRoute(route.id)).toContain('газ');
+    expect(service.tradeRouteWaitStatus(route.id)).toMatchObject({
+      waiting: true,
+      canManualLaunch: false,
+      reason: 'launch-gas-insufficient',
+    });
+    expect(service.manualLaunchTradeRoute(route.id)).toEqual({ code: 'launch-gas-insufficient' });
     expect(service.colonies()[origin.id].stocks).toEqual(stocks);
+
+    const noCargo = tradeSave();
+    service.restoreSave({
+      ...noCargo,
+      colonies: noCargo.colonies.map((colony) => colony.planetId === origin.id
+        ? { ...colony, stocks: { ...colony.stocks, minerals: 0, gas: launchCost, water: 0, food: 0 } }
+        : colony),
+    });
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 10, gas: 0, water: 0, food: 0 }], false)).toBeNull();
+    const noCargoRoute = service.tradeRoutes()[0];
+    expect(service.tradeRouteWaitStatus(noCargoRoute.id)).toMatchObject({
+      waiting: true,
+      canManualLaunch: false,
+      reason: 'cargo-unavailable',
+    });
+    expect(service.manualLaunchTradeRoute(noCargoRoute.id)).toEqual({ code: 'cargo-unavailable' });
   });
 
   it('rejects manual route launch while the game is paused', () => {
@@ -760,9 +789,42 @@ describe('GameSessionService and simulation', () => {
     const route = service.tradeRoutes()[0];
     const stocks = { ...service.colonies()[origin.id].stocks };
     service.setManualPaused(true);
-    expect(service.manualLaunchTradeRoute(route.id)).toBe('Игра на паузе.');
+    expect(service.manualLaunchTradeRoute(route.id)).toEqual({ code: 'paused' });
     expect(service.colonies()[origin.id].stocks).toEqual(stocks);
     expect(service.spaceships().flights ?? []).toHaveLength(0);
+  });
+
+  it('returns typed errors for invalid route creation and missing route operations', () => {
+    const [destination, origin] = planets();
+    service.restoreSave(tradeSave());
+    const cargo = [{ minerals: 1, gas: 0, water: 0, food: 0 }];
+    service.setManualPaused(true);
+    expect(service.createTradeRoute(origin.id, 1, [destination.id], cargo, false)).toEqual({ code: 'paused' });
+    service.setManualPaused(false);
+    expect(service.createTradeRoute(origin.id, 1, [], [], false)).toEqual({ code: 'stops-required' });
+    expect(service.createTradeRoute(origin.id, 1, [destination.id, destination.id], [
+      ...cargo, ...cargo,
+    ], false)).toEqual({ code: 'duplicate-stop' });
+    expect(service.editTradeRoute(999, [destination.id], cargo, false)).toEqual({ code: 'route-missing' });
+    expect(service.manualLaunchTradeRoute(999)).toEqual({ code: 'route-missing' });
+    expect(service.deleteTradeRoute(999)).toEqual({ code: 'route-missing' });
+    const source = tradeSave();
+    service.restoreSave({
+      ...source,
+      spaceships: { ...source.spaceships, nextRouteId: Number.MAX_SAFE_INTEGER },
+    });
+    expect(service.createTradeRoute(origin.id, 1, [destination.id], cargo, false))
+      .toEqual({ code: 'route-id-exhausted' });
+  });
+
+  it('returns a typed problem when manually launching a paused trade route', () => {
+    const [destination, origin] = planets();
+    service.restoreSave(tradeSave());
+    expect(service.createTradeRoute(origin.id, 1, [destination.id],
+      [{ minerals: 1, gas: 0, water: 0, food: 0 }], false)).toBeNull();
+    const route = service.tradeRoutes()[0];
+    expect(service.pauseTradeRoute(route.id)).toBeNull();
+    expect(service.manualLaunchTradeRoute(route.id)).toEqual({ code: 'route-paused' });
   });
 
   it('does not partially load or start a route when resources are insufficient', () => {
@@ -833,23 +895,51 @@ describe('GameSessionService and simulation', () => {
   it('rejects trade for missing ships, ports, resources, gas, capacity, empty and invalid cargo', () => {
     const [destination, origin] = planets();
     service.restoreSave(tradeSave());
+    service.setManualPaused(true);
+    expect(service.tradeProblem(origin.id, destination.id, { minerals: 1, gas: 0, water: 0, food: 0 }))
+      .toEqual({ code: 'paused' });
+    service.setManualPaused(false);
+    expect(service.tradeProblem(origin.id, destination.id, { minerals: -1, gas: 0, water: 0, food: 0 }))
+      .toEqual({ code: 'invalid-cargo' });
+    expect(service.tradeProblem('missing-origin', destination.id, { minerals: 1, gas: 0, water: 0, food: 0 }))
+      .toEqual({ code: 'origin-colony-missing' });
+    expect(service.tradeProblem(origin.id, 'missing-destination', { minerals: 1, gas: 0, water: 0, food: 0 }))
+      .toEqual({ code: 'destination-colony-missing' });
     expect(service.tradeProblem(origin.id, destination.id, { minerals: 0, gas: 0, water: 0, food: 0 }))
-      .toContain('пустой');
+      .toEqual({ code: 'empty-cargo' });
     expect(service.tradeProblem(origin.id, destination.id, { minerals: 121, gas: 0, water: 0, food: 0 }))
-      .toContain('грузоподъёмность');
+      .toEqual({ code: 'over-capacity', used: '121.00', capacity: 120 });
     expect(service.tradeProblem(origin.id, destination.id, { minerals: 241, gas: 0, water: 0, food: 0 }))
-      .toContain('недостаточно');
+      .toEqual({ code: 'resources-insufficient' });
     expect(service.tradeProblem(origin.id, destination.id, { minerals: 0, gas: 120, water: 0, food: 0 }))
-      .toContain('газа');
+      .toEqual({ code: 'launch-gas-insufficient', requiredGas: 150 });
     expect(service.tradeProblem(origin.id, origin.id, { minerals: 1, gas: 0, water: 0, food: 0 }))
-      .toContain('различаться');
+      .toEqual({ code: 'same-colony' });
     const noShip = tradeSave();
     service.restoreSave({
       ...noShip,
       spaceships: { ...noShip.spaceships, ships: [] },
     });
     expect(service.tradeProblem(origin.id, destination.id, { minerals: 1, gas: 0, water: 0, food: 0 }))
-      .toContain('грузовой корабль');
+      .toEqual({ code: 'ship-missing' });
+    const noOriginPort = tradeSave();
+    service.restoreSave({
+      ...noOriginPort,
+      colonies: noOriginPort.colonies.map((colony) => colony.planetId === origin.id
+        ? { ...colony, buildings: [] }
+        : colony),
+    });
+    expect(service.tradeProblem(origin.id, destination.id, { minerals: 1, gas: 0, water: 0, food: 0 }))
+      .toEqual({ code: 'origin-spaceport-missing' });
+    const noDestinationPort = tradeSave();
+    service.restoreSave({
+      ...noDestinationPort,
+      colonies: noDestinationPort.colonies.map((colony) => colony.planetId === destination.id
+        ? { ...colony, buildings: [] }
+        : colony),
+    });
+    expect(service.tradeProblem(origin.id, destination.id, { minerals: 1, gas: 0, water: 0, food: 0 }))
+      .toEqual({ code: 'destination-spaceport-missing' });
   });
 
   it('delivers trade cargo once and returns the ship to the destination', () => {

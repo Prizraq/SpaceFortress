@@ -7,6 +7,7 @@ import type { TradeRoute } from '../../models/interface/trade-route';
 import { BuildingType } from '../../../planet/models/enum/building-type';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 import { ProducedResource } from '../../../planet/models/enum/produced-resource';
+import type { TradeRouteProblem } from '../../../game-session/models/interface/operation-problems';
 
 const EMPTY_CARGO: TradeCargo = { minerals: 0, gas: 0, water: 0, food: 0 };
 
@@ -28,7 +29,11 @@ export class TradeRouteDialogComponent implements AfterViewInit, OnInit {
   readonly cargoByLeg = signal<TradeCargo[]>([EMPTY_CARGO]);
   readonly cyclic = signal(false);
   readonly selectedLeg = signal(0);
-  readonly error = signal('');
+  readonly error = signal<TradeRouteProblem | null>(null);
+  readonly errorText = computed(() => {
+    const problem = this.error();
+    return problem ? this.presentation.tradeRouteProblem(problem) : '';
+  });
   readonly capacity = ShipyardConstants.SPACESHIPS.cargo.cargoCapacity ?? 0;
   readonly resources = computed((): readonly { key: keyof TradeCargo; label: string }[] => [
     { key: 'minerals', label: this.presentation.resourceName(ProducedResource.Minerals) },
@@ -59,14 +64,14 @@ export class TradeRouteDialogComponent implements AfterViewInit, OnInit {
       : this.planetName(stops[index]);
     return `${from} → ${to}`;
   });
-  readonly problem = computed(() => {
-    if (this.game.paused()) return 'Игра на пауза.';
-    if (!this.originId()) return 'Выберите начальную колонию.';
-    if (!this.spaceshipId()) return 'Выберите грузовой корабль.';
-    if (!this.stops().length) return 'Добавьте хотя бы одну остановку.';
-    if (this.cargoByLeg().length !== this.legCount()) return 'Настройте груз для каждого участка.';
+  readonly problem = computed((): TradeRouteProblem | null => {
+    if (this.game.paused()) return { code: 'paused' };
+    if (!this.originId()) return { code: 'origin-required' };
+    if (!this.spaceshipId()) return { code: 'ship-required' };
+    if (!this.stops().length) return { code: 'stops-required' };
+    if (this.cargoByLeg().length !== this.legCount()) return { code: 'cargo-leg-count' };
     if (this.cargoByLeg().some((cargo) => cargoSpace(cargo) > this.capacity))
-      return `Груз участка превышает грузоподъёмность: ${this.capacity}.`;
+      return { code: 'over-capacity', capacity: this.capacity };
     return null;
   });
 
@@ -96,12 +101,12 @@ export class TradeRouteDialogComponent implements AfterViewInit, OnInit {
     this.originId.set(value || null);
     const start = this.starts().find((item) => item.colony.planet.id === value);
     this.spaceshipId.set(start?.ships[0]?.id ?? null);
-    this.error.set('');
+    this.error.set(null);
   }
 
   selectShip(value: string): void {
     this.spaceshipId.set(value ? Number(value) : null);
-    this.error.set('');
+    this.error.set(null);
   }
 
   addStop(value: string): void {
@@ -109,7 +114,7 @@ export class TradeRouteDialogComponent implements AfterViewInit, OnInit {
     if (this.stops().includes(value) || value === this.originId()) return;
     this.stops.update((stops) => [...stops, value]);
     this.normalizeCargo();
-    this.error.set('');
+    this.error.set(null);
   }
 
   removeStop(index: number): void {

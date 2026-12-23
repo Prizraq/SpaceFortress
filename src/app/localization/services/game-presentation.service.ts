@@ -9,7 +9,7 @@ import { WorkerPriority } from '../../planet/models/enum/worker-priority';
 import { BuildError } from '../../planet/models/enum/build-error';
 import { BuildingOperationError } from '../../planet/models/enum/building-operation-error';
 import { DemolitionError } from '../../planet/models/enum/demolition-error';
-import type { ResearchProblem, ResearchStopProblem, ShipyardProblem, ColonizationProblem, RecallFlightProblem } from '../../game-session/models/interface/operation-problems';
+import type { ResearchProblem, ResearchStopProblem, ShipyardProblem, ColonizationProblem, RecallFlightProblem, TradeProblem, TradeRouteProblem, TradeRouteWaitReason } from '../../game-session/models/interface/operation-problems';
 import { LocalizationService } from './localization.service';
 
 @Injectable({ providedIn: 'root' })
@@ -38,6 +38,23 @@ export class GamePresentationService {
     return this.localization.translate(key, problem.code === 'launch-gas-insufficient' ? { cost: problem.cost } : {});
   }
   recallFlightProblem(problem: RecallFlightProblem): string { return this.text(`game.errors.flight.${problem.code}`); }
+  tradeProblem(problem: TradeProblem): string {
+    const params = problem.code === 'launch-gas-insufficient'
+      ? { requiredGas: problem.requiredGas }
+      : problem.code === 'over-capacity'
+        ? { used: problem.used, capacity: problem.capacity }
+        : {};
+    return this.localization.translate(`game.errors.trade.${problem.code}`, params);
+  }
+  tradeRouteProblem(problem: TradeRouteProblem): string {
+    const params = problem.code === 'over-capacity' || problem.code === 'partial-over-capacity'
+      ? { capacity: problem.capacity }
+      : {};
+    return this.localization.translate(`game.errors.tradeRoute.${problem.code}`, params);
+  }
+  tradeRouteWaitReason(reason: TradeRouteWaitReason): string {
+    return this.text(`game.errors.tradeRoute.wait.${reason}`);
+  }
 
   buildingName(definition: BuildingDefinition): string {
     return this.text(definition.nameKey);

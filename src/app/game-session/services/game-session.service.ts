@@ -41,14 +41,12 @@ import type { TradeCargo } from '../../shipyard/models/interface/trade-cargo';
 import { cargoSpace, validTradeCargo } from '../../shipyard/domain/trade-cargo';
 import * as TradeRouteRules from '../../shipyard/domain/trade-route-rules';
 import type { TradeRoute } from '../../shipyard/models/interface/trade-route';
-import { GamePresentationService } from '../../localization/services/game-presentation.service';
-import type { ResearchProblem, ResearchStopProblem, ShipyardProblem, ColonizationProblem, RecallFlightProblem } from '../models/interface/operation-problems';
+import type { ResearchProblem, ResearchStopProblem, ShipyardProblem, ColonizationProblem, RecallFlightProblem, TradeProblem, TradeRouteProblem, TradeRouteWaitReason } from '../models/interface/operation-problems';
 
 @Injectable({ providedIn: 'root' })
 export class GameSessionService {
   private readonly document = inject(DOCUMENT);
   private readonly planetFactory = inject(PlanetService);
-  private readonly presentation = inject(GamePresentationService);
   private readonly sessionState = signal(this.initialSession());
   private readonly hiddenState = signal(this.document.visibilityState === 'hidden');
   private readonly systemPausedState = signal(true);
@@ -659,9 +657,9 @@ export class GameSessionService {
     stops: readonly string[],
     cargoByLeg: readonly TradeCargo[],
     cyclic: boolean,
-  ): string | null {
+  ): TradeRouteProblem | null {
     this.tick();
-    if (this.paused()) return 'Игра на пауза.';
+    if (this.paused()) return { code: 'paused' };
     const state = this.sessionState();
     const problem = TradeRouteRules.validateTradeRoute(
       state.spaceships,
@@ -675,7 +673,7 @@ export class GameSessionService {
     if (problem) return problem;
     const nextRouteId = state.spaceships.nextRouteId ?? 1;
     if (!Number.isSafeInteger(nextRouteId + 1))
-      return 'Исчерпан безопасный диапазон идентификаторов маршрутов.';
+      return { code: 'route-id-exhausted' };
     const route: TradeRoute = Object.freeze({
       id: nextRouteId,
       spaceshipId,
@@ -702,12 +700,12 @@ export class GameSessionService {
     stops: readonly string[],
     cargoByLeg: readonly TradeCargo[],
     cyclic: boolean,
-  ): string | null {
+  ): TradeRouteProblem | null {
     this.tick();
-    if (this.paused()) return 'Игра на пауза.';
+    if (this.paused()) return { code: 'paused' };
     const state = this.sessionState();
     const route = (state.spaceships.routes ?? []).find((item) => item.id === routeId);
-    if (!route) return 'Торговый маршрут больше не найден.';
+    if (!route) return { code: 'route-missing' };
     const problem = TradeRouteRules.validateTradeRoute(
       state.spaceships,
       route.originPlanetId,
@@ -738,10 +736,10 @@ export class GameSessionService {
     return null;
   }
 
-  setTradeRoutePaused(routeId: number, paused: boolean): string | null {
+  setTradeRoutePaused(routeId: number, paused: boolean): TradeRouteProblem | null {
     const state = this.sessionState();
     if (!this.tradeRoutes().some((route) => route.id === routeId))
-      return 'Торговый маршрут больше не найден.';
+      return { code: 'route-missing' };
     this.sessionState.set({
       ...state,
       spaceships: freezeSpaceshipState({
@@ -757,23 +755,23 @@ export class GameSessionService {
     return null;
   }
 
-  toggleTradeRoutePaused(routeId: number): string | null {
+  toggleTradeRoutePaused(routeId: number): TradeRouteProblem | null {
     const route = this.tradeRoutes().find((item) => item.id === routeId);
-    return route ? this.setTradeRoutePaused(routeId, !route.paused) : 'Торговый маршрут больше не найден.';
+    return route ? this.setTradeRoutePaused(routeId, !route.paused) : { code: 'route-missing' };
   }
 
-  pauseTradeRoute(routeId: number): string | null {
+  pauseTradeRoute(routeId: number): TradeRouteProblem | null {
     return this.setTradeRoutePaused(routeId, true);
   }
 
-  resumeTradeRoute(routeId: number): string | null {
+  resumeTradeRoute(routeId: number): TradeRouteProblem | null {
     return this.setTradeRoutePaused(routeId, false);
   }
 
-  deleteTradeRoute(routeId: number): string | null {
+  deleteTradeRoute(routeId: number): TradeRouteProblem | null {
     const state = this.sessionState();
     if (!this.tradeRoutes().some((route) => route.id === routeId))
-      return 'Торговый маршрут больше не найден.';
+      return { code: 'route-missing' };
     this.sessionState.set({
       ...state,
       spaceships: freezeSpaceshipState({
@@ -784,43 +782,43 @@ export class GameSessionService {
     return null;
   }
 
-  removeTradeRoute(routeId: number): string | null {
+  removeTradeRoute(routeId: number): TradeRouteProblem | null {
     return this.deleteTradeRoute(routeId);
   }
 
-  tradeProblem(originPlanetId: string, destinationPlanetId: string, cargo: TradeCargo): string | null {
+  tradeProblem(originPlanetId: string, destinationPlanetId: string, cargo: TradeCargo): TradeProblem | null {
     this.tick();
-    if (this.paused()) return 'Игра на паузе.';
-    if (!validTradeCargo(cargo)) return 'Количество ресурсов должно быть неотрицательным допустимым числом.';
-    if (cargoSpace(cargo) <= 0) return 'Нельзя отправить пустой груз.';
-    if (originPlanetId === destinationPlanetId) return 'Колонии отправления и назначения должны различаться.';
+    if (this.paused()) return { code: 'paused' };
+    if (!validTradeCargo(cargo)) return { code: 'invalid-cargo' };
+    if (cargoSpace(cargo) <= 0) return { code: 'empty-cargo' };
+    if (originPlanetId === destinationPlanetId) return { code: 'same-colony' };
     const state = this.sessionState();
     const origin = state.colonies[originPlanetId];
     const destination = state.colonies[destinationPlanetId];
-    if (!origin) return 'Колония отправления не найдена.';
-    if (!destination) return 'Колония назначения не найдена.';
+    if (!origin) return { code: 'origin-colony-missing' };
+    if (!destination) return { code: 'destination-colony-missing' };
     const ship = TradeRouteRules.freeCargoShips(state.spaceships, originPlanetId)[0];
-    if (!ship) return 'Доступный грузовой корабль на колонии отправления отсутствует.';
+    if (!ship) return { code: 'ship-missing' };
     if (!origin.buildings.some((building) =>
       building.type === BuildingType.Spaceport && building.completed,
     ))
-      return 'На колонии отправления нет завершённого космодрома.';
+      return { code: 'origin-spaceport-missing' };
     if (!destination.buildings.some((building) =>
       building.type === BuildingType.Spaceport && building.completed,
     ))
-      return 'На колонии назначения нет завершённого космодрома.';
+      return { code: 'destination-spaceport-missing' };
     if (origin.stocks.minerals < cargo.minerals ||
       origin.stocks.gas < cargo.gas ||
       origin.stocks.water < cargo.water ||
       origin.stocks.food < cargo.food)
-      return 'На колонии отправления недостаточно выбранных ресурсов.';
+      return { code: 'resources-insufficient' };
     const definition = ShipyardConstants.SPACESHIPS[SpaceshipTypeValue.Cargo];
     if (origin.stocks.gas < cargo.gas + definition.launchCostGas)
-      return `Недостаточно газа для старта: требуется ${definition.launchCostGas} и выбранный груз.`;
+      return { code: 'launch-gas-insufficient', requiredGas: cargo.gas + definition.launchCostGas };
     const capacity = definition.cargoCapacity;
-    if (capacity === undefined) return 'У грузового корабля не задана грузоподъёмность.';
+    if (capacity === undefined) return { code: 'capacity-unconfigured' };
     if (cargoSpace(cargo) > capacity)
-      return `Груз превышает грузоподъёмность: ${cargoSpace(cargo).toFixed(2)} из ${capacity}.`;
+      return { code: 'over-capacity', used: cargoSpace(cargo).toFixed(2), capacity };
     return null;
   }
 
@@ -828,15 +826,15 @@ export class GameSessionService {
     originPlanetId: string,
     destinationPlanetId: string,
     cargo: TradeCargo,
-  ): string | null {
+  ): TradeProblem | null {
     const problem = this.tradeProblem(originPlanetId, destinationPlanetId, cargo);
     if (problem) return problem;
     const state = this.sessionState();
     const ship = TradeRouteRules.freeCargoShips(state.spaceships, originPlanetId)[0];
     const origin = state.colonies[originPlanetId];
-    if (!ship || !origin) return 'Колония отправления или корабль не найдены.';
+    if (!ship || !origin) return { code: 'origin-or-ship-missing' };
     const destination = state.planets.find((planet) => planet.id === destinationPlanetId);
-    if (!destination) return 'Планета назначения не найдена.';
+    if (!destination) return { code: 'destination-planet-missing' };
     const definition = ShipyardConstants.SPACESHIPS[SpaceshipTypeValue.Cargo];
     const distance = Math.abs(origin.planet.distanceFromSun - destination.distanceFromSun);
     const duration = 40000 + Math.round(distance * 13500);
@@ -871,7 +869,7 @@ export class GameSessionService {
   tradeRouteWaitStatus(routeId: number): {
     waiting: boolean;
     canManualLaunch: boolean;
-    reason: string | null;
+    reason: TradeRouteWaitReason | null;
   } {
     const state = this.sessionState();
     const route = (state.spaceships.routes ?? []).find((item) => item.id === routeId);
@@ -892,13 +890,13 @@ export class GameSessionService {
       colony.stocks.food >= target.food;
     if (full) return { waiting: false, canManualLaunch: false, reason: null };
     if (colony.stocks.gas < partial.launchCost)
-      return { waiting: true, canManualLaunch: false, reason: 'Недостаточно газа для запуска корабля.' };
+      return { waiting: true, canManualLaunch: false, reason: 'launch-gas-insufficient' };
     if (!partial.canLaunch)
-      return { waiting: true, canManualLaunch: false, reason: 'Нет доступного груза для ручной загрузки.' };
+      return { waiting: true, canManualLaunch: false, reason: 'cargo-unavailable' };
     return {
       waiting: true,
       canManualLaunch: true,
-      reason: 'Корабль ожидает пополнения ресурсов.',
+      reason: 'waiting-resources',
     };
   }
 
@@ -918,36 +916,36 @@ export class GameSessionService {
     });
   }
 
-  manualLaunchTradeRoute(routeId: number): string | null {
+  manualLaunchTradeRoute(routeId: number): TradeRouteProblem | null {
     this.tick();
-    if (this.paused()) return 'Игра на паузе.';
+    if (this.paused()) return { code: 'paused' };
     const state = this.sessionState();
     const route = (state.spaceships.routes ?? []).find((item) => item.id === routeId);
-    if (!route) return 'Торговый маршрут больше не найден.';
-    if (route.paused) return 'Сначала возобновите торговый маршрут.';
+    if (!route) return { code: 'route-missing' };
+    if (route.paused) return { code: 'route-paused' };
     if ((state.spaceships.flights ?? []).some((flight) => flight.id === route.spaceshipId))
-      return 'Корабль уже находится в полёте.';
+      return { code: 'ship-in-flight' };
     const ship = state.spaceships.ships.find((item) =>
       item.id === route.spaceshipId && item.type === SpaceshipTypeValue.Cargo,
     );
-    if (!ship) return 'Корабль находится не в колонии.';
+    if (!ship) return { code: 'ship-not-at-colony' };
     const leg = TradeRouteRules.nextRouteLeg(route, ship.colonyId);
-    if (!leg) return 'Для текущей колонии нет следующего участка.';
+    if (!leg) return { code: 'next-leg-missing' };
     const target = route.cargoByLeg[leg.cargoIndex];
     const origin = state.colonies[ship.colonyId];
-    if (!target || !origin) return 'Следующий участок маршрута недоступен.';
+    if (!target || !origin) return { code: 'next-leg-unavailable' };
     const partial = TradeRouteRules.partialRouteCargo(origin, target);
     if (!partial.canLaunch)
       return origin.stocks.gas < partial.launchCost
-        ? 'Недостаточно газа для запуска корабля.'
-        : 'Нет доступного груза для ручной загрузки.';
+        ? { code: 'launch-gas-insufficient' }
+        : { code: 'cargo-unavailable' };
     const definition = ShipyardConstants.SPACESHIPS[SpaceshipTypeValue.Cargo];
     const capacity = definition.cargoCapacity;
     if (capacity !== undefined && cargoSpace(partial.cargo) > capacity)
-      return 'Частичный груз превышает грузоподъёмность.';
+      return { code: 'partial-over-capacity', capacity };
     const destination = state.colonies[leg.destinationPlanetId] ??
       state.planets.find((planet) => planet.id === leg.destinationPlanetId);
-    if (!destination) return 'Колония назначения недоступна.';
+    if (!destination) return { code: 'destination-unavailable' };
     const originPlanet = origin.planet;
     const destinationPlanet = 'planet' in destination
       ? destination.planet

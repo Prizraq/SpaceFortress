@@ -10,10 +10,16 @@ describe('GamePresentationService', () => {
     'game.resources.minerals.name': 'Minerals', 'game.resources.water.name': 'Water',
     'game.resources.gas.name': 'Gas', 'game.resources.energy.name': 'Energy',
     'game.resources.food.name': 'Food', 'game.planets.terra-3.name': 'Terra-3',
+    'game.errors.trade.launch-gas-insufficient': 'Trade needs {{requiredGas}} gas.',
+    'game.errors.tradeRoute.over-capacity': 'Route capacity is {{capacity}}.',
+    'game.errors.tradeRoute.wait.waiting-resources': 'Waiting for resources.',
   };
   beforeEach(() => TestBed.configureTestingModule({ providers: [{
     provide: LocalizationService,
-    useValue: { translate: vi.fn((key: string) => translations[key] ?? key) },
+    useValue: {
+      translate: vi.fn((key: string, params?: Record<string, unknown>) =>
+        (translations[key] ?? key).replace(/{{\s*(\w+)\s*}}/g, (_match, name: string) => String(params?.[name] ?? ''))),
+    },
   }] }));
 
   it('looks up every resource name by stable resource identifier', () => {
@@ -29,6 +35,15 @@ describe('GamePresentationService', () => {
       resourses: { water: 1, minerals: 1, gas: 1 } } satisfies Planet;
     expect(service.planetName(planet)).toBe('Terra-3');
     expect(service.planetName({ ...planet, name: 'Custom', nameOverride: 'Custom' })).toBe('Custom');
+  });
+
+  it('maps typed trade and route errors with parameters and wait reasons', () => {
+    const service = TestBed.inject(GamePresentationService);
+    expect(service.tradeProblem({ code: 'launch-gas-insufficient', requiredGas: 35 }))
+      .toBe('Trade needs 35 gas.');
+    expect(service.tradeRouteProblem({ code: 'over-capacity', capacity: 120 }))
+      .toBe('Route capacity is 120.');
+    expect(service.tradeRouteWaitReason('waiting-resources')).toBe('Waiting for resources.');
   });
 });
 

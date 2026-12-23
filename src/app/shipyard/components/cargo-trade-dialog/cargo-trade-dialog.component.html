@@ -48,7 +48,7 @@
           }
         </div>
         @if (problem(); as reason) {
-          <p class="problem" role="status">{{ reason }}</p>
+          <p class="problem" role="status">{{ presentation.tradeProblem(reason) }}</p>
         }
         <div class="capacity">
           <div class="capacity-label">
@@ -70,7 +70,7 @@
     }
 
     <div class="launch-cost"><span>СТОИМОСТЬ ЗАПУСКА</span><strong>{{ launchCostGas }} газа</strong></div>
-    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (error()) { <p class="error" role="alert">{{ errorText() }}</p> }
   </div>
   <footer class="ui-dialog__footer">
     <button class="primary ui-button ui-button--primary" type="button" [disabled]="!!problem()" (click)="start()">

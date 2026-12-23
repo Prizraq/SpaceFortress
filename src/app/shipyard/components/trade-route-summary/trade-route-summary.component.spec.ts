@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal, type WritableSignal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
+import { LocalizationService } from '../../../localization/services/localization.service';
 import type { Colony } from '../../../planet/models/interface/colony';
 import { PlanetService } from '../../../shared/services/planet.service';
 import type { TradeRoute } from '../../models/interface/trade-route';
@@ -44,7 +45,20 @@ describe('TradeRouteSummaryComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [TradeRouteSummaryComponent],
-      providers: [{ provide: GameSessionService, useValue: game }],
+      providers: [
+        { provide: GameSessionService, useValue: game },
+        {
+          provide: LocalizationService,
+          useValue: {
+            translate: (key: string) => ({
+              'game.errors.tradeRoute.wait.launch-gas-insufficient': 'Недостаточно газа для запуска корабля.',
+              'game.errors.tradeRoute.wait.cargo-unavailable': 'Нет доступного груза для ручной загрузки.',
+              'game.errors.tradeRoute.wait.waiting-resources': 'Корабль ожидает пополнения ресурсов.',
+              'game.errors.tradeRoute.route-paused': 'Сначала возобновите торговый маршрут.',
+            } as Record<string, string>)[key] ?? key,
+          },
+        },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(TradeRouteSummaryComponent);
     fixture.detectChanges();
@@ -62,5 +76,23 @@ describe('TradeRouteSummaryComponent', () => {
   it('toggles a route through the game session', () => {
     fixture.componentInstance.toggle(routes()[0]);
     expect(game.toggleTradeRoutePaused).toHaveBeenCalledWith(1);
+  });
+
+  it('localizes the typed resource-wait reason and manual-launch problem', () => {
+    game.tradeRouteWaitStatus.mockReturnValue({
+      waiting: true,
+      canManualLaunch: true,
+      reason: 'waiting-resources',
+    });
+    routes.set([...routes()]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.waiting')?.textContent?.trim())
+      .toBe('Корабль ожидает пополнения ресурсов.');
+
+    game.manualLaunchTradeRoute.mockReturnValue({ code: 'route-paused' });
+    fixture.componentInstance.manualLaunch(1);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.error()).toEqual({ code: 'route-paused' });
+    expect(fixture.componentInstance.errorText()).toBe('Сначала возобновите торговый маршрут.');
   });
 });

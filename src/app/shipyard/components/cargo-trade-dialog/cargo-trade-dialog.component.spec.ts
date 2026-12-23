@@ -1,6 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal, type WritableSignal } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import ru from '../../../../../public/assets/i18n/ru.json';
+import en from '../../../../../public/assets/i18n/en.json';
+import { LanguageCode } from '../../../localization/models/enum/language-code';
+import { LocalizationService } from '../../../localization/services/localization.service';
 import * as ColonySimulation from '../../../planet/domain/colony-simulation';
 import { BuildingStatus } from '../../../planet/models/enum/building-status';
 import { BuildingType } from '../../../planet/models/enum/building-type';
@@ -12,6 +18,13 @@ import { GameSessionService } from '../../../game-session/services/game-session.
 import { SpaceshipType } from '../../models/enum/spaceship-type';
 import type { SpaceshipState } from '../../models/interface/spaceship-state';
 import { CargoTradeDialogComponent } from './cargo-trade-dialog.component';
+
+function lookup(source: unknown, path: string, params?: Record<string, unknown>): string | undefined {
+  const value = path.split('.').reduce<unknown>((current, part) =>
+    current && typeof current === 'object' ? (current as Record<string, unknown>)[part] : undefined, source);
+  if (typeof value !== 'string') return undefined;
+  return value.replace(/{{\s*(\w+)\s*}}/g, (_match, key: string) => String(params?.[key] ?? ''));
+}
 
 describe('CargoTradeDialogComponent', () => {
   let fixture: ComponentFixture<CargoTradeDialogComponent>;
@@ -26,6 +39,7 @@ describe('CargoTradeDialogComponent', () => {
   let closeDialog: ReturnType<typeof vi.fn>;
   let originalShowModal: PropertyDescriptor | undefined;
   let originalClose: PropertyDescriptor | undefined;
+  let activeLanguage: LanguageCode;
   const planets = new PlanetService().getPlanets();
   const [first, second, destination] = planets;
 
@@ -55,6 +69,7 @@ describe('CargoTradeDialogComponent', () => {
   }
 
   beforeEach(async () => {
+    activeLanguage = LanguageCode.Russian;
     originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
     originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close');
     showModal = vi.fn(function (this: HTMLDialogElement) {
@@ -95,7 +110,18 @@ describe('CargoTradeDialogComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [CargoTradeDialogComponent],
-      providers: [{ provide: GameSessionService, useValue: game }],
+      providers: [
+        { provide: GameSessionService, useValue: game },
+        {
+          provide: TranslateService,
+          useValue: {
+            addLangs: vi.fn(),
+            use: vi.fn((language: LanguageCode) => { activeLanguage = language; return of({}); }),
+            instant: vi.fn((key: string, params?: Record<string, unknown>) =>
+              lookup(activeLanguage === LanguageCode.Russian ? ru : en, key, params) ?? key),
+          },
+        },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(CargoTradeDialogComponent);
     fixture.componentRef.setInput('destinationPlanetId', destination.id);
@@ -199,7 +225,7 @@ describe('CargoTradeDialogComponent', () => {
   });
 
   it('keeps the dialog open and reports a game error', () => {
-    game.startTrade.mockReturnValue('Недостаточно ресурсов.');
+    game.startTrade.mockReturnValue({ code: 'resources-insufficient' });
     const root: HTMLElement = fixture.nativeElement;
     const select = root.querySelector<HTMLSelectElement>('#trade-origin');
     if (!select) throw new Error('Origin selector missing.');
@@ -209,7 +235,31 @@ describe('CargoTradeDialogComponent', () => {
     fixture.detectChanges();
     root.querySelector<HTMLButtonElement>('.primary')?.click();
     fixture.detectChanges();
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Недостаточно ресурсов');
+    expect(root.querySelector('[role="alert"]')?.textContent)
+      .toContain('На колонии отправления недостаточно выбранных ресурсов.');
     expect(closeDialog).not.toHaveBeenCalled();
+  });
+
+  it('updates a typed trade error and its parameters when the language changes', async () => {
+    game.startTrade.mockReturnValue({ code: 'launch-gas-insufficient', requiredGas: 35 });
+    const root: HTMLElement = fixture.nativeElement;
+    const select = root.querySelector<HTMLSelectElement>('#trade-origin')!;
+    select.value = first.id;
+    select.dispatchEvent(new Event('change'));
+    fixture.componentInstance.setCargo('food', 10);
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('.primary')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe('Для груза и запуска требуется 35 газа.');
+    expect(fixture.componentInstance.error()).toEqual({ code: 'launch-gas-insufficient', requiredGas: 35 });
+    expect(game.startTrade).toHaveBeenCalledTimes(1);
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.English);
+    fixture.detectChanges();
+    expect(root.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe('The cargo and launch require 35 gas.');
+    expect(fixture.componentInstance.error()).toEqual({ code: 'launch-gas-insufficient', requiredGas: 35 });
+    expect(game.startTrade).toHaveBeenCalledTimes(1);
   });
 });

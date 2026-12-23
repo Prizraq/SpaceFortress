@@ -8,6 +8,7 @@ import { SpaceshipType } from '../../models/enum/spaceship-type';
 import type { TradeCargo } from '../../models/interface/trade-cargo';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 import { ProducedResource } from '../../../planet/models/enum/produced-resource';
+import type { TradeProblem } from '../../../game-session/models/interface/operation-problems';
 
 @Component({
   selector: 'app-cargo-trade-dialog',
@@ -24,7 +25,11 @@ export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
   readonly sent = output<string>();
   readonly colonyId = signal<string | null>(null);
   readonly cargo = signal<TradeCargo>({ minerals: 0, gas: 0, water: 0, food: 0 });
-  readonly error = signal('');
+  readonly error = signal<TradeProblem | null>(null);
+  readonly errorText = computed(() => {
+    const problem = this.error();
+    return problem ? this.presentation.tradeProblem(problem) : '';
+  });
   readonly numbers = TENTHS_FORMAT;
   readonly launchCostGas = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].launchCostGas;
   readonly cargoCapacity = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].cargoCapacity ?? 0;
@@ -65,25 +70,28 @@ export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
   readonly capacityPercent = computed(() =>
     Math.min(100, Math.max(0, this.usedCapacity() / Math.max(1, this.cargoCapacity) * 100)),
   );
-  readonly problem = computed(() => {
+  readonly problem = computed((): TradeProblem | null => {
     const destination = this.destination();
     const origin = this.origin()?.colony;
     const cargo = this.cargo();
-    if (this.game.paused()) return 'Игра на паузе.';
-    if (!destination || !this.game.colonies()[destination.id]?.buildings.some((building) =>
+    if (this.game.paused()) return { code: 'paused' };
+    if (!destination) return { code: 'destination-planet-missing' };
+    const destinationColony = this.game.colonies()[destination.id];
+    if (!destinationColony) return { code: 'destination-colony-missing' };
+    if (!destinationColony.buildings.some((building) =>
       building.type === BuildingType.Spaceport && building.completed,
-    ))
-      return 'Колония назначения или её космодром недоступны.';
-    if (!origin) return 'Выберите колонию отправления с доступным грузовым кораблём.';
-    if (!validTradeCargo(cargo)) return 'Укажите допустимое количество ресурсов.';
-    if (this.usedCapacity() <= 0) return 'Добавьте хотя бы один ресурс в груз.';
-    if (this.usedCapacity() > this.cargoCapacity) return 'Груз превышает грузоподъёмность корабля.';
+    )) return { code: 'destination-spaceport-missing' };
+    if (!origin) return { code: 'origin-required' };
+    if (!validTradeCargo(cargo)) return { code: 'invalid-cargo' };
+    if (this.usedCapacity() <= 0) return { code: 'empty-cargo' };
+    if (this.usedCapacity() > this.cargoCapacity)
+      return { code: 'over-capacity', used: this.usedCapacity().toFixed(2), capacity: this.cargoCapacity };
     if (origin.stocks.minerals < cargo.minerals ||
       origin.stocks.water < cargo.water ||
       origin.stocks.food < cargo.food)
-      return 'На колонии отправления недостаточно ресурсов.';
+      return { code: 'resources-insufficient' };
     if (origin.stocks.gas < cargo.gas + this.launchCostGas)
-      return 'Недостаточно газа для груза и запуска корабля.';
+      return { code: 'launch-gas-insufficient', requiredGas: cargo.gas + this.launchCostGas };
     return null;
   });
 
@@ -99,7 +107,7 @@ export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
   selectOrigin(value: string): void {
     this.colonyId.set(value || null);
     this.cargo.set({ minerals: 0, gas: 0, water: 0, food: 0 });
-    this.error.set('');
+    this.error.set(null);
   }
 
   setCargo(resource: keyof TradeCargo, value: number): void {
@@ -107,7 +115,7 @@ export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
       ...cargo,
       [resource]: Number.isFinite(value) ? Math.max(0, value) : 0,
     }));
-    this.error.set('');
+    this.error.set(null);
   }
 
   setCargoFromInput(resource: keyof TradeCargo, event: Event): void {

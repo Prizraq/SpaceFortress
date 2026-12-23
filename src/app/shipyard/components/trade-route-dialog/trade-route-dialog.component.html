@@ -93,8 +93,8 @@
         <div class="capacity"><span>ОСТАЛОСЬ МЕСТА</span><strong>{{ remainingCapacity() }}</strong></div>
       </section>
     }
-    @if (problem(); as reason) { <p class="problem" role="status">{{ reason }}</p> }
-    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (problem(); as reason) { <p class="problem" role="status">{{ presentation.tradeRouteProblem(reason) }}</p> }
+    @if (error()) { <p class="error" role="alert">{{ errorText() }}</p> }
   </div>
   <footer class="ui-dialog__footer">
     <button type="button" class="primary ui-button ui-button--primary" [disabled]="!!problem()" (click)="save()">

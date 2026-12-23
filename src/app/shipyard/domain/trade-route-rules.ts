@@ -4,6 +4,7 @@ import { SpaceshipType } from '../models/enum/spaceship-type';
 import type { SpaceshipState } from '../models/interface/spaceship-state';
 import type { TradeCargo } from '../models/interface/trade-cargo';
 import type { TradeRoute } from '../models/interface/trade-route';
+import type { TradeRouteProblem } from '../../game-session/models/interface/operation-problems';
 import { cargoSpace, validTradeCargo } from './trade-cargo';
 import { ShipyardConstants } from '../models/class/shipyard-constants';
 
@@ -100,34 +101,34 @@ export function validateTradeRoute(
   cyclic: boolean,
   colonies: readonly Colony[],
   editingRouteId?: number,
-): string | null {
-  if (!originPlanetId) return 'Выберите начальную колонию.';
-  if (!stops.length) return 'Добавьте хотя бы одну остановку.';
-  if (stops.includes(originPlanetId)) return 'Начальная колония не должна повторяться в остановках.';
-  if (new Set(stops).size !== stops.length) return 'Остановка не должна повторяться в маршруте.';
+): TradeRouteProblem | null {
+  if (!originPlanetId) return { code: 'origin-required' };
+  if (!stops.length) return { code: 'stops-required' };
+  if (stops.includes(originPlanetId)) return { code: 'origin-in-stops' };
+  if (new Set(stops).size !== stops.length) return { code: 'duplicate-stop' };
   const availableColonies = new Map(completedSpaceportColonies(colonies).map((colony) => [colony.planet.id, colony]));
-  if (!availableColonies.has(originPlanetId)) return 'Начальная колония не имеет завершённого космодрома.';
-  if (stops.some((stop) => !availableColonies.has(stop))) return 'Каждая остановка должна иметь завершённый космодром.';
+  if (!availableColonies.has(originPlanetId)) return { code: 'origin-spaceport-missing' };
+  if (stops.some((stop) => !availableColonies.has(stop))) return { code: 'stop-spaceport-missing' };
   const ship = state.ships.find((item) => item.id === spaceshipId);
   const flying = (state.flights ?? []).some((flight) =>
     flight.id === spaceshipId && flight.type === SpaceshipType.Cargo,
   );
-  if (!ship && !flying) return 'Выберите грузовой корабль.';
-  if (ship && ship.type !== SpaceshipType.Cargo) return 'Выберите грузовой корабль.';
-  if (ship && ship.colonyId !== originPlanetId) return 'Корабль должен находиться в начальной колонии.';
+  if (!ship && !flying) return { code: 'ship-required' };
+  if (ship && ship.type !== SpaceshipType.Cargo) return { code: 'ship-not-cargo' };
+  if (ship && ship.colonyId !== originPlanetId) return { code: 'ship-not-at-origin' };
   const occupiedByOther = (state.routes ?? []).some((route) =>
     route.spaceshipId === spaceshipId && route.id !== editingRouteId,
   );
-  if (occupiedByOther) return 'Этот грузовой корабль уже назначен на другой маршрут.';
+  if (occupiedByOther) return { code: 'ship-assigned' };
   if (!editingRouteId && (state.flights ?? []).some((flight) => flight.id === spaceshipId))
-    return 'Корабль занят другим игровым перелётом.';
+    return { code: 'ship-busy' };
   const expectedLegs = stops.length + (cyclic ? 1 : 0);
-  if (cargoByLeg.length !== expectedLegs) return 'Для каждого участка маршрута должен быть настроен груз.';
+  if (cargoByLeg.length !== expectedLegs) return { code: 'cargo-leg-count' };
   const capacity = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].cargoCapacity;
-  if (capacity === undefined) return 'У грузового корабля не задана грузоподъёмность.';
+  if (capacity === undefined) return { code: 'capacity-unconfigured' };
   for (const cargo of cargoByLeg) {
-    if (!validTradeCargo(cargo)) return 'Груз может содержать только неотрицательные значения.';
-    if (cargoSpace(cargo) > capacity) return `Груз участка превышает грузоподъёмность: ${capacity}.`;
+    if (!validTradeCargo(cargo)) return { code: 'invalid-cargo' };
+    if (cargoSpace(cargo) > capacity) return { code: 'over-capacity', capacity };
   }
   return null;
 }

@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 import ru from '../../../../../public/assets/i18n/ru.json';
 import en from '../../../../../public/assets/i18n/en.json';
+import ja from '../../../../../public/assets/i18n/ja.json';
 import { LanguageCode } from '../../../localization/models/enum/language-code';
 import { LocalizationService } from '../../../localization/services/localization.service';
 import { PlanetMapComponent } from '../../../planet/components/planet-map/planet-map.component';
@@ -72,7 +73,7 @@ describe('SolarSystemComponent', () => {
           addLangs: vi.fn(),
           use: vi.fn((language: LanguageCode) => { activeLanguage = language; return of({}); }),
           instant: vi.fn((key: string, params?: Record<string, unknown>) =>
-            lookup(activeLanguage === LanguageCode.Russian ? ru : en, key, params) ?? key),
+            lookup(activeLanguage === LanguageCode.Russian ? ru : activeLanguage === LanguageCode.English ? en : ja, key, params) ?? key),
         },
       }],
     })
@@ -119,6 +120,38 @@ describe('SolarSystemComponent', () => {
     expect(alert()).toBe('Insufficient launch gas: 60 required.');
     expect(component.colonizationError()).toEqual({ code: 'launch-gas-insufficient', cost: 60 });
     expect(startColonization).toHaveBeenCalledTimes(1);
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Japanese);
+    fixture.detectChanges();
+    expect(alert()).toBe('打ち上げ用ガスが不足しています。必要量：60。');
+    expect(component.colonizationError()).toEqual({ code: 'launch-gas-insufficient', cost: 60 });
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Russian);
+    fixture.detectChanges();
+    expect(alert()).toBe('Недостаточно газа для старта: требуется 60.');
+    expect(startColonization).toHaveBeenCalledTimes(1);
+  });
+
+  it('localizes an already visible map-load failure through all languages without changing game state', async () => {
+    const before = component.game.createSave(new Date('2030-01-01T00:00:00.000Z'));
+    renderer.init.mockRejectedValueOnce(new Error('renderer init failure'));
+    component.ngAfterViewInit();
+    await Promise.resolve();
+    fixture.detectChanges();
+    const alert = () => fixture.nativeElement.querySelector('.render-error')?.textContent?.trim();
+    expect(alert()).toBe('Не удалось загрузить карту. Перезагрузите страницу.');
+
+    for (const [language, expected] of [
+      [LanguageCode.English, 'Could not load the map. Reload the page.'],
+      [LanguageCode.Japanese, 'マップを読み込めませんでした。ページを再読み込みしてください。'],
+      [LanguageCode.Russian, 'Не удалось загрузить карту. Перезагрузите страницу.'],
+    ] as const) {
+      await TestBed.inject(LocalizationService).switchLanguage(language);
+      fixture.detectChanges();
+      expect(alert()).toBe(expected);
+      expect(component.renderError()).toBe(true);
+      expect(component.game.createSave(new Date('2030-01-01T00:00:00.000Z'))).toEqual(before);
+    }
   });
 
   it('keeps the shared budget in the summary finances tab on the orbit and surface', () => {

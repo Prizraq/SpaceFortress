@@ -12,6 +12,7 @@ import { LocalizationService } from '../../../localization/services/localization
 import { LanguageCode } from '../../../localization/models/enum/language-code';
 import ru from '../../../../../public/assets/i18n/ru.json';
 import en from '../../../../../public/assets/i18n/en.json';
+import ja from '../../../../../public/assets/i18n/ja.json';
 
 function lookup(source: unknown, path: string): string | undefined {
   const value = path.split('.').reduce<unknown>((current, part) =>
@@ -62,7 +63,7 @@ describe('PlanetMapComponent', () => {
         useValue: {
           addLangs: vi.fn(),
           use: vi.fn((language: string) => { activeLanguage = language; return of({}); }),
-          instant: vi.fn((key: string) => lookup(activeLanguage === 'ru' ? ru : en, key) ?? key),
+          instant: vi.fn((key: string) => lookup(activeLanguage === 'ru' ? ru : activeLanguage === 'en' ? en : ja, key) ?? key),
         },
       }],
     }).compileComponents();
@@ -150,6 +151,33 @@ describe('PlanetMapComponent', () => {
     expect(message()).toContain('Tile is already occupied');
     expect(component.message()).toEqual(storedMessage);
     expect(build).not.toHaveBeenCalled();
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Japanese);
+    fixture.detectChanges();
+    expect(message()).toContain('区画はすでに使用中です');
+    expect(component.message()).toEqual(storedMessage);
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Russian);
+    fixture.detectChanges();
+    expect(message()).toContain('Участок уже занят');
+    expect(component.message()).toEqual(storedMessage);
+    expect(build).not.toHaveBeenCalled();
+  });
+
+  it('updates a displayed building status when switching RU, EN and JA', async () => {
+    const planet = new PlanetService().getPlanets()[1];
+    component.game.openPlanet(planet);
+    component.game.build(planet, BuildingType.Base, 0);
+    vi.advanceTimersByTime(4000);
+    component.selectedTile.set(0);
+    fixture.detectChanges();
+    const status = () => fixture.nativeElement.querySelector('.inspector dl dd')?.textContent?.trim();
+    expect(status()).toBe('Работает');
+    for (const [language, expected] of [
+      [LanguageCode.English, 'Working'], [LanguageCode.Japanese, '稼働中'], [LanguageCode.Russian, 'Работает'],
+    ] as const) {
+      await TestBed.inject(LocalizationService).switchLanguage(language);
+      fixture.detectChanges();
+      expect(status()).toBe(expected);
+    }
   });
 
   it('opens an uncolonized surface as a read-only survey without a black screen', () => {

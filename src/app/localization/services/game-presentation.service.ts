@@ -28,6 +28,7 @@ export class GamePresentationService {
   buildingStatus(status: BuildingStatus): string { return this.text(`game.status.building.${status}`); }
   workerPriority(priority: WorkerPriority): string { return this.text(`game.status.workerPriority.${priority}`); }
   buildError(error: BuildError): string { return this.text(`game.errors.build.${error}`); }
+  mapLoadError(): string { return this.text('game.errors.map-load'); }
   buildingOperationError(error: BuildingOperationError): string { return this.text(`game.errors.buildingOperation.${error}`); }
   demolitionError(error: DemolitionError): string { return this.text(`game.errors.demolition.${error}`); }
   taxError(code: 'paused' | 'colony-missing' | 'invalid-tax-rate'): string { return this.text(`game.errors.tax.${code}`); }

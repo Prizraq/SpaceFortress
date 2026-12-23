@@ -282,7 +282,8 @@
         "flight-missing": "フライトが見つかりません。",
         "trade-recall-unsupported": "交易船の飛行は呼び戻せません。",
         "already-recalling": "船はすでに帰還中です。"
-      }
+      },
+      "map-load": "マップを読み込めませんでした。ページを再読み込みしてください。"
     },
     "messages": {
       "construction-started": "建設を開始しました",

@@ -7,6 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import ru from '../../../../../public/assets/i18n/ru.json';
 import en from '../../../../../public/assets/i18n/en.json';
+import ja from '../../../../../public/assets/i18n/ja.json';
 import { LanguageCode } from '../../../localization/models/enum/language-code';
 import { LocalizationService } from '../../../localization/services/localization.service';
 
@@ -33,7 +34,7 @@ describe('FinancialWarningsComponent', () => {
           addLangs: vi.fn(),
           use: vi.fn((language: LanguageCode) => { activeLanguage = language; return of({}); }),
           instant: vi.fn((key: string, params?: Record<string, unknown>) =>
-            lookup(activeLanguage === LanguageCode.Russian ? ru : en, key, params) ?? key),
+            lookup(activeLanguage === LanguageCode.Russian ? ru : activeLanguage === LanguageCode.English ? en : ja, key, params) ?? key),
         },
       }],
     }).compileComponents();
@@ -135,6 +136,16 @@ describe('FinancialWarningsComponent', () => {
     fixture.detectChanges();
 
     expect(notification()).toContain('The regular balance is negative');
+    expect(fixture.componentInstance.message()).toEqual(result);
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Japanese);
+    fixture.detectChanges();
+    expect(notification()).toContain('定期収支が赤字です');
+    expect(fixture.componentInstance.message()).toEqual(result);
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Russian);
+    fixture.detectChanges();
+    expect(notification()).toContain('Отрицательный регулярный баланс');
     expect(fixture.componentInstance.message()).toEqual(result);
   });
 });

@@ -282,7 +282,8 @@
         "flight-missing": "Flight not found.",
         "trade-recall-unsupported": "Trade flights cannot be recalled.",
         "already-recalling": "The ship is already returning."
-      }
+      },
+      "map-load": "Could not load the map. Reload the page."
     },
     "messages": {
       "construction-started": "Construction started",

@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ru from '../../../../../public/assets/i18n/ru.json';
 import en from '../../../../../public/assets/i18n/en.json';
+import ja from '../../../../../public/assets/i18n/ja.json';
 import { LanguageCode } from '../../../localization/models/enum/language-code';
 import { LocalizationService } from '../../../localization/services/localization.service';
 import * as ColonySimulation from '../../../planet/domain/colony-simulation';
@@ -118,7 +119,7 @@ describe('CargoTradeDialogComponent', () => {
             addLangs: vi.fn(),
             use: vi.fn((language: LanguageCode) => { activeLanguage = language; return of({}); }),
             instant: vi.fn((key: string, params?: Record<string, unknown>) =>
-              lookup(activeLanguage === LanguageCode.Russian ? ru : en, key, params) ?? key),
+              lookup(activeLanguage === LanguageCode.Russian ? ru : activeLanguage === LanguageCode.English ? en : ja, key, params) ?? key),
           },
         },
       ],
@@ -259,6 +260,19 @@ describe('CargoTradeDialogComponent', () => {
     fixture.detectChanges();
     expect(root.querySelector('[role="alert"]')?.textContent?.trim())
       .toBe('The cargo and launch require 35 gas.');
+    expect(fixture.componentInstance.error()).toEqual({ code: 'launch-gas-insufficient', requiredGas: 35 });
+    expect(game.startTrade).toHaveBeenCalledTimes(1);
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Japanese);
+    fixture.detectChanges();
+    expect(root.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe('貨物の輸送と打ち上げには35ガスが必要です。');
+    expect(fixture.componentInstance.error()).toEqual({ code: 'launch-gas-insufficient', requiredGas: 35 });
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Russian);
+    fixture.detectChanges();
+    expect(root.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe('Для груза и запуска требуется 35 газа.');
     expect(fixture.componentInstance.error()).toEqual({ code: 'launch-gas-insufficient', requiredGas: 35 });
     expect(game.startTrade).toHaveBeenCalledTimes(1);
   });

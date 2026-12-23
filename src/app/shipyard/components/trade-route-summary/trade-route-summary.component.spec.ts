@@ -1,6 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal, type WritableSignal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import ru from '../../../../../public/assets/i18n/ru.json';
+import en from '../../../../../public/assets/i18n/en.json';
+import ja from '../../../../../public/assets/i18n/ja.json';
+import { LanguageCode } from '../../../localization/models/enum/language-code';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import { LocalizationService } from '../../../localization/services/localization.service';
 import type { Colony } from '../../../planet/models/interface/colony';
@@ -8,9 +14,17 @@ import { PlanetService } from '../../../shared/services/planet.service';
 import type { TradeRoute } from '../../models/interface/trade-route';
 import { TradeRouteSummaryComponent } from './trade-route-summary.component';
 
+function lookup(source: unknown, path: string, params?: Record<string, unknown>): string | undefined {
+  const value = path.split('.').reduce<unknown>((current, part) =>
+    current && typeof current === 'object' ? (current as Record<string, unknown>)[part] : undefined, source);
+  if (typeof value !== 'string') return undefined;
+  return value.replace(/{{\s*(\w+)\s*}}/g, (_match, key: string) => String(params?.[key] ?? ''));
+}
+
 describe('TradeRouteSummaryComponent', () => {
   let fixture: ComponentFixture<TradeRouteSummaryComponent>;
   let routes: WritableSignal<readonly TradeRoute[]>;
+  let activeLanguage: LanguageCode;
   let game: {
     tradeRoutes: WritableSignal<readonly TradeRoute[]>;
     colonies: WritableSignal<Record<string, Colony>>;
@@ -21,6 +35,7 @@ describe('TradeRouteSummaryComponent', () => {
   };
 
   beforeEach(async () => {
+    activeLanguage = LanguageCode.Russian;
     const planets = new PlanetService().getPlanets();
     routes = signal([{
       id: 1,
@@ -48,14 +63,12 @@ describe('TradeRouteSummaryComponent', () => {
       providers: [
         { provide: GameSessionService, useValue: game },
         {
-          provide: LocalizationService,
+          provide: TranslateService,
           useValue: {
-            translate: (key: string) => ({
-              'game.errors.tradeRoute.wait.launch-gas-insufficient': 'Недостаточно газа для запуска корабля.',
-              'game.errors.tradeRoute.wait.cargo-unavailable': 'Нет доступного груза для ручной загрузки.',
-              'game.errors.tradeRoute.wait.waiting-resources': 'Корабль ожидает пополнения ресурсов.',
-              'game.errors.tradeRoute.route-paused': 'Сначала возобновите торговый маршрут.',
-            } as Record<string, string>)[key] ?? key,
+            addLangs: vi.fn(),
+            use: vi.fn((language: LanguageCode) => { activeLanguage = language; return of({}); }),
+            instant: vi.fn((key: string, params?: Record<string, unknown>) =>
+              lookup(activeLanguage === LanguageCode.Russian ? ru : activeLanguage === LanguageCode.English ? en : ja, key, params) ?? key),
           },
         },
       ],
@@ -94,5 +107,36 @@ describe('TradeRouteSummaryComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.error()).toEqual({ code: 'route-paused' });
     expect(fixture.componentInstance.errorText()).toBe('Сначала возобновите торговый маршрут.');
+  });
+
+  it('updates an existing route wait reason and manual-launch error through RU, EN, JA and back', async () => {
+    game.tradeRouteWaitStatus.mockReturnValue({
+      waiting: true,
+      canManualLaunch: true,
+      reason: 'waiting-resources',
+    });
+    routes.set([...routes()]);
+    game.manualLaunchTradeRoute.mockReturnValue({ code: 'route-paused' });
+    fixture.componentInstance.manualLaunch(1);
+    fixture.detectChanges();
+    const waitText = () => fixture.nativeElement.querySelector('.waiting')?.textContent?.trim();
+    const errorText = () => fixture.nativeElement.querySelector('[role="alert"]')?.textContent?.trim();
+    expect(waitText()).toBe('Корабль ожидает пополнения ресурсов.');
+    expect(errorText()).toBe('Сначала возобновите торговый маршрут.');
+    const routeSnapshot = routes();
+
+    for (const [language, expectedWait, expectedError] of [
+      [LanguageCode.English, 'The ship is waiting for resources to be replenished.', 'Resume the trade route first.'],
+      [LanguageCode.Japanese, '資源の補充を待っています。', '先に交易ルートを再開してください。'],
+      [LanguageCode.Russian, 'Корабль ожидает пополнения ресурсов.', 'Сначала возобновите торговый маршрут.'],
+    ] as const) {
+      await TestBed.inject(LocalizationService).switchLanguage(language);
+      fixture.detectChanges();
+      expect(waitText()).toBe(expectedWait);
+      expect(errorText()).toBe(expectedError);
+      expect(routes()).toBe(routeSnapshot);
+      expect(fixture.componentInstance.error()).toEqual({ code: 'route-paused' });
+      expect(game.manualLaunchTradeRoute).toHaveBeenCalledTimes(1);
+    }
   });
 });

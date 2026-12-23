@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 import ru from '../../../../../public/assets/i18n/ru.json';
 import en from '../../../../../public/assets/i18n/en.json';
+import ja from '../../../../../public/assets/i18n/ja.json';
 import { LanguageCode } from '../../../localization/models/enum/language-code';
 import { LocalizationService } from '../../../localization/services/localization.service';
 import { BuildingType } from '../../../planet/models/enum/building-type';
@@ -32,7 +33,7 @@ describe('ColonyAdvisorComponent localization', () => {
           addLangs: vi.fn(),
           use: vi.fn((language: LanguageCode) => { activeLanguage = language; return of({}); }),
           instant: vi.fn((key: string, params?: Record<string, unknown>) =>
-            lookup(activeLanguage === LanguageCode.Russian ? ru : en, key, params) ?? key),
+            lookup(activeLanguage === LanguageCode.Russian ? ru : activeLanguage === LanguageCode.English ? en : ja, key, params) ?? key),
         },
       }],
     }).compileComponents();
@@ -78,10 +79,27 @@ describe('ColonyAdvisorComponent localization', () => {
     expect(warning()).toBe('Farm #2: 5 of 6 workers assigned');
     expect(fixture.nativeElement.querySelector('[data-summary-toggle]')?.textContent).toContain('Overview');
 
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Japanese);
+    fixture.detectChanges();
+    expect(warning()).toBe('農場 #2：6人中5人が配置');
+    expect(fixture.nativeElement.querySelector('[data-summary-toggle]')?.textContent).toContain('概要');
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Russian);
+    fixture.detectChanges();
+    expect(warning()).toBe('Ферма #2: работников 5 из 6');
+
     fixture.componentInstance.activeTab.set('journal');
     fixture.detectChanges();
     const journal = () => fixture.nativeElement.querySelector('[data-journal-planet] p')?.textContent?.trim();
+    expect(journal()).toContain('Появилась проблема — нехватка воды для жителей');
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.English);
+    fixture.detectChanges();
     expect(journal()).toContain('Problem started — insufficient water for residents');
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Japanese);
+    fixture.detectChanges();
+    expect(journal()).toContain('問題発生 — 住民向けの水が不足');
 
     await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Russian);
     fixture.detectChanges();

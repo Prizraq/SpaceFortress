@@ -39,7 +39,7 @@
     </div>
   </div>
   @if (renderError()) {
-    <p class="render-error" role="alert">Не удалось загрузить карту. Перезагрузите страницу.</p>
+    <p class="render-error" role="alert">{{ presentation.mapLoadError() }}</p>
   }
 
   @if (selectedPlanet(); as planet) {

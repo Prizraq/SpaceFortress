@@ -6,6 +6,9 @@ import { GameSessionService } from '../../../game-session/services/game-session.
 import { GameSaveStorageService } from '../../services/game-save-storage.service';
 import { GameSaveService } from '../../services/game-save.service';
 import { LanguageSwitcherComponent } from '../../../localization/components/language-switcher/language-switcher.component';
+import { LocalizationService } from '../../../localization/services/localization.service';
+import { GameSavePresentationError } from '../../models/class/game-save-presentation-error';
+import type { SaveFeedback } from '../../models/interface/save-feedback';
 
 @Component({
   selector: 'app-game-start',
@@ -17,10 +20,11 @@ export class GameStartComponent {
   private readonly game = inject(GameSessionService);
   private readonly storage = inject(GameSaveStorageService);
   private readonly saves = inject(GameSaveService);
+  readonly localization = inject(LocalizationService);
   readonly started = output<void>();
   readonly saved = signal<GameSave | null>(null);
   readonly rawSave = signal<string | null>(null);
-  readonly error = signal<string | null>(null);
+  readonly error = signal<SaveFeedback | null>(null);
   readonly confirmingNewGame = signal(false);
 
   constructor() {
@@ -44,7 +48,7 @@ export class GameStartComponent {
   continueGame(): void {
     try {
       const saved = this.saved();
-      if (!saved) throw new Error('Нет корректного сохранения для продолжения.');
+      if (!saved) throw new GameSavePresentationError('gameSave.errors.noValidSaveToContinue');
       this.game.restoreSave(saved);
       this.finishStartup();
     } catch (error) {
@@ -66,7 +70,7 @@ export class GameStartComponent {
 
   confirmNewGame(): void {
     if (!this.confirmingNewGame()) {
-      this.showError(new Error('Сначала подтвердите начало новой игры.'));
+      this.showError(new GameSavePresentationError('gameSave.errors.newGameConfirmationRequired'));
       return;
     }
     this.startNewGame();
@@ -75,7 +79,7 @@ export class GameStartComponent {
   downloadOriginal(): void {
     try {
       const raw = this.rawSave();
-      if (raw === null) throw new Error('Исходные данные сохранения недоступны для скачивания.');
+      if (raw === null) throw new GameSavePresentationError('gameSave.errors.originalSaveUnavailable');
       this.storage.downloadRaw(raw);
     } catch (error) {
       this.showError(error);
@@ -98,6 +102,14 @@ export class GameStartComponent {
   }
 
   private showError(error: unknown): void {
-    this.error.set(error instanceof Error ? error.message : 'Не удалось подготовить игру.');
+    if (error instanceof Error && error.message.includes('localStorage недоступно')) {
+      this.error.set({ code: 'gameSave.errors.storageReadUnavailable' });
+      return;
+    }
+    this.error.set(
+      error instanceof GameSavePresentationError
+        ? { code: error.code, params: error.params }
+        : { code: 'gameSave.errors.prepareGameFailed' },
+    );
   }
 }

@@ -6,6 +6,20 @@ import { GameSessionService } from '../../../game-session/services/game-session.
 import { GAME_SAVE_STORAGE_KEY } from '../../models/class/game-save-constants';
 import { GameSaveStorageService } from '../../services/game-save-storage.service';
 import { GameStartComponent } from './game-start.component';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import ru from '../../../../../public/assets/i18n/ru.json';
+import en from '../../../../../public/assets/i18n/en.json';
+import ja from '../../../../../public/assets/i18n/ja.json';
+import { LanguageCode } from '../../../localization/models/enum/language-code';
+import { LocalizationService } from '../../../localization/services/localization.service';
+
+function lookup(source: unknown, path: string, params?: Record<string, unknown>): string | undefined {
+  const value = path.split('.').reduce<unknown>((current, part) =>
+    current && typeof current === 'object' ? (current as Record<string, unknown>)[part] : undefined, source);
+  if (typeof value !== 'string') return undefined;
+  return value.replace(/{{\s*(\w+)\s*}}/g, (_match, key: string) => String(params?.[key] ?? ''));
+}
 
 describe('GameStartComponent', () => {
   let fixture: ComponentFixture<GameStartComponent>;
@@ -13,6 +27,7 @@ describe('GameStartComponent', () => {
   let game: GameSessionService;
   let storage: GameSaveStorageService;
   const started = vi.fn<() => void>();
+  let activeLanguage: LanguageCode;
 
   function render(): void {
     fixture = TestBed.createComponent(GameStartComponent);
@@ -47,7 +62,19 @@ describe('GameStartComponent', () => {
     vi.setSystemTime(new Date('2030-01-01T00:00:00.000Z'));
     localStorage.removeItem(GAME_SAVE_STORAGE_KEY);
     started.mockReset();
-    await TestBed.configureTestingModule({ imports: [GameStartComponent] }).compileComponents();
+    activeLanguage = LanguageCode.Russian;
+    await TestBed.configureTestingModule({
+      imports: [GameStartComponent],
+      providers: [{
+        provide: TranslateService,
+        useValue: {
+          addLangs: vi.fn(),
+          use: vi.fn((language: LanguageCode) => { activeLanguage = language; return of({}); }),
+          instant: vi.fn((key: string, params?: Record<string, unknown>) =>
+            lookup(activeLanguage === LanguageCode.English ? en : activeLanguage === LanguageCode.Japanese ? ja : ru, key, params) ?? key),
+        },
+      }],
+    }).compileComponents();
     game = TestBed.inject(GameSessionService);
     storage = TestBed.inject(GameSaveStorageService);
   });
@@ -241,5 +268,22 @@ describe('GameStartComponent', () => {
     expect(game.clock()).toBe(0);
     expect(started).not.toHaveBeenCalled();
     expect(localStorage.getItem(GAME_SAVE_STORAGE_KEY)).toBeNull();
+  });
+
+  it('switches the startup screen without reloading and keeps the new-game confirmation localized', async () => {
+    localStorage.setItem(GAME_SAVE_STORAGE_KEY, '{"version":999}');
+    render();
+    const localization = TestBed.inject(LocalizationService);
+    await localization.switchLanguage(LanguageCode.Russian);
+    fixture.detectChanges();
+    expect(root.querySelector('.start-panel')?.textContent).toContain('Выберите');
+    await localization.switchLanguage(LanguageCode.English);
+    fixture.detectChanges();
+    expect(root.querySelector('.start-panel')?.textContent).toContain('Choose');
+    await localization.switchLanguage(LanguageCode.Japanese);
+    fixture.detectChanges();
+    expect(root.querySelector('.start-panel')?.textContent).toContain('開始');
+    click('[data-new-game]');
+    expect(root.querySelector('#new-game-confirmation')?.textContent).toContain('開始');
   });
 });

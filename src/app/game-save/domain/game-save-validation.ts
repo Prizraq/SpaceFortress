@@ -26,9 +26,14 @@ import { SpaceshipType } from '../../shipyard/models/enum/spaceship-type';
 import { cargoSpace, validTradeCargo } from '../../shipyard/domain/trade-cargo';
 import type { TradeCargo } from '../../shipyard/models/interface/trade-cargo';
 import type { TradeRoute } from '../../shipyard/models/interface/trade-route';
+import { GameSavePresentationError } from '../models/class/game-save-presentation-error';
 
 function invalid(path: string, reason: string): never {
-  throw new Error(`Сохранение: ${path} — ${reason}.`);
+  throw new GameSavePresentationError(
+    'gameSave.errors.invalidSave',
+    { path, reason },
+    `Сохранение: ${path} — ${reason}.`,
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -680,7 +685,7 @@ export function readGameSave(input: unknown): GameSave {
       decoded = JSON.parse(input);
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
-      throw new Error('Сохранение: некорректный JSON.', { cause: error });
+      throw new GameSavePresentationError('gameSave.errors.invalidJson', {}, 'Сохранение: некорректный JSON.');
     }
   }
   const value = record(decoded, 'корень');
@@ -699,9 +704,9 @@ export function readGameSave(input: unknown): GameSave {
     case GAME_SAVE_VERSION:
       return readSnapshot(value, version);
     default:
-      return invalid(
-        'version',
-        `версия ${version} не поддерживается (поддерживаются версии 1–${GAME_SAVE_VERSION})`,
-      );
+      throw new GameSavePresentationError('gameSave.errors.unsupportedVersion', {
+        version,
+        latestVersion: GAME_SAVE_VERSION,
+      }, `Сохранение: версия ${version} не поддерживается (поддерживаются версии 1–${GAME_SAVE_VERSION})`);
   }
 }

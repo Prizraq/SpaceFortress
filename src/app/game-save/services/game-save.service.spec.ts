@@ -13,6 +13,7 @@ import { GAME_SAVE_STORAGE_KEY } from '../models/class/game-save-constants';
 import { GameSaveStorageService } from './game-save-storage.service';
 import { GameSaveService } from './game-save.service';
 import { GameSaveFileService } from './game-save-file.service';
+import type { SaveFeedback } from '../models/interface/save-feedback';
 
 describe('GameSaveService', () => {
   let game: GameSessionService;
@@ -90,14 +91,14 @@ describe('GameSaveService', () => {
     start(true);
     game.openPlanet(game.planets()[0]);
     vi.advanceTimersByTime(30000);
-    expect(saves.message()).toContain('сохранена автоматически');
+    expect(saves.message()?.code).toBe('gameSave.messages.gameSavedAutomatically');
     vi.advanceTimersByTime(2000);
     game.openPlanet(game.planets()[1]);
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.dispatchEvent(new Event('visibilitychange'));
     const savedAt = saves.lastSavedAt();
     vi.advanceTimersByTime(3999);
-    expect(saves.message()).toContain('сохранена автоматически');
+    expect(saves.message()?.code).toBe('gameSave.messages.gameSavedAutomatically');
     vi.advanceTimersByTime(1);
     expect(saves.message()).toBeNull();
     expect(saves.lastSavedAt()).toBe(savedAt);
@@ -107,7 +108,7 @@ describe('GameSaveService', () => {
   it.each(['save', 'error'])('does not let an autosave timeout dismiss a later %s result', (result) => {
     start();
     vi.advanceTimersByTime(30000);
-    expect(saves.message()).toContain('сохранена автоматически');
+    expect(saves.message()?.code).toBe('gameSave.messages.gameSavedAutomatically');
     vi.advanceTimersByTime(2000);
     if (result === 'save') {
       saves.save();
@@ -119,10 +120,10 @@ describe('GameSaveService', () => {
     }
     vi.advanceTimersByTime(4000);
     if (result === 'save') {
-      expect(saves.message()).toBe('Игра сохранена.');
+      expect(saves.message()?.code).toBe('gameSave.messages.gameSaved');
     } else {
       expect(saves.message()).toBeNull();
-      expect(saves.error()).toBe('Storage unavailable');
+      expect(saves.error()?.code).toBe('gameSave.errors.saveOperationFailed');
     }
   });
 
@@ -207,7 +208,7 @@ describe('GameSaveService', () => {
     saves.save();
     const previousDate = saves.lastSavedAt();
     const previous = localStorage.getItem(GAME_SAVE_STORAGE_KEY);
-    const seen: (string | null)[] = [];
+    const seen: (SaveFeedback | null)[] = [];
     TestBed.runInInjectionContext(() =>
       effect(() => {
         seen.push(saves.error());
@@ -221,7 +222,7 @@ describe('GameSaveService', () => {
     vi.advanceTimersByTime(30000);
     TestBed.tick();
     const error = saves.error();
-    expect(error).toContain('превышена квота');
+    expect(error?.code).toBe('gameSave.errors.storageQuota');
     expect(saves.lastSavedAt()).toBe(previousDate);
     expect(localStorage.getItem(GAME_SAVE_STORAGE_KEY)).toBe(previous);
     vi.advanceTimersByTime(60000);
@@ -237,7 +238,7 @@ describe('GameSaveService', () => {
     expect(seen).toEqual([null, error, null]);
     expect(saves.lastSavedAt()).not.toBe(previousDate);
     expect(saves.lastSavedAt()).toBe(storage.read()?.savedAt);
-    expect(saves.message()).toContain('сохранена автоматически');
+    expect(saves.message()?.code).toBe('gameSave.messages.gameSavedAutomatically');
     vi.advanceTimersByTime(30000);
     expect(recovered).toHaveBeenCalledOnce();
   });
@@ -261,10 +262,24 @@ describe('GameSaveService', () => {
     saves.load();
     vi.advanceTimersByTime(60000);
     expect(localStorage.getItem(GAME_SAVE_STORAGE_KEY)).toBe('{"version":broken}');
-    expect(saves.error()).toContain('Автосохранение приостановлено');
+    expect(saves.error()).toMatchObject({
+      code: 'gameSave.errors.loadAndAutosavePaused',
+      causeCode: 'gameSave.errors.invalidJson',
+    });
     saves.save();
     expect(saves.error()).toBeNull();
     expect(storage.read()?.gameTime).toBe(60000);
+  });
+
+  it('keeps the invalid-save reason and autosave pause information after a failed manual load', () => {
+    start();
+    localStorage.setItem(GAME_SAVE_STORAGE_KEY, '{"version":999}');
+    saves.load();
+    expect(saves.error()).toMatchObject({
+      code: 'gameSave.errors.loadAndAutosavePaused',
+      causeCode: 'gameSave.errors.unsupportedVersion',
+      causeParams: { version: 999, latestVersion: 11 },
+    });
   });
 
   it('resumes saving if a retry confirms that the unreadable record is now absent', () => {
@@ -276,7 +291,7 @@ describe('GameSaveService', () => {
     expect(saves.error()).toBeNull();
     vi.advanceTimersByTime(30000);
     expect(storage.read()?.gameTime).toBe(30000);
-    expect(saves.message()).toContain('сохранена автоматически');
+    expect(saves.message()?.code).toBe('gameSave.messages.gameSavedAutomatically');
   });
 
   it.each(['food', 'water', 'energy'])(
@@ -454,7 +469,7 @@ describe('GameSaveService', () => {
     expect(download.mock.calls[0][0].colonies[0].buildings[0].completed).toBe(false);
     expect(saves.lastSavedAt()).toBeNull();
     expect(saves.fileError()).toBeNull();
-    expect(saves.fileMessage()).toContain('подготовлен');
+    expect(saves.fileMessage()?.code).toBe('gameSave.messages.exportPrepared');
   });
 
   it('exports and imports exact cents, a financial shutdown and worker priority without counting import waiting time', async () => {
@@ -565,8 +580,8 @@ describe('GameSaveService', () => {
     expect(game.createSave(new Date(exported.savedAt))).toEqual(exported);
     expect(game.systemPaused()).toBe(false);
     expect(saves.importBusy()).toBe(false);
-    expect(saves.fileMessage()).toContain('Импорт выполнен');
-    expect(saves.message()).toContain('сохранена локально');
+    expect(saves.fileMessage()?.code).toBe('gameSave.messages.importCompleted');
+    expect(saves.message()?.code).toBe('gameSave.messages.importSavedLocally');
     const stored = storage.read();
     expect(stored).toEqual({ ...exported, savedAt: stored?.savedAt });
     expect(saves.lastSavedAt()).toBe(stored?.savedAt);
@@ -621,7 +636,11 @@ describe('GameSaveService', () => {
     saves.beginImport();
     await saves.readImport(new File([input], 'broken.json'));
     vi.advanceTimersByTime(60000);
-    expect(saves.fileError()).toContain(reason);
+    expect(saves.fileError()?.code).toBe(
+      reason === 'JSON' ? 'gameSave.errors.invalidJson'
+        : reason === 'не поддерживается' ? 'gameSave.errors.unsupportedVersion'
+          : 'gameSave.errors.invalidSave',
+    );
     expect(saves.importPreview()).toBeNull();
     expect(saves.importBusy()).toBe(false);
     expect(game.systemPaused()).toBe(false);
@@ -647,8 +666,8 @@ describe('GameSaveService', () => {
       vi.advanceTimersByTime(60000);
       saves.confirmImport();
       expect(saves.fileError()).toBeNull();
-      expect(saves.fileMessage()).toContain('Импорт выполнен');
-      expect(saves.error()).toContain('Локальная запись после импорта не удалась');
+      expect(saves.fileMessage()?.code).toBe('gameSave.messages.importCompleted');
+      expect(saves.error()?.code).toBe('gameSave.errors.importLocalWriteFailed');
       expect(saves.message()).toBeNull();
       expect(saves.lastSavedAt()).toBe(previousDate);
       expect(game.createSave(new Date(imported.savedAt))).toEqual(imported);
@@ -660,7 +679,7 @@ describe('GameSaveService', () => {
       expect(storage.read()?.credits).toBe(1234);
       expect(saves.error()).toBeNull();
       expect(saves.lastSavedAt()).not.toBe(previousDate);
-      expect(saves.fileMessage()).toContain('Импорт выполнен');
+      expect(saves.fileMessage()?.code).toBe('gameSave.messages.importCompleted');
     },
   );
 

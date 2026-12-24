@@ -5,6 +5,7 @@ import { GameSave } from '../models/interface/game-save';
 import { GameSaveFileService } from './game-save-file.service';
 
 import { GAME_SAVE_STORAGE_KEY } from '../models/class/game-save-constants';
+import { GameSavePresentationError } from '../models/class/game-save-presentation-error';
 
 @Injectable({ providedIn: 'root' })
 export class GameSaveStorageService {
@@ -13,7 +14,7 @@ export class GameSaveStorageService {
 
   private get storage(): Storage {
     const window = this.document.defaultView;
-    if (!window) throw new Error('Браузерное хранилище недоступно.');
+    if (!window) throw new GameSavePresentationError('gameSave.errors.browserStorageUnavailable', {}, 'Браузерное хранилище недоступно.');
     return window.localStorage;
   }
 
@@ -21,9 +22,7 @@ export class GameSaveStorageService {
     try {
       return this.storage.getItem(GAME_SAVE_STORAGE_KEY);
     } catch (error) {
-      throw new Error('Не удалось прочитать сохранение: localStorage недоступно.', {
-        cause: error,
-      });
+      throw new GameSavePresentationError('gameSave.errors.storageReadUnavailable', {}, 'Не удалось прочитать сохранение: localStorage недоступно.');
     }
   }
 
@@ -44,11 +43,12 @@ export class GameSaveStorageService {
       const quotaExceeded =
         (error instanceof DOMException || error instanceof Error) &&
         (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED');
-      throw new Error(
+      throw new GameSavePresentationError(
+        quotaExceeded ? 'gameSave.errors.storageQuota' : 'gameSave.errors.storageWriteUnavailable',
+        {},
         quotaExceeded
           ? 'Не удалось сохранить игру: превышена квота localStorage. Освободите место в хранилище браузера.'
           : 'Не удалось сохранить игру: localStorage недоступно.',
-        { cause: error },
       );
     }
   }

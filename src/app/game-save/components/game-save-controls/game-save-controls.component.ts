@@ -3,6 +3,7 @@ import { Component, ElementRef, effect, inject, signal, viewChild } from '@angul
 import { GameSaveService } from '../../services/game-save.service';
 import { GameIconComponent } from '../../../shared/components/game-icon/game-icon.component';
 import { LanguageSwitcherComponent } from '../../../localization/components/language-switcher/language-switcher.component';
+import { LocalizationService } from '../../../localization/services/localization.service';
 
 @Component({
   selector: 'app-game-save-controls',
@@ -16,6 +17,7 @@ import { LanguageSwitcherComponent } from '../../../localization/components/lang
 })
 export class GameSaveControlsComponent {
   readonly saves = inject(GameSaveService);
+  readonly localization = inject(LocalizationService);
   readonly lastSavedAt = this.saves.lastSavedAt;
   readonly message = this.saves.message;
   readonly error = this.saves.error;

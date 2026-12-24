@@ -6,6 +6,79 @@
     "ja": "Japanese",
     "testMessage": "Localization test"
   },
+  "gameSave": {
+    "start": {
+      "eyebrow": "HELIOS SYSTEM",
+      "description": "Choose the session to start. Time is paused in this menu.",
+      "savedFound": "Saved game found:",
+      "noSave": "There is no local save yet.",
+      "retry": "Check again",
+      "downloadOriginal": "Download original data",
+      "continue": "Continue"
+    },
+    "confirmation": {
+      "title": "Start a new game?",
+      "startDescription": "The current session will be reset. The local save remains in the browser until the next successful manual or automatic save after startup.",
+      "sessionDescription": "The current session will be reset. The local save remains until the next save.",
+      "confirmStart": "Start new game",
+      "confirmRestart": "Start over",
+      "cancel": "Cancel",
+      "importDescription": "Replace the current session with the save from \"{{fileName}}\"?",
+      "importDate": "Date:",
+      "confirmImport": "Replace session"
+    },
+    "controls": {
+      "menuLabel": "Game menu",
+      "heading": "SESSION CONTROL",
+      "newGame": "New game",
+      "save": "Save",
+      "load": "Load",
+      "export": "Export",
+      "import": "Import",
+      "lastSaved": "Last save:",
+      "never": "none",
+      "feedbackLabel": "Save operations"
+    },
+    "import": {
+      "waiting": "Waiting for or validating the file. The game is temporarily paused.",
+      "cancel": "Cancel import"
+    },
+    "messages": {
+      "newGameStarted": "New game started.",
+      "saveNotFound": "Save not found.",
+      "gameLoaded": "Game loaded.",
+      "exportPrepared": "Save file prepared for download.",
+      "importCancelled": "Import cancelled.",
+      "importCompleted": "Import completed. Session restored.",
+      "importSavedLocally": "Imported session saved locally.",
+      "gameSavedAutomatically": "Game saved automatically.",
+      "gameSaved": "Game saved."
+    },
+    "errors": {
+      "invalidSave": "The save contains invalid data.",
+      "invalidJson": "Save: invalid JSON.",
+      "unsupportedVersion": "Save version {{version}} is unsupported (supported: 1–{{latestVersion}}).",
+      "browserStorageUnavailable": "Browser storage is unavailable.",
+      "storageReadUnavailable": "Could not read the save: localStorage is unavailable.",
+      "storageQuota": "Could not save the game: localStorage quota exceeded. Free browser storage space.",
+      "storageWriteUnavailable": "Could not save the game: localStorage is unavailable.",
+      "sessionNotReady": "Saving is unavailable until startup or a service pause is complete.",
+      "loadAndAutosavePaused": "Could not load the save. Autosave is paused until reading succeeds or a manual save is made.",
+      "saveOperationFailed": "Could not complete the save operation.",
+      "fileOperationFailed": "Could not process the save file.",
+      "importNotStarted": "Start the file import first.",
+      "importConfirmRequired": "Choose a valid file and confirm replacement first.",
+      "importLocalWriteFailed": "Local save failed after import.",
+      "importReadCancelled": "File reading cancelled.",
+      "importReadText": "Could not read the save file as text.",
+      "importRead": "Could not read the save file.",
+      "exportDownload": "Could not download the save file.",
+      "noValidSaveToContinue": "No valid save is available to continue.",
+      "newGameConfirmationRequired": "Confirm starting a new game first.",
+      "originalSaveUnavailable": "Original save data is unavailable for download.",
+      "prepareGameFailed": "Could not prepare the game."
+    }
+  },
   "game": {
     "planets": {
       "ares-2": {

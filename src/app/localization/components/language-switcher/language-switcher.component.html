@@ -1,4 +1,4 @@
-<aside class="language-switcher" aria-label="Language">
+<aside class="language-switcher" [attr.aria-label]="localization.translate('localization.language')">
   <span class="language-label">{{ localization.translate('localization.language') }}</span>
   <div class="language-actions" role="group" [attr.aria-label]="localization.translate('localization.language')">
     @for (language of localization.languages; track language.code) {

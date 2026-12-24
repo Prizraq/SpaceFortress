@@ -7,6 +7,20 @@ import { GameSaveFileService } from '../../services/game-save-file.service';
 import { GAME_SAVE_STORAGE_KEY } from '../../models/class/game-save-constants';
 import { GameSaveStorageService } from '../../services/game-save-storage.service';
 import { GameSaveControlsComponent } from './game-save-controls.component';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import ru from '../../../../../public/assets/i18n/ru.json';
+import en from '../../../../../public/assets/i18n/en.json';
+import ja from '../../../../../public/assets/i18n/ja.json';
+import { LanguageCode } from '../../../localization/models/enum/language-code';
+import { LocalizationService } from '../../../localization/services/localization.service';
+
+function lookup(source: unknown, path: string, params?: Record<string, unknown>): string | undefined {
+  const value = path.split('.').reduce<unknown>((current, part) =>
+    current && typeof current === 'object' ? (current as Record<string, unknown>)[part] : undefined, source);
+  if (typeof value !== 'string') return undefined;
+  return value.replace(/{{\s*(\w+)\s*}}/g, (_match, key: string) => String(params?.[key] ?? ''));
+}
 
 describe('GameSaveControlsComponent', () => {
   let fixture: ComponentFixture<GameSaveControlsComponent>;
@@ -14,6 +28,7 @@ describe('GameSaveControlsComponent', () => {
   let game: GameSessionService;
   let storage: GameSaveStorageService;
   let files: GameSaveFileService;
+  let activeLanguage: LanguageCode;
 
   function render(): void {
     fixture = TestBed.createComponent(GameSaveControlsComponent);
@@ -35,8 +50,18 @@ describe('GameSaveControlsComponent', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2030-01-01T00:00:00.000Z'));
     localStorage.removeItem(GAME_SAVE_STORAGE_KEY);
+    activeLanguage = LanguageCode.Russian;
     await TestBed.configureTestingModule({
       imports: [GameSaveControlsComponent],
+      providers: [{
+        provide: TranslateService,
+        useValue: {
+          addLangs: vi.fn(),
+          use: vi.fn((language: LanguageCode) => { activeLanguage = language; return of({}); }),
+          instant: vi.fn((key: string, params?: Record<string, unknown>) =>
+            lookup(activeLanguage === LanguageCode.English ? en : activeLanguage === LanguageCode.Japanese ? ja : ru, key, params) ?? key),
+        },
+      }],
     }).compileComponents();
     game = TestBed.inject(GameSessionService);
     game.setSystemPaused(false);
@@ -75,6 +100,21 @@ describe('GameSaveControlsComponent', () => {
     expect(document.activeElement).toBe(toggle);
     click('[data-save-game]');
     expect(menu.hidden).toBe(true);
+  });
+
+  it('localizes the save menu and switches languages without recreating the component', async () => {
+    render();
+    const localization = TestBed.inject(LocalizationService);
+    click('[data-game-menu-toggle]');
+    await localization.switchLanguage(LanguageCode.Russian);
+    fixture.detectChanges();
+    expect(root.querySelector('.menu-heading')?.textContent).toContain('УПРАВЛЕНИЕ');
+    await localization.switchLanguage(LanguageCode.English);
+    fixture.detectChanges();
+    expect(root.querySelector('.menu-heading')?.textContent).toContain('SESSION CONTROL');
+    await localization.switchLanguage(LanguageCode.Japanese);
+    fixture.detectChanges();
+    expect(root.querySelector('.menu-heading')?.textContent).toContain('セッション管理');
   });
 
   it('requires confirmation for a new game and keeps the local save until the next write', () => {
@@ -120,6 +160,18 @@ describe('GameSaveControlsComponent', () => {
     expect(root.querySelector('[role="status"]')?.textContent).toContain('Сохранение не найдено');
     expect(root.querySelector('[role="alert"]')).toBeNull();
     expect(localStorage.getItem(GAME_SAVE_STORAGE_KEY)).toBeNull();
+  });
+
+  it.each([
+    ['{"version":broken}', 'некорректный JSON'],
+    ['{"version":999}', 'не поддерживается'],
+  ])('shows load failure reason and autosave pause for invalid save %s', (raw, reason) => {
+    localStorage.setItem(GAME_SAVE_STORAGE_KEY, raw);
+    render();
+    click('[data-load-game]');
+    const alert = root.querySelector('[role="alert"]')?.textContent ?? '';
+    expect(alert).toContain(reason);
+    expect(alert).toContain('Автосохранение приостановлено');
   });
 
   it('manually saves elapsed time and restores construction and the production phase', () => {

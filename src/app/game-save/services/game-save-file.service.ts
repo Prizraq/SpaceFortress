@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import * as GameSaveValidation from '../domain/game-save-validation';
 import { GameSave } from '../models/interface/game-save';
+import { GameSavePresentationError } from '../models/class/game-save-presentation-error';
 
 @Injectable({ providedIn: 'root' })
 export class GameSaveFileService {
@@ -40,13 +41,13 @@ export class GameSaveFileService {
       const cancel = () => {
         cleanup();
         reader.abort();
-        reject(new DOMException('Чтение файла отменено.', 'AbortError'));
+        reject(new GameSavePresentationError('gameSave.errors.importReadCancelled', {}, 'Чтение файла отменено.', 'AbortError'));
       };
       reader.onload = () => {
         const text = reader.result;
         cleanup();
         if (typeof text !== 'string') {
-          reject(new Error('Не удалось прочитать файл сохранения как текст.'));
+          reject(new GameSavePresentationError('gameSave.errors.importReadText', {}, 'Не удалось прочитать файл сохранения как текст.'));
         } else {
           resolve(text);
         }
@@ -54,11 +55,11 @@ export class GameSaveFileService {
       reader.onerror = () => {
         const cause = reader.error;
         cleanup();
-        reject(new Error('Не удалось прочитать файл сохранения.', { cause }));
+        reject(new GameSavePresentationError('gameSave.errors.importRead', {}, 'Не удалось прочитать файл сохранения.'));
       };
       reader.onabort = () => {
         cleanup();
-        reject(new DOMException('Чтение файла отменено.', 'AbortError'));
+        reject(new GameSavePresentationError('gameSave.errors.importReadCancelled', {}, 'Чтение файла отменено.', 'AbortError'));
       };
       signal.addEventListener('abort', cancel, { once: true });
       if (signal.aborted) {
@@ -69,7 +70,7 @@ export class GameSaveFileService {
         reader.readAsText(file);
       } catch (error) {
         cleanup();
-        reject(new Error('Не удалось прочитать файл сохранения.', { cause: error }));
+        reject(new GameSavePresentationError('gameSave.errors.importRead', {}, 'Не удалось прочитать файл сохранения.'));
       }
     });
   }
@@ -86,7 +87,7 @@ export class GameSaveFileService {
       this.document.body.append(anchor);
       anchor.click();
     } catch (error) {
-      throw new Error('Не удалось скачать файл сохранения.', { cause: error });
+      throw new GameSavePresentationError('gameSave.errors.exportDownload', {}, 'Не удалось скачать файл сохранения.');
     } finally {
       anchor.remove();
     }

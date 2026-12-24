@@ -6,6 +6,79 @@
     "ja": "日本語",
     "testMessage": "ローカライズテスト"
   },
+  "gameSave": {
+    "start": {
+      "eyebrow": "ヘリオスシステム",
+      "description": "開始するセッションを選択してください。このメニューでは時間は停止しています。",
+      "savedFound": "保存されたゲームが見つかりました:",
+      "noSave": "ローカル保存はまだありません。",
+      "retry": "再確認",
+      "downloadOriginal": "元データをダウンロード",
+      "continue": "続行"
+    },
+    "confirmation": {
+      "title": "新しいゲームを開始しますか？",
+      "startDescription": "現在のセッションの進行状況がリセットされます。開始後に次の手動または自動保存が成功するまで、ローカル保存はブラウザーに残ります。",
+      "sessionDescription": "現在のセッションがリセットされます。次回保存するまでローカル保存は残ります。",
+      "confirmStart": "新しいゲームを開始",
+      "confirmRestart": "最初から開始",
+      "cancel": "キャンセル",
+      "importDescription": "現在のセッションを「{{fileName}}」の保存データで置き換えますか？",
+      "importDate": "日付:",
+      "confirmImport": "セッションを置換"
+    },
+    "controls": {
+      "menuLabel": "ゲームメニュー",
+      "heading": "セッション管理",
+      "newGame": "新しいゲーム",
+      "save": "保存",
+      "load": "読み込み",
+      "export": "エクスポート",
+      "import": "インポート",
+      "lastSaved": "最終保存:",
+      "never": "なし",
+      "feedbackLabel": "保存操作"
+    },
+    "import": {
+      "waiting": "ファイルを待機または確認中です。ゲームは一時停止しています。",
+      "cancel": "インポートをキャンセル"
+    },
+    "messages": {
+      "newGameStarted": "新しいゲームを開始しました。",
+      "saveNotFound": "保存データが見つかりません。",
+      "gameLoaded": "ゲームを読み込みました。",
+      "exportPrepared": "保存ファイルをダウンロード用に準備しました。",
+      "importCancelled": "インポートをキャンセルしました。",
+      "importCompleted": "インポート完了。セッションを復元しました。",
+      "importSavedLocally": "インポートしたセッションをローカルに保存しました。",
+      "gameSavedAutomatically": "ゲームを自動保存しました。",
+      "gameSaved": "ゲームを保存しました。"
+    },
+    "errors": {
+      "invalidSave": "保存データに無効な内容があります。",
+      "invalidJson": "保存データ: JSONが無効です。",
+      "unsupportedVersion": "保存データのバージョン{{version}}はサポートされていません（対応バージョン: 1–{{latestVersion}}）。",
+      "browserStorageUnavailable": "ブラウザーのストレージを使用できません。",
+      "storageReadUnavailable": "保存データを読み込めませんでした: localStorageが使用できません。",
+      "storageQuota": "ゲームを保存できませんでした: localStorageの容量を超えています。ブラウザーのストレージ領域を空けてください。",
+      "storageWriteUnavailable": "ゲームを保存できませんでした: localStorageが使用できません。",
+      "sessionNotReady": "起動完了またはサービス停止が解除されるまで保存操作は利用できません。",
+      "loadAndAutosavePaused": "保存データを読み込めませんでした。読み込みに成功するか手動保存するまで自動保存は停止します。",
+      "saveOperationFailed": "保存操作を完了できませんでした。",
+      "fileOperationFailed": "保存ファイルを処理できませんでした。",
+      "importNotStarted": "まずファイルのインポートを開始してください。",
+      "importConfirmRequired": "有効なファイルを選択し、置換を確認してください。",
+      "importLocalWriteFailed": "インポート後のローカル保存に失敗しました。",
+      "importReadCancelled": "ファイルの読み込みをキャンセルしました。",
+      "importReadText": "保存ファイルをテキストとして読み込めませんでした。",
+      "importRead": "保存ファイルを読み込めませんでした。",
+      "exportDownload": "保存ファイルをダウンロードできませんでした。",
+      "noValidSaveToContinue": "続行できる有効な保存データがありません。",
+      "newGameConfirmationRequired": "新しいゲームの開始を先に確認してください。",
+      "originalSaveUnavailable": "元の保存データをダウンロードできません。",
+      "prepareGameFailed": "ゲームを準備できませんでした。"
+    }
+  },
   "game": {
     "planets": {
       "ares-2": {

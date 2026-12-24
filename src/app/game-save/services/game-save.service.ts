@@ -7,6 +7,8 @@ import type { ImportPreview } from '../models/interface/import-preview';
 import { GameSessionService } from '../../game-session/services/game-session.service';
 import { GameSaveStorageService } from './game-save-storage.service';
 import { GameSaveFileService } from './game-save-file.service';
+import { GameSavePresentationError } from '../models/class/game-save-presentation-error';
+import type { SaveFeedback } from '../models/interface/save-feedback';
 
 @Injectable({ providedIn: 'root' })
 export class GameSaveService {
@@ -15,10 +17,10 @@ export class GameSaveService {
   private readonly files = inject(GameSaveFileService);
   private readonly document = inject(DOCUMENT);
   private readonly lastSavedAtState = signal<string | null>(null);
-  private readonly messageState = signal<string | null>(null);
-  private readonly errorState = signal<string | null>(null);
-  private readonly fileMessageState = signal<string | null>(null);
-  private readonly fileErrorState = signal<string | null>(null);
+  private readonly messageState = signal<SaveFeedback | null>(null);
+  private readonly errorState = signal<SaveFeedback | null>(null);
+  private readonly fileMessageState = signal<SaveFeedback | null>(null);
+  private readonly fileErrorState = signal<SaveFeedback | null>(null);
   private readonly importBusyState = signal(false);
   private readonly importPreviewState = signal<ImportPreview | null>(null);
   private importOperation: ImportOperation | null = null;
@@ -74,7 +76,7 @@ export class GameSaveService {
       this.errorState.set(null);
       this.fileMessageState.set(null);
       this.fileErrorState.set(null);
-      this.showMessage('Новая игра начата.');
+      this.showMessage({ code: 'gameSave.messages.newGameStarted' });
     } catch (error) {
       this.showError(error);
     }
@@ -97,7 +99,7 @@ export class GameSaveService {
       if (!saved) {
         this.preserveUnreadSave = false;
         this.errorState.set(null);
-        this.showMessage('Сохранение не найдено.');
+        this.showMessage({ code: 'gameSave.messages.saveNotFound' });
         return;
       }
       this.game.restoreSave(saved);
@@ -105,16 +107,10 @@ export class GameSaveService {
       this.preserveUnreadSave = false;
       this.lastSavedAtState.set(saved.savedAt);
       this.errorState.set(null);
-      this.showMessage('Игра загружена.');
+      this.showMessage({ code: 'gameSave.messages.gameLoaded' });
     } catch (error) {
       this.preserveUnreadSave = true;
-      const reason = error instanceof Error ? error.message : 'Не удалось загрузить сохранение.';
-      this.showError(
-        new Error(
-          `${reason} Автосохранение приостановлено до успешного чтения или ручного сохранения.`,
-          { cause: error },
-        ),
-      );
+      this.showError(error, 'gameSave.errors.loadAndAutosavePaused');
     }
   }
 
@@ -124,7 +120,7 @@ export class GameSaveService {
     try {
       this.assertSessionReady();
       this.files.exportSave(this.game.createSave(new Date()));
-      this.fileMessageState.set('Файл сохранения подготовлен для скачивания.');
+      this.fileMessageState.set({ code: 'gameSave.messages.exportPrepared' });
     } catch (error) {
       this.showFileError(error);
     }
@@ -151,7 +147,7 @@ export class GameSaveService {
   async readImport(file: File): Promise<void> {
     const operation = this.importOperation;
     if (operation === null) {
-      this.showFileError(new Error('Сначала начните импорт файла.'));
+      this.showFileError(new GameSavePresentationError('gameSave.errors.importNotStarted'));
       return;
     }
     try {
@@ -173,7 +169,7 @@ export class GameSaveService {
     if (this.importOperation === null) return;
     this.finishImport(this.importOperation);
     this.fileErrorState.set(null);
-    this.fileMessageState.set('Импорт отменён.');
+    this.fileMessageState.set({ code: 'gameSave.messages.importCancelled' });
   }
 
   failImport(error: unknown): void {
@@ -184,23 +180,20 @@ export class GameSaveService {
   confirmImport(): void {
     const operation = this.importOperation;
     if (!operation?.saved) {
-      this.showFileError(new Error('Сначала выберите корректный файл и подтвердите замену.'));
+      this.showFileError(new GameSavePresentationError('gameSave.errors.importConfirmRequired'));
       return;
     }
     try {
       this.game.restoreSave(operation.saved);
       this.baselineState = null;
       this.preserveUnreadSave = false;
-      this.fileMessageState.set('Импорт выполнен. Сессия восстановлена.');
+      this.fileMessageState.set({ code: 'gameSave.messages.importCompleted' });
       this.fileErrorState.set(null);
       try {
         this.write(this.game.createSave(new Date()), false);
-        this.showMessage('Импортированная сессия сохранена локально.');
+        this.showMessage({ code: 'gameSave.messages.importSavedLocally' });
       } catch (error) {
-        const reason = error instanceof Error ? error.message : 'Хранилище недоступно.';
-        this.showError(
-          new Error(`Локальная запись после импорта не удалась. ${reason}`, { cause: error }),
-        );
+        this.showError(error, 'gameSave.errors.importLocalWriteFailed');
       }
     } catch (error) {
       this.showFileError(error);
@@ -220,7 +213,7 @@ export class GameSaveService {
   private showFileError(error: unknown): void {
     this.fileMessageState.set(null);
     this.fileErrorState.set(
-      error instanceof Error ? error.message : 'Не удалось обработать файл сохранения.',
+      this.feedbackFromError(error, 'gameSave.errors.fileOperationFailed'),
     );
   }
 
@@ -241,10 +234,15 @@ export class GameSaveService {
     this.baselineState = state;
     this.lastSavedAtState.set(saved.savedAt);
     this.errorState.set(null);
-    this.showMessage(automatic ? 'Игра сохранена автоматически.' : 'Игра сохранена.', automatic);
+    this.showMessage(
+      automatic
+        ? { code: 'gameSave.messages.gameSavedAutomatically' }
+        : { code: 'gameSave.messages.gameSaved' },
+      automatic,
+    );
   }
 
-  private showMessage(message: string | null, automatic = false): void {
+  private showMessage(message: SaveFeedback | null, automatic = false): void {
     if (this.messageTimer !== null) clearTimeout(this.messageTimer);
     this.messageTimer = null;
     this.messageState.set(message);
@@ -263,15 +261,39 @@ export class GameSaveService {
 
   private assertSessionReady(): void {
     if (!this.sessionStarted || this.game.systemPaused())
-      throw new Error(
-        'Сохранение и загрузка недоступны до окончания запуска или служебной остановки.',
-      );
+      throw new GameSavePresentationError('gameSave.errors.sessionNotReady');
   }
 
-  private showError(error: unknown): void {
+  private showError(error: unknown, fallbackCode = 'gameSave.errors.saveOperationFailed'): void {
     this.showMessage(null);
-    this.errorState.set(
-      error instanceof Error ? error.message : 'Не удалось выполнить операцию с сохранением.',
-    );
+    const next = fallbackCode === 'gameSave.errors.loadAndAutosavePaused'
+      ? this.loadFeedbackFromError(error)
+      : fallbackCode === 'gameSave.errors.saveOperationFailed'
+        ? this.feedbackFromError(error, fallbackCode)
+        : { code: fallbackCode };
+    const current = this.errorState();
+    if (current?.code === next.code &&
+      JSON.stringify(current.params ?? {}) === JSON.stringify(next.params ?? {}) &&
+      current.causeCode === next.causeCode &&
+      JSON.stringify(current.causeParams ?? {}) === JSON.stringify(next.causeParams ?? {})) return;
+    this.errorState.set(next);
+  }
+
+  private loadFeedbackFromError(error: unknown): SaveFeedback {
+    if (error instanceof GameSavePresentationError) {
+      return {
+        code: 'gameSave.errors.loadAndAutosavePaused',
+        causeCode: error.code,
+        causeParams: error.params,
+      };
+    }
+    return { code: 'gameSave.errors.loadAndAutosavePaused' };
+  }
+
+  private feedbackFromError(error: unknown, fallbackCode: string): SaveFeedback {
+    if (error instanceof GameSavePresentationError) {
+      return { code: error.code, params: error.params };
+    }
+    return { code: fallbackCode };
   }
 }

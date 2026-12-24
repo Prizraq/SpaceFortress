@@ -79,6 +79,28 @@
       "prepareGameFailed": "Could not prepare the game."
     }
   },
+  "researchSummary": {
+    "title": "Colony research",
+    "laboratory": "Laboratory #{{id}}",
+    "progress": "{{progress}}%",
+    "eta": "Time remaining:",
+    "gamePaused": "the game is paused",
+    "researchPaused": "research is suspended",
+    "noContribution": "{{status}} — no contribution",
+    "contribution": "Contribution: {{rate}}% of one laboratory's speed",
+    "free": "Free",
+    "removeAria": "Remove laboratory #{{id}} from research \"{{project}}\"",
+    "empty": "No laboratories. Build a research laboratory in one of the colonies.",
+    "start": "Start research",
+    "dialog": {
+      "title": "Remove laboratory #{{id}} from research?",
+      "project": "\"{{project}}\": overall progress will be preserved; other laboratories will continue working.",
+      "refund": "Refund to the colony at this time",
+      "noProject": "The laboratory is no longer part of the project.",
+      "back": "Back",
+      "stop": "Stop"
+    }
+  },
   "game": {
     "planets": {
       "ares-2": {

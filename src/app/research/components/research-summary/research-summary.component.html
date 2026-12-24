@@ -1,4 +1,4 @@
-<h2>Исследования колоний</h2>
+<h2>{{ localization.translate('researchSummary.title') }}</h2>
 @for (group of groups(); track group.planet.id) {
   <article>
     <h3>{{ presentation.planetName(group.planet) }}</h3>
@@ -6,22 +6,35 @@
       @for (lab of group.labs; track lab.id) {
         <li>
           <div>
-            <strong>Лаборатория #{{ lab.id }}</strong>
+            <strong>{{ localization.translate('researchSummary.laboratory', { id: lab.id }) }}</strong>
             @if (lab.project; as project) {
-              <div>{{ project.name }} · {{ project.progress }}%</div>
-              <div>До завершения: {{ paused() ? 'игра на паузе' : project.eta === null ? 'исследование приостановлено' : time(project.eta) }}</div>
+              <div>{{ presentation.researchName(technology(project.technologyId)) }} ·
+                {{ localization.translate('researchSummary.progress', { progress: project.progress }) }}</div>
+              <div>{{ localization.translate('researchSummary.eta') }}
+                {{ paused()
+                  ? localization.translate('researchSummary.gamePaused')
+                  : project.eta === null
+                    ? localization.translate('researchSummary.researchPaused')
+                    : time(project.eta) }}</div>
               @if (lab.status) {
-                <div>{{ lab.status }} — нет вклада</div>
+                <div>{{ localization.translate('researchSummary.noContribution', {
+                  status: presentation.buildingStatus(lab.status)
+                }) }}</div>
               } @else if (!paused()) {
-                <div>Вклад: {{ numbers.format(project.rate * 100) }}% от скорости одной лаборатории</div>
+                <div>{{ localization.translate('researchSummary.contribution', {
+                  rate: numbers.format(project.rate * 100)
+                }) }}</div>
               }
             } @else {
-              <div>{{ lab.status ?? 'Свободна' }}</div>
+              <div>{{ lab.status ? presentation.buildingStatus(lab.status) : localization.translate('researchSummary.free') }}</div>
             }
           </div>
           @if (lab.project; as project) {
             <button type="button" class="ui-button ui-button--danger danger" [disabled]="paused()"
-              [attr.aria-label]="'Снять лабораторию #' + lab.id + ' с исследования «' + project.name + '»'"
+              [attr.aria-label]="localization.translate('researchSummary.removeAria', {
+                id: lab.id,
+                project: presentation.researchName(technology(project.technologyId))
+              })"
               (click)="ask(lab.id)">×</button>
           }
         </li>
@@ -29,20 +42,32 @@
     </ul>
   </article>
 } @empty {
-  <p>Нет лабораторий. Постройте исследовательскую лабораторию в одной из колоний.</p>
+  <p>{{ localization.translate('researchSummary.empty') }}</p>
 }
-<button type="button" class="ui-button" [disabled]="!hasCompletedLaboratory()" (click)="openResearch.emit()">Начать исследование</button>
+<button type="button" class="ui-button" [disabled]="!hasCompletedLaboratory()" (click)="openResearch.emit()">
+  {{ localization.translate('researchSummary.start') }}
+</button>
 
 <dialog #confirmation class="ui-dialog ui-dialog--tiny" aria-labelledby="research-stop-title"
   [attr.data-pause-blocker]="pending() === null ? null : ''" (close)="pending.set(null)">
-  <h3 id="research-stop-title">Снять лабораторию #{{ pending() }} с исследования?</h3>
+  <h3 id="research-stop-title">{{ localization.translate('researchSummary.dialog.title', { id: pending() }) }}</h3>
   @if (selected(); as project) {
-    <p>«{{ project.name }}»: общий прогресс сохранится, другие лаборатории продолжат работу.</p>
-    <p>Возврат в колонию на данный момент: {{ refunds() }}.</p>
+    <p>{{ localization.translate('researchSummary.dialog.project', {
+      project: presentation.researchName(technology(project.technologyId))
+    }) }}</p>
+    <p>{{ localization.translate('researchSummary.dialog.refund') }}:
+      @for (item of refundItems(); track item.key) {
+        @if (!$first) { · }
+        {{ presentation.resourceName(item.resource) }}: {{ numbers.format(item.amount) }}
+      }</p>
   } @else {
-    <p>Лаборатория больше не участвует в проекте.</p>
+    <p>{{ localization.translate('researchSummary.dialog.noProject') }}</p>
   }
-  @if (error()) { <p role="alert">{{ errorText() }}</p> }
-  <button type="button" class="ui-button" autofocus (click)="close()">Назад</button>
-  <button type="button" class="ui-button ui-button--danger danger" [disabled]="!selected() || paused()" (click)="cancelAssignment()">Остановить</button>
+  @if (error(); as problem) { <p role="alert">{{ presentation.researchProblem(problem) }}</p> }
+  <button type="button" class="ui-button" autofocus (click)="close()">
+    {{ localization.translate('researchSummary.dialog.back') }}
+  </button>
+  <button type="button" class="ui-button ui-button--danger danger" [disabled]="!selected() || paused()" (click)="cancelAssignment()">
+    {{ localization.translate('researchSummary.dialog.stop') }}
+  </button>
 </dialog>

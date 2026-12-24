@@ -79,6 +79,28 @@
       "prepareGameFailed": "ゲームを準備できませんでした。"
     }
   },
+  "researchSummary": {
+    "title": "コロニーの研究",
+    "laboratory": "研究所 #{{id}}",
+    "progress": "{{progress}}%",
+    "eta": "完了まで:",
+    "gamePaused": "ゲームは一時停止中",
+    "researchPaused": "研究は停止中",
+    "noContribution": "{{status}} — 貢献なし",
+    "contribution": "貢献度: 研究所1基の速度に対して{{rate}}%",
+    "free": "空き",
+    "removeAria": "研究所 #{{id}}を研究「{{project}}」から解除",
+    "empty": "研究所がありません。いずれかのコロニーに研究所を建設してください。",
+    "start": "研究を開始",
+    "dialog": {
+      "title": "研究所 #{{id}}を研究から解除しますか？",
+      "project": "「{{project}}」: 全体の進行状況は保存され、他の研究所は作業を続けます。",
+      "refund": "現在コロニーに返還される資源",
+      "noProject": "この研究所はもうプロジェクトに参加していません。",
+      "back": "戻る",
+      "stop": "停止"
+    }
+  },
   "game": {
     "planets": {
       "ares-2": {

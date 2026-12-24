@@ -2,13 +2,13 @@ import { AfterViewInit, Component, ElementRef, OnInit, computed, inject, input, 
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
 import { formatDuration } from '../../../shared/helpers/format-duration';
-import { BUILDING_STATUS_LABELS } from '../../../planet/models/class/building-label-constants';
 import { SpaceshipType } from '../../models/enum/spaceship-type';
 import { ShipyardConstants } from '../../models/class/shipyard-constants';
 import { availableSpaceshipTypes, productionRate, startProblem } from '../../domain/shipyard-rules';
 import type { ShipyardFacility } from '../../domain/shipyard-rules';
 import { technology } from '../../../research/domain/research-catalogue';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import { LocalizationService } from '../../../localization/services/localization.service';
 import { ProducedResource } from '../../../planet/models/enum/produced-resource';
 
 @Component({
@@ -19,6 +19,7 @@ import { ProducedResource } from '../../../planet/models/enum/produced-resource'
 export class ShipyardDialogComponent implements AfterViewInit, OnInit {
   private readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
+  readonly localization = inject(LocalizationService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly panels = viewChild.required<ElementRef<HTMLDivElement>>('panels');
   readonly preferredColony = input<string>();
@@ -61,10 +62,10 @@ export class ShipyardDialogComponent implements AfterViewInit, OnInit {
   });
   readonly problem = computed(() => {
     const type = this.selectedType();
-    if (!type) return 'Нет изученных схем кораблей.';
+    if (!type) return this.localization.translate('shipyardDialog.noResearch');
     const colony = this.colony();
     const facilities = colony?.facilities ?? [];
-    return startProblem(
+    const problem = startProblem(
       type,
       this.availableFacility(),
       facilities.length > 0 && facilities.every((item) => this.busyYards().has(item.id)),
@@ -74,13 +75,14 @@ export class ShipyardDialogComponent implements AfterViewInit, OnInit {
       this.game.research().completed,
       ShipyardConstants.RESEARCH_BY_SPACESHIP[type],
     );
+    return problem ? this.presentation.shipyardProblem(problem) : null;
   });
   readonly resources = computed(() => {
     const cost = this.selected()?.cost;
     if (!cost) return [];
     const stocks = this.availableFacility()?.colony.stocks;
     return [
-      { key: 'credits', label: 'Кредиты', required: cost.credits, available: this.game.wholeCredits() },
+      { key: 'credits', label: this.localization.translate('game.resources.credits.name'), required: cost.credits, available: this.game.wholeCredits() },
       { key: 'minerals', label: this.presentation.resourceName(ProducedResource.Minerals), required: cost.minerals, available: stocks?.minerals },
       { key: 'water', label: this.presentation.resourceName(ProducedResource.Water), required: cost.water, available: stocks?.water },
       { key: 'gas', label: this.presentation.resourceName(ProducedResource.Gas), required: cost.gas, available: stocks?.gas },
@@ -92,7 +94,6 @@ export class ShipyardDialogComponent implements AfterViewInit, OnInit {
     const buildTime = this.selected()?.buildTime;
     return rate && buildTime ? Math.ceil(buildTime / rate) : null;
   });
-  readonly statusLabels = BUILDING_STATUS_LABELS;
 
   ngAfterViewInit(): void {
     this.dialog().nativeElement.showModal();

@@ -5,6 +5,7 @@ import { FINANCIAL_NUMBERS } from '../../models/class/game-session-constants';
 import * as ColonyFinance from '../../../planet/domain/colony-finances';
 import * as ColonyTaxes from '../../../planet/domain/colony-taxes';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import { LocalizationService } from '../../../localization/services/localization.service';
 
 @Component({
   selector: 'app-financial-summary',
@@ -15,6 +16,7 @@ import { GamePresentationService } from '../../../localization/services/game-pre
 export class FinancialSummaryComponent {
   readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
+  readonly localization = inject(LocalizationService);
   readonly creditText = computed(() =>
     formatCredits(this.game.wholeCredits(), this.game.creditRemainder()),
   );
@@ -37,6 +39,13 @@ export class FinancialSummaryComponent {
 
   taxPerResident(colonyId: string): string {
     return this.numbers.format(ColonyTaxes.taxDetails(this.game.colonies()[colonyId].taxRate).centsPerMinute / 100);
+  }
+
+  colonyName(planetId: string, fallback: string): string {
+    const colony = this.game.colonies()[planetId];
+    if (colony) return this.presentation.planetName(colony.planet);
+    const planet = this.game.planets().find((item) => item.id === planetId);
+    return planet ? this.presentation.planetName(planet) : fallback;
   }
 
   depletionTime(seconds: number): string {

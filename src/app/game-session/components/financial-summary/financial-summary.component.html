@@ -1,67 +1,81 @@
 @let current = currentPlanetId();
-<section aria-label="Финансы колоний">
+<section
+  [attr.aria-label]="localization.translate('game.financialSummary.label')"
+>
   <div class="totals" data-financial-summary>
     <span
-      >Кредиты · общий счёт: <strong data-financial-credits>{{ creditText() }}</strong></span
+      >{{ localization.translate("game.financialSummary.credits") }}
+      <strong data-financial-credits>{{ creditText() }}</strong></span
     >
     <span
-      >Налоговый доход:
-      <strong data-financial-income>{{ numbers.format(game.finances().income) }}</strong> / игровую
-      мин</span
+      >{{ localization.translate("game.financialSummary.income") }}
+      <strong data-financial-income>{{
+        numbers.format(game.finances().income)
+      }}</strong>
+      {{ localization.translate("game.financialSummary.perGameMinute") }}</span
     >
     <span
-      >Содержание:
-      <strong data-financial-maintenance>{{ numbers.format(game.finances().maintenance) }}</strong>
-      / игровую мин</span
+      >{{ localization.translate("game.financialSummary.maintenance") }}
+      <strong data-financial-maintenance>{{
+        numbers.format(game.finances().maintenance)
+      }}</strong>
+      {{ localization.translate("game.financialSummary.perGameMinute") }}</span
     >
     <span [class.deficit]="game.finances().balance < 0">
-      Регулярный баланс:
+      {{ localization.translate("game.financialSummary.regularBalance") }}
       <strong data-financial-balance
-        >{{ game.finances().balance > 0 ? '+' : ''
+        >{{ game.finances().balance > 0 ? "+" : ""
         }}{{ numbers.format(game.finances().balance) }}</strong
       >
-      / игровую мин
+      {{ localization.translate("game.financialSummary.perGameMinute") }}
     </span>
   </div>
-  <p>
-    Прогноз по текущему населению и включённым готовым зданиям, не доход за прошедшую минуту.
-    Разовая цена строительства в регулярный баланс не входит.
-  </p>
+  <p>{{ localization.translate("game.financialSummary.forecastNote") }}</p>
   @if (depletionSeconds(); as seconds) {
     <p class="deficit" data-financial-deficit>
-      Отрицательный регулярный баланс. До исчерпания кредитов приблизительно
-      {{ depletionTime(seconds) }} игрового времени.
+      {{
+        localization.translate("game.financialSummary.deficitForecast", {
+          time: depletionTime(seconds),
+        })
+      }}
     </p>
   } @else if (depletionSeconds() === 0) {
     <p class="deficit" data-financial-deficit>
-      Отрицательный регулярный баланс. Кредиты исчерпаны.
+      {{ localization.translate("game.financialSummary.deficitExhausted") }}
     </p>
   }
   @if (depletionSeconds() !== null) {
     <p data-depletion-assumptions>
-      При неизменных населении и наборе оплачиваемых зданий; будущие действия не учтены. На паузе
-      срок не сокращается. Финансовые отключения изменят прогноз.
+      {{ localization.translate("game.financialSummary.depletionAssumptions") }}
     </p>
   }
   @if (financiallyDisabled().length) {
     <details class="deficit" data-financial-shutdowns>
       <summary>
-        Недостаточно кредитов: отключено зданий — {{ financiallyDisabled().length }}
+        {{
+          localization.translate("game.financialSummary.shutdownCount", {
+            count: financiallyDisabled().length,
+          })
+        }}
       </summary>
-      <p>
-        Содержание шахт списывается по игровым шагам. Новые шахты отключаются первыми; включение —
-        вручную, даже после пополнения бюджета.
-      </p>
+      <p>{{ localization.translate("game.financialSummary.shutdownNote") }}</p>
       @for (building of financiallyDisabled(); track building.id) {
         <p>
-          {{ building.colonyName }} · {{ building.name }} #{{ building.id }}: отключено из-за
-          недостатка кредитов.
+          {{
+            localization.translate("game.financialSummary.shutdownItem", {
+              colony: building.colonyName,
+              building: building.name,
+              id: building.id,
+            })
+          }}
         </p>
       }
     </details>
   }
   <details [open]="current !== undefined">
-    <summary>Вклад колоний</summary>
+    <summary>
+      {{ localization.translate("game.financialSummary.colonyContributions") }}
+    </summary>
     @for (colony of game.colonyFinances(); track colony.planetId) {
       <p
         [attr.data-colony-finances]="colony.planetId"
@@ -69,12 +83,21 @@
         [class.deficit]="colony.balance < 0"
       >
         @if (colony.planetId === current) {
-          <strong>Текущая колония</strong> ·
+          <strong>{{
+            localization.translate("game.financialSummary.currentColony")
+          }}</strong>
+          ·
         }
-        {{ game.colonies()[colony.planetId] ? presentation.planetName(game.colonies()[colony.planetId].planet) : colony.name }}: доход {{ numbers.format(colony.income) }}, расходы
-        {{ numbers.format(colony.maintenance) }}, вклад {{ colony.balance > 0 ? '+' : ''
-        }}{{ numbers.format(colony.balance) }} / игровую мин; налог
-        {{ taxPerResident(colony.planetId) }} / жителя / игровую мин
+        {{
+          localization.translate("game.financialSummary.colonyLine", {
+            colony: colonyName(colony.planetId, colony.name),
+            income: numbers.format(colony.income),
+            maintenance: numbers.format(colony.maintenance),
+            balance:
+              (colony.balance > 0 ? "+" : "") + numbers.format(colony.balance),
+            tax: taxPerResident(colony.planetId),
+          })
+        }}
       </p>
     }
   </details>

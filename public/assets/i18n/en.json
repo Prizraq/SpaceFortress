@@ -227,6 +227,9 @@
       },
       "food": {
         "name": "Food"
+      },
+      "credits": {
+        "name": "Credits"
       }
     },
     "status": {
@@ -500,6 +503,24 @@
         "disabled": "building disabled manually: {{building}}",
         "financially-disabled": "building disabled for financial reasons: {{building}}"
       }
+    },
+    "financialSummary": {
+      "label": "Colony finances",
+      "credits": "Credits · total balance:",
+      "income": "Tax income:",
+      "maintenance": "Maintenance:",
+      "regularBalance": "Regular balance:",
+      "perGameMinute": "/ game min",
+      "forecastNote": "Forecast based on the current population and enabled completed buildings, not income from the previous minute. One-time construction costs are excluded from the regular balance.",
+      "deficitForecast": "The regular balance is negative. Credits will run out in approximately {{time}} of game time.",
+      "deficitExhausted": "The regular balance is negative. Credits are depleted.",
+      "depletionAssumptions": "Assumes population and paid buildings stay unchanged; future actions are not included. Time does not decrease while paused. Financial shutdowns will change the forecast.",
+      "shutdownCount": "Insufficient credits: {{count}} buildings disabled",
+      "shutdownNote": "Mine maintenance is charged in game ticks. New mines are disabled first; they must be enabled manually, even after credits are added.",
+      "shutdownItem": "{{colony}} · {{building}} #{{id}}: disabled due to insufficient credits.",
+      "colonyContributions": "Colony contributions",
+      "currentColony": "Current colony",
+      "colonyLine": "{{colony}}: income {{income}}, expenses {{maintenance}}, contribution {{balance}} / game min; tax {{tax}} / resident / game min"
     }
   },
   "planetPanel": {
@@ -591,5 +612,38 @@
       "tradeError": "Could not load the transport dialog. Reload the page.",
       "close": "Close"
     }
+  },
+  "shipyardDialog": {
+    "eyebrow": "HELIOS / INDUSTRIAL COMPLEX",
+    "title": "Ship Assembly",
+    "close": "Close",
+    "designerLabel": "Ship designer",
+    "configuration": "CONFIGURATION",
+    "researchToUnlock": "Research a ship type to unlock its design.",
+    "note": "The ship will remain in the colony’s orbit. Launches and transport will become available in later stages.",
+    "imageWidth": "Ship image width",
+    "detailsLabel": "Catalogue and production order",
+    "catalogue": "SHIP CATALOGUE",
+    "catalogueEmpty": "Research a ship type in the Research section first.",
+    "specification": "TECHNICAL SPECIFICATION",
+    "materials": "Materials and credits",
+    "resource": "Resource",
+    "required": "Required",
+    "available": "Available",
+    "unavailable": "—",
+    "baseBuildTime": "Base assembly time",
+    "launchGas": "Mission launch gas",
+    "estimatedTime": "Estimated time",
+    "yardInactive": "shipyard inactive",
+    "currentYard": "Current shipyard",
+    "staffingPercent": "{{percent}}% staffed",
+    "notSelected": "Not selected",
+    "neighborBonus": "Adjacent shipyard bonus",
+    "productionColony": "Production colony",
+    "yardCount": "shipyards: {{count}}",
+    "noColonies": "No colonies have a completed shipyard. Build one on a planet’s surface first.",
+    "noBlueprints": "No ship blueprints are available. Research the required technology.",
+    "noResearch": "No ship blueprints have been researched.",
+    "build": "Build"
   }
 }

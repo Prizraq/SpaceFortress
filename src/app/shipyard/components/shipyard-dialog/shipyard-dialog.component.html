@@ -1,85 +1,85 @@
 <dialog #dialog class="ui-dialog ui-dialog--large" aria-labelledby="shipyard-title" data-pause-blocker (close)="closed.emit()">
   <header class="ui-dialog__header">
-    <div><small>ГЕЛИОС / ПРОМЫШЛЕННЫЙ КОНТУР</small><h2 id="shipyard-title">Сборка кораблей</h2></div>
-    <button type="button" class="ui-button" aria-label="Закрыть верфь" (click)="close()">Закрыть</button>
+    <div><small>{{ localization.translate('shipyardDialog.eyebrow') }}</small><h2 id="shipyard-title">{{ localization.translate('shipyardDialog.title') }}</h2></div>
+    <button type="button" class="ui-button" [attr.aria-label]="localization.translate('shipyardDialog.close')" (click)="close()">{{ localization.translate('shipyardDialog.close') }}</button>
   </header>
   <div #panels class="panels ui-dialog__content" [style.--split]="split() + '%'">
-    <section class="display" aria-label="Конструктор кораблей">
+    <section class="display" [attr.aria-label]="localization.translate('shipyardDialog.designerLabel')">
       @if (selected(); as ship) {
         <div class="artwork">
           <img [src]="ship.image" [alt]="presentation.spaceshipName(ship)" width="640" height="480" />
           <span class="scanline" aria-hidden="true"></span>
         </div>
-        <small>КОНФИГУРАЦИЯ / {{ selectedType() }}</small>
+        <small>{{ localization.translate('shipyardDialog.configuration') }} / {{ selectedType() }}</small>
         <h3>{{ presentation.spaceshipName(ship) }}</h3>
       } @else {
-        <p>Исследуйте тип корабля, чтобы открыть его проектирование.</p>
+        <p>{{ localization.translate('shipyardDialog.researchToUnlock') }}</p>
       }
-      <p class="note">Корабль останется на орбите колонии. Запуск и перевозки будут доступны в следующих этапах.</p>
+      <p class="note">{{ localization.translate('shipyardDialog.note') }}</p>
     </section>
     <div #handle class="splitter" role="separator" aria-orientation="vertical" tabindex="0"
-      aria-label="Ширина изображения корабля" [attr.aria-valuenow]="split()" aria-valuemin="35" aria-valuemax="68"
+      [attr.aria-label]="localization.translate('shipyardDialog.imageWidth')" [attr.aria-valuenow]="split()" aria-valuemin="35" aria-valuemax="68"
       (pointerdown)="resize($event, handle)" (pointermove)="resize($event, handle)"
       (keydown)="resizeKey($event)"></div>
-    <section class="details" aria-label="Каталог и заказ производства">
+    <section class="details" [attr.aria-label]="localization.translate('shipyardDialog.detailsLabel')">
       <div class="catalogue">
-        <small>КАТАЛОГ КОРАБЛЕЙ</small>
+        <small>{{ localization.translate('shipyardDialog.catalogue') }}</small>
         @for (type of shipTypes(); track type) {
           <button type="button" class="ui-button ship-option" [class.selected]="selectedType() === type"
             [attr.aria-pressed]="selectedType() === type" (click)="selectType(type)">
             {{ presentation.spaceshipName(definitions[type]) }}
           </button>
         } @empty {
-          <p>Сначала исследуйте тип корабля в разделе «Исследование».</p>
+          <p>{{ localization.translate('shipyardDialog.catalogueEmpty') }}</p>
         }
       </div>
       <div class="specification">
         @if (selected(); as ship) {
-          <small>ТЕХНИЧЕСКОЕ ДОСЬЕ / {{ selectedType() }}</small>
+          <small>{{ localization.translate('shipyardDialog.specification') }} / {{ selectedType() }}</small>
           <h3>{{ presentation.spaceshipName(ship) }}</h3>
           <p>{{ presentation.spaceshipDescription(ship) }}</p>
-          <h4>Материалы и средства</h4>
+          <h4>{{ localization.translate('shipyardDialog.materials') }}</h4>
           <table>
-            <thead><tr><th scope="col">Ресурс</th><th scope="col">Нужно</th><th scope="col">Доступно</th></tr></thead>
+            <thead><tr><th scope="col">{{ localization.translate('shipyardDialog.resource') }}</th><th scope="col">{{ localization.translate('shipyardDialog.required') }}</th><th scope="col">{{ localization.translate('shipyardDialog.available') }}</th></tr></thead>
             <tbody>
               @for (item of resources(); track item.key) {
                 <tr><th scope="row">{{ item.label }}</th><td>{{ numbers.format(item.required) }}</td>
                   <td [class.enough]="item.enough" [class.short]="!item.enough">
-                    {{ item.available === undefined ? '—' : numbers.format(item.available) }}
+                    {{ item.available === undefined ? localization.translate('shipyardDialog.unavailable') : numbers.format(item.available) }}
                   </td>
                 </tr>
               }
             </tbody>
           </table>
           <dl>
-            <div><dt>Базовое время сборки</dt><dd>{{ duration(ship.buildTime) }}</dd></div>
-            <div><dt>Газ на запуск миссии</dt><dd>{{ ship.launchCostGas }}</dd></div>
-            <div><dt>Расчётное время</dt><dd>{{ estimate() === null ? 'верфь не работает' : duration(estimate()!) }}</dd></div>
-            <div><dt>Текущая верфь</dt><dd>
+            <div><dt>{{ localization.translate('shipyardDialog.baseBuildTime') }}</dt><dd>{{ duration(ship.buildTime) }}</dd></div>
+            <div><dt>{{ localization.translate('shipyardDialog.launchGas') }}</dt><dd>{{ ship.launchCostGas }}</dd></div>
+            <div><dt>{{ localization.translate('shipyardDialog.estimatedTime') }}</dt><dd>{{ estimate() === null ? localization.translate('shipyardDialog.yardInactive') : duration(estimate()!) }}</dd></div>
+            <div><dt>{{ localization.translate('shipyardDialog.currentYard') }}</dt><dd>
               @if (availableFacility(); as facility) {
-                #{{ facility.id }} · {{ facility.status ? statusLabels[facility.status] : numbers.format(facility.efficiency * 100) + '% штат' }}
-              } @else { Не выбрана }
+                #{{ facility.id }} · {{ facility.status ? presentation.buildingStatus(facility.status) : localization.translate('shipyardDialog.staffingPercent', { percent: numbers.format(facility.efficiency * 100) }) }}
+              } @else { {{ localization.translate('shipyardDialog.notSelected') }} }
             </dd></div>
-            <div><dt>Бонус соседних верфей</dt><dd>до {{ maxNeighbors * neighborBonus }}</dd></div>
+            <div><dt>{{ localization.translate('shipyardDialog.neighborBonus') }}</dt><dd>{{ maxNeighbors * neighborBonus }}%</dd></div>
           </dl>
           @if (colony()) {
-            <label class="ui-label" for="shipyard-colony">Колония производства</label>
+            <label class="ui-label" for="shipyard-colony">{{ localization.translate('shipyardDialog.productionColony') }}</label>
             <select #colonySelect class="ui-select" id="shipyard-colony" [value]="colonyId() ?? ''" (change)="selectColony(colonySelect.value)">
               @for (item of colonies(); track item.id) {
-                <option [value]="item.id">{{ item.name }} · верфей: {{ item.facilities.length }}</option>
+                <option [value]="item.id">{{ item.name }} · {{ localization.translate('shipyardDialog.yardCount', { count: item.facilities.length }) }}</option>
               }
             </select>
           } @else {
-            <p>Нет колоний с завершённой верфью. Сначала постройте её на поверхности планеты.</p>
+            <p>{{ localization.translate('shipyardDialog.noColonies') }}</p>
           }
         } @else {
-          <p>Нет доступных схем кораблей. Изучите соответствующую технологию.</p>
+          <p>{{ localization.translate('shipyardDialog.noBlueprints') }}</p>
         }
       </div>
       <footer class="ui-dialog__footer">
         @if (problem()) { <p>{{ problem() }}</p> }
         @if (error(); as problem) { <p role="alert">{{ presentation.shipyardProblem(problem) }}</p> }
-        <button type="button" class="ui-button ui-button--primary primary" [disabled]="!!problem()" (click)="start()">Построить</button>
+        <button type="button" class="ui-button ui-button--primary primary" [disabled]="!!problem()" (click)="start()">{{ localization.translate('shipyardDialog.build') }}</button>
       </footer>
     </section>
   </div>

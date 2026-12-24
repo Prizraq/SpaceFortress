@@ -227,6 +227,9 @@
       },
       "food": {
         "name": "食料"
+      },
+      "credits": {
+        "name": "クレジット"
       }
     },
     "status": {
@@ -500,6 +503,24 @@
         "disabled": "施設を手動で停止：{{building}}",
         "financially-disabled": "財政上の理由で施設を停止：{{building}}"
       }
+    },
+    "financialSummary": {
+      "label": "コロニーの財務",
+      "credits": "クレジット · 総残高:",
+      "income": "税収:",
+      "maintenance": "維持費:",
+      "regularBalance": "定期収支:",
+      "perGameMinute": "/ ゲーム分",
+      "forecastNote": "現在の人口と稼働中の完成済み建物に基づく予測で、直前の1分間の収入ではありません。建設時の一時費用は定期収支に含まれません。",
+      "deficitForecast": "定期収支が赤字です。クレジットはゲーム時間で約{{time}}後に尽きます。",
+      "deficitExhausted": "定期収支が赤字です。クレジットは尽きました。",
+      "depletionAssumptions": "人口と有料建物が変わらず、今後の操作がない場合の予測です。一時停止中は時間が減りません。財政停止により予測は変化します。",
+      "shutdownCount": "クレジット不足: {{count}}棟を停止中",
+      "shutdownNote": "鉱山の維持費はゲームのティックごとに差し引かれます。新しい鉱山から停止し、クレジット補充後も手動で再開する必要があります。",
+      "shutdownItem": "{{colony}} · {{building}} #{{id}}: クレジット不足により停止中。",
+      "colonyContributions": "コロニー別収支",
+      "currentColony": "現在のコロニー",
+      "colonyLine": "{{colony}}: 収入 {{income}}、支出 {{maintenance}}、収支 {{balance}} / ゲーム分; 税 {{tax}} / 住民 / ゲーム分"
     }
   },
   "planetPanel": {
@@ -591,5 +612,38 @@
       "tradeError": "輸送ダイアログを読み込めませんでした。ページを再読み込みしてください。",
       "close": "閉じる"
     }
+  },
+  "shipyardDialog": {
+    "eyebrow": "ヘリオス / 産業区画",
+    "title": "宇宙船の建造",
+    "close": "閉じる",
+    "designerLabel": "宇宙船設計画面",
+    "configuration": "構成",
+    "researchToUnlock": "宇宙船の種類を研究すると設計できるようになります。",
+    "note": "宇宙船はコロニーの軌道上に留まります。発進と輸送は後の段階で利用できます。",
+    "imageWidth": "宇宙船画像の幅",
+    "detailsLabel": "カタログと生産注文",
+    "catalogue": "宇宙船カタログ",
+    "catalogueEmpty": "先に研究セクションで宇宙船の種類を研究してください。",
+    "specification": "技術仕様",
+    "materials": "資材とクレジット",
+    "resource": "資源",
+    "required": "必要量",
+    "available": "利用可能",
+    "unavailable": "—",
+    "baseBuildTime": "基本建造時間",
+    "launchGas": "ミッション発進時のガス",
+    "estimatedTime": "予測時間",
+    "yardInactive": "造船所は稼働していません",
+    "currentYard": "現在の造船所",
+    "staffingPercent": "稼働率 {{percent}}%",
+    "notSelected": "未選択",
+    "neighborBonus": "隣接する造船所のボーナス",
+    "productionColony": "生産コロニー",
+    "yardCount": "造船所: {{count}}",
+    "noColonies": "完成した造船所があるコロニーはありません。先に惑星の地表に建設してください。",
+    "noBlueprints": "利用できる宇宙船の設計図がありません。必要な技術を研究してください。",
+    "noResearch": "研究済みの宇宙船設計図がありません。",
+    "build": "建造"
   }
 }

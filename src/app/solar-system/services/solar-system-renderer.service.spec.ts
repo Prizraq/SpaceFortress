@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { Application as PixiApplication, Circle, Sprite, Text, Texture } from 'pixi.js';
 import { SolarSystemRendererService } from './solar-system-renderer.service';
 import { PlanetService } from '../../shared/services/planet.service';
@@ -6,6 +8,8 @@ import { createPlanetPixels } from '../helpers/planet-texture';
 import { createSunPixels } from '../helpers/sun-texture';
 import { SpaceshipType } from '../../shipyard/models/enum/spaceship-type';
 import type { SpaceshipFlight } from '../../shipyard/models/interface/spaceship-flight';
+import { LocalizationService } from '../../localization/services/localization.service';
+import { GamePresentationService } from '../../localization/services/game-presentation.service';
 
 const mocks = vi.hoisted(() => ({
   applications: [] as PixiApplication[],
@@ -112,12 +116,21 @@ vi.mock('pixi.js', () => {
       this.renderer?.canvas.remove();
     });
   }
+  class Text extends Container {
+    text: string;
+    style: unknown;
+    constructor(options: { text: string; style: unknown }) {
+      super();
+      this.text = options.text;
+      this.style = options.style;
+    }
+  }
   return {
     Application,
     Container,
     Graphics,
     Sprite: Container,
-    Text: Container,
+    Text,
     Circle: class {
       constructor(public x: number, public y: number, public radius: number) {}
     },
@@ -131,6 +144,9 @@ vi.mock('pixi.js', () => {
 describe('SolarSystemRendererService lifecycle', () => {
   let service: SolarSystemRendererService;
   let host: HTMLDivElement;
+  let language: ReturnType<typeof signal<string>>;
+  let localization: { currentLanguage: () => string; translate: (key: string) => string };
+  let presentation: { planetName: (planet: import('../../shared/models/interface/planet').Planet) => string };
 
   beforeEach(() => {
     mocks.applications.length = 0;
@@ -153,13 +169,26 @@ describe('SolarSystemRendererService lifecycle', () => {
       .mockReset()
       .mockImplementation(() => ({ destroy: vi.fn() }) as unknown as Texture);
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
-    service = new SolarSystemRendererService();
+    language = signal('ru');
+    localization = {
+      currentLanguage: language,
+      translate: (key) => (({ ru: 'ГЕЛИОС', en: 'HELIOS', ja: 'ヘリオス' } as Record<string, string>)[language()] ?? key),
+    };
+    presentation = { planetName: (planet) => planet.nameOverride ?? `${language()}-${planet.name}` };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: LocalizationService, useValue: localization },
+        { provide: GamePresentationService, useValue: presentation },
+      ],
+    });
+    service = TestBed.runInInjectionContext(() => new SolarSystemRendererService());
     host = document.createElement('div');
   });
   afterEach(() => {
     service.destroy();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    TestBed.resetTestingModule();
   });
 
   it('releases the stage when renderer initialization rejects', async () => {
@@ -239,6 +268,34 @@ describe('SolarSystemRendererService lifecycle', () => {
     service.destroy();
     expect(app.destroy).toHaveBeenCalledOnce();
     expect(host.children).toHaveLength(0);
+  });
+
+  it('updates existing star and planet text across languages while paused', async () => {
+    const planets = new PlanetService().getPlanets();
+    const customPlanet = { ...planets[0], name: 'Terra', nameOverride: 'My Terra' };
+    await service.init(host, [customPlanet, planets[1]], vi.fn());
+    service.setPaused(true);
+    const app = mocks.applications[0];
+    const scene = app.stage.children[1];
+    const starText = scene.children[2].children[1] as unknown as Text;
+    const planetTexts = scene.children.filter((child => child instanceof Text)) as unknown as Text[];
+    const planetText = planetTexts[0];
+    const localizedPlanetText = planetTexts[1];
+    expect(starText.text).toBe('ГЕЛИОС');
+    expect(planetText.text).toBe('MY TERRA');
+    expect(localizedPlanetText.text).toBe(`RU-${planets[1].name}`.toUpperCase());
+
+    language.set('en');
+    TestBed.flushEffects();
+    expect(starText.text).toBe('HELIOS');
+    expect(planetText.text).toBe('MY TERRA');
+    expect(localizedPlanetText.text).toBe(`EN-${planets[1].name}`.toUpperCase());
+    language.set('ja');
+    TestBed.flushEffects();
+    expect(starText.text).toBe('ヘリオス');
+    expect(localizedPlanetText.text).toBe(`JA-${planets[1].name}`.toUpperCase());
+    expect(app.start).toHaveBeenCalledOnce();
+    expect(app.ticker.add).toHaveBeenCalledOnce();
   });
 
   it('rejects concurrent initialization and ignores initialization after destruction', async () => {
@@ -521,7 +578,7 @@ describe('SolarSystemRendererService lifecycle', () => {
     'always animates smoothly with reducedMotion=%s',
     async (reducedMotion) => {
       vi.stubGlobal('matchMedia', () => ({ matches: reducedMotion }));
-      service = new SolarSystemRendererService();
+      service = TestBed.runInInjectionContext(() => new SolarSystemRendererService());
       vi.mocked(Texture.from).mockReturnValue({ destroy: vi.fn() } as unknown as Texture);
       await service.init(host, new PlanetService().getPlanets().slice(0, 1), vi.fn());
       const app = mocks.applications[0];

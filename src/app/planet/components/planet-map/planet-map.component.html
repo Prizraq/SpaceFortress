@@ -64,7 +64,7 @@
         <app-game-icon name="housing" /><span
           >{{ text('population') }} <small data-employed>{{ text('employedCount', { count: workforce().employed }) }}</small></span
         ><strong data-resource="population"
-          >{{ colony.stocks.population }} / {{ colony.stocks.populationCapacity }}</strong
+          >{{ integerNumbers.format(colony.stocks.population) }} / {{ integerNumbers.format(colony.stocks.populationCapacity) }}</strong
         >
       </div>
     </div>
@@ -417,7 +417,7 @@
             <div><dt>{{ text('orbit') }}</dt><dd>{{ text('orbitValue', { value: planet().distanceFromSun }) }}</dd></div>
             <div><dt>{{ text('orbitalPeriod') }}</dt><dd>{{ text('daysValue', { value: resourceNumbers.format(planet().orbitalPeriod) }) }}</dd></div>
             <div><dt>{{ text('radius') }}</dt><dd>{{ text('kmValue', { value: resourceNumbers.format(planet().radius) }) }}</dd></div>
-            <div><dt>{{ text('mass') }}</dt><dd>{{ text('massValue', { value: planet().mass }) }}</dd></div>
+            <div><dt>{{ text('mass') }}</dt><dd>{{ text('massValue', { value: planetNumbers.format(planet().mass) }) }}</dd></div>
             <div><dt>{{ text('gravity') }}</dt><dd>{{ text('gravityValue', { value: planet().gravity }) }}</dd></div>
             <div><dt>{{ text('mineralContent') }}</dt><dd>{{ planet().resourses.minerals }}%</dd></div>
             <div><dt>{{ text('waterContent') }}</dt><dd>{{ planet().resourses.water }}%</dd></div>
@@ -425,9 +425,9 @@
           </dl>
           <h2>{{ text('colonySummary') }}</h2>
           <dl data-colony-overview>
-            <div><dt>{{ text('populationAndCapacity') }}</dt><dd>{{ colony.stocks.population }} / {{ colony.stocks.populationCapacity }}</dd></div>
+            <div><dt>{{ text('populationAndCapacity') }}</dt><dd>{{ integerNumbers.format(colony.stocks.population) }} / {{ integerNumbers.format(colony.stocks.populationCapacity) }}</dd></div>
             <div><dt>{{ text('employed') }}</dt><dd>{{ workforce().employed }}</dd></div>
-            <div><dt>{{ text('unemployed') }}</dt><dd>{{ colony.stocks.population - workforce().employed }}</dd></div>
+            <div><dt>{{ text('unemployed') }}</dt><dd>{{ integerNumbers.format(colony.stocks.population - workforce().employed) }}</dd></div>
             <div><dt>{{ text('buildingsTiles') }}</dt><dd>{{ colony.buildings.length }} / {{ geometry().tiles.length }}</dd></div>
             <div><dt>{{ text('gridSize') }}</dt><dd>{{ side() }} × {{ side() }}</dd></div>
             <div><dt>{{ text('baseGeneration') }}</dt><dd>{{ formatEnergy(workforce().baseCapacity) }}</dd></div>
@@ -537,7 +537,7 @@
             <div>
               <dt>{{ text('workers') }}</dt>
               <dd data-building-workers>
-                {{ workforce().workers.get(building.id) ?? 0 }} / {{ definition.workersRequired }}
+                {{ integerNumbers.format(workforce().workers.get(building.id) ?? 0) }} / {{ integerNumbers.format(definition.workersRequired) }}
               </dd>
             </div>
             @if (definition.workersRequired) {

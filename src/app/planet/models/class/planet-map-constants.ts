@@ -50,8 +50,8 @@ export const INSPECTOR_TABS = [
   { id: 'building', label: 'Здание' },
 ] as const;
 
-export const CONTRIBUTION_NUMBERS = new Intl.NumberFormat('ru-RU', {
+export const CONTRIBUTION_NUMBER_OPTIONS: Intl.NumberFormatOptions = {
   maximumFractionDigits: 1, signDisplay: 'exceptZero',
-});
-export const HEADER_NUMBERS = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
-export const HEADER_BALANCE = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0, signDisplay: 'exceptZero' });
+};
+export const HEADER_NUMBER_OPTIONS: Intl.NumberFormatOptions = { maximumFractionDigits: 0 };
+export const HEADER_BALANCE_OPTIONS: Intl.NumberFormatOptions = { maximumFractionDigits: 0, signDisplay: 'exceptZero' };

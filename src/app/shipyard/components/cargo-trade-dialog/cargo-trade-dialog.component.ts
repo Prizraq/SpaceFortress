@@ -1,7 +1,7 @@
 import { AfterViewInit, Component, ElementRef, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import { BuildingType } from '../../../planet/models/enum/building-type';
-import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
+import { TENTHS_FORMAT_OPTIONS } from '../../../shared/models/class/number-format-constants';
 import { cargoSpace, maxCargoAmount, validTradeCargo } from '../../domain/trade-cargo';
 import { ShipyardConstants } from '../../models/class/shipyard-constants';
 import { SpaceshipType } from '../../models/enum/spaceship-type';
@@ -9,6 +9,8 @@ import type { TradeCargo } from '../../models/interface/trade-cargo';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 import { ProducedResource } from '../../../planet/models/enum/produced-resource';
 import type { TradeProblem } from '../../../game-session/models/interface/operation-problems';
+import { LocalizationService } from '../../../localization/services/localization.service';
+import { NumberFormattingService } from '../../../localization/services/number-formatting.service';
 
 @Component({
   selector: 'app-cargo-trade-dialog',
@@ -19,6 +21,8 @@ import type { TradeProblem } from '../../../game-session/models/interface/operat
 export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
   private readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
+  readonly localization = inject(LocalizationService);
+  private readonly numberFormatting = inject(NumberFormattingService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   readonly destinationPlanetId = input.required<string>();
   readonly closed = output<void>();
@@ -30,8 +34,9 @@ export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
     const problem = this.error();
     return problem ? this.presentation.tradeProblem(problem) : '';
   });
-  readonly numbers = TENTHS_FORMAT;
+  readonly numbers = this.numberFormatting.formatter(TENTHS_FORMAT_OPTIONS);
   readonly launchCostGas = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].launchCostGas;
+  readonly launchGasName = computed(() => this.presentation.resourceName(ProducedResource.Gas));
   readonly cargoCapacity = ShipyardConstants.SPACESHIPS[SpaceshipType.Cargo].cargoCapacity ?? 0;
   readonly resources = computed((): readonly { key: keyof TradeCargo; label: string }[] => [
     { key: 'minerals', label: this.presentation.resourceName(ProducedResource.Minerals) },
@@ -85,7 +90,7 @@ export class CargoTradeDialogComponent implements AfterViewInit, OnInit {
     if (!validTradeCargo(cargo)) return { code: 'invalid-cargo' };
     if (this.usedCapacity() <= 0) return { code: 'empty-cargo' };
     if (this.usedCapacity() > this.cargoCapacity)
-      return { code: 'over-capacity', used: this.usedCapacity().toFixed(2), capacity: this.cargoCapacity };
+      return { code: 'over-capacity', used: this.usedCapacity().toString(), capacity: this.cargoCapacity };
     if (origin.stocks.minerals < cargo.minerals ||
       origin.stocks.water < cargo.water ||
       origin.stocks.food < cargo.food)

@@ -32,21 +32,20 @@ import { PlacedBuilding } from '../../models/interface/placed-building';
 import { Planet } from '../../../shared/models/interface/planet';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import { GameIconComponent } from '../../../shared/components/game-icon/game-icon.component';
-import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
-import { formatCredits } from '../../../game-session/helpers/format-credits';
+import { HUNDREDTHS_FORMAT_OPTIONS, INTEGER_FORMAT_OPTIONS, TENTHS_FORMAT_OPTIONS } from '../../../shared/models/class/number-format-constants';
 import * as ColonyFinance from '../../domain/colony-finances';
 import {
-  BUILDING_IMAGES, CLUSTER_REASONS, CLUSTER_TYPES as clusterTypes, CONTRIBUTION_NUMBERS,
-  HEADER_BALANCE, HEADER_NUMBERS, HORIZON_CURVE, INSPECTOR_TABS, MAP_VERTICAL_SCALE, MAX_PANEL_WIDTH,
+  BUILDING_IMAGES, CLUSTER_REASONS, CLUSTER_TYPES as clusterTypes, CONTRIBUTION_NUMBER_OPTIONS,
+  HEADER_BALANCE_OPTIONS, HEADER_NUMBER_OPTIONS, HORIZON_CURVE, INSPECTOR_TABS, MAP_VERTICAL_SCALE, MAX_PANEL_WIDTH,
   MIN_PANEL_WIDTH, SATISFACTION_FACTORS, SKY_HEIGHT, TAX_OPTIONS,
   WORKER_PRIORITIES,
 } from '../../models/class/planet-map-constants';
 import { clusterOutline, createHexMap } from '../../helpers/hex-map';
-import { formatEnergy } from '../../helpers/format-energy';
 import { createSurfaceTexture } from '../../helpers/surface-texture';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 import { ProducedResource } from '../../models/enum/produced-resource';
 import { LocalizationService } from '../../../localization/services/localization.service';
+import { NumberFormattingService } from '../../../localization/services/number-formatting.service';
 
 type SidePanel = 'catalogue' | 'inspector';
 type InspectorTab = 'overview' | 'building';
@@ -68,6 +67,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
   readonly localization = inject(LocalizationService);
+  private readonly numberFormatting = inject(NumberFormattingService);
   readonly text = (key: string, params?: Record<string, unknown>): string =>
     this.localization.translate(`planetMap.${key}`, params);
   readonly resource = ProducedResource;
@@ -89,15 +89,17 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly satisfactionFactors = computed(() => SATISFACTION_FACTORS.map((factor) => ({
     ...factor, label: this.text(`factor.${factor.key}`),
   })));
-  readonly contributionNumbers = CONTRIBUTION_NUMBERS;
+  readonly contributionNumbers = this.numberFormatting.formatter(CONTRIBUTION_NUMBER_OPTIONS);
   readonly foodLevel = computed(() => {
     const balance = this.food().balance;
     return balance < 0 ? 'deficit' : balance <= 0.2 ? 'balanced' : 'surplus';
   });
-  readonly resourceNumbers = TENTHS_FORMAT;
-  readonly headerNumbers = HEADER_NUMBERS;
-  readonly headerBalance = HEADER_BALANCE;
-  readonly formatEnergy = formatEnergy;
+  readonly resourceNumbers = this.numberFormatting.formatter(TENTHS_FORMAT_OPTIONS);
+  readonly integerNumbers = this.numberFormatting.formatter(INTEGER_FORMAT_OPTIONS);
+  readonly planetNumbers = this.numberFormatting.formatter(HUNDREDTHS_FORMAT_OPTIONS);
+  readonly headerNumbers = this.numberFormatting.formatter(HEADER_NUMBER_OPTIONS);
+  readonly headerBalance = this.numberFormatting.formatter(HEADER_BALANCE_OPTIONS);
+  readonly formatEnergy = this.numberFormatting.energyFormatter();
   readonly clusterReasons = computed(() => Object.fromEntries(
     Object.keys(CLUSTER_REASONS).map((key) => [key, this.text(`clusterReason.${key}`)]),
   ) as typeof CLUSTER_REASONS);
@@ -105,7 +107,7 @@ export class PlanetMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     ...option, label: this.text(`tax.${option.rate}`),
     credits: this.resourceNumbers.format(ColonyTaxes.taxDetails(option.rate).centsPerMinute / 100),
   })));
-  readonly creditText = computed(() => formatCredits(this.game.wholeCredits(), this.game.creditRemainder()));
+  readonly creditText = computed(() => this.numberFormatting.credits(this.game.wholeCredits(), this.game.creditRemainder()));
   readonly maintenancePerMinute = ColonyFinance.maintenancePerMinute;
   readonly buildingMaintenancePerMinute = ColonyFinance.buildingMaintenancePerMinute;
   readonly side = computed(() => this.game.gridSize(this.planet().radius));

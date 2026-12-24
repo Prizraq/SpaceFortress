@@ -1,13 +1,17 @@
-import { Injectable } from '@angular/core';
+import { effect, Injectable, inject } from '@angular/core';
 import { Application, Circle, Container, Graphics, Rectangle, Sprite, Text, Texture, Ticker } from 'pixi.js';
 import { Planet } from '../../shared/models/interface/planet';
 import { createPlanetPixels } from '../helpers/planet-texture';
 import { createSunPixels } from '../helpers/sun-texture';
 import type { PlanetView } from '../models/interface/planet-view';
 import type { SpaceshipFlight } from '../../shipyard/models/interface/spaceship-flight';
+import { LocalizationService } from '../../localization/services/localization.service';
+import { GamePresentationService } from '../../localization/services/game-presentation.service';
 
 @Injectable()
 export class SolarSystemRendererService {
+  private readonly localization = inject(LocalizationService);
+  private readonly presentation = inject(GamePresentationService);
   private app: Application | null = null;
   private destroyed = false;
   private textures: Texture[] = [];
@@ -17,6 +21,8 @@ export class SolarSystemRendererService {
   private initializing = false;
   private animation: ((ticker: Ticker) => void) | null = null;
   private sceneContainer: Container | null = null;
+  private sunLabel: Text | null = null;
+  private planetLabels: Array<{ label: Text; planet: Planet }> = [];
   private planetViews: readonly PlanetView[] = [];
   private flightContainer: Container | null = null;
   private flights: readonly SpaceshipFlight[] = [];
@@ -33,6 +39,10 @@ export class SolarSystemRendererService {
     ship: Container;
     updateHighlight: () => void;
   }> = [];
+  private readonly labelTranslationEffect = effect(() => {
+    this.localization.currentLanguage();
+    this.updateLabels();
+  });
   private scene: {
     planets: readonly Planet[];
     onSelect: (planet: Planet) => void;
@@ -82,6 +92,7 @@ export class SolarSystemRendererService {
       this.animation = null;
       this.destroyFlightVisuals();
       app.stage.removeChildren().forEach((child) => child.destroy({ children: true }));
+      this.clearLabelReferences();
       this.releaseTextures();
       this.createScene(app, planets, this.scene.onSelect, this.scene.onOpen);
     } catch (error) {
@@ -150,6 +161,7 @@ export class SolarSystemRendererService {
 
   destroy(): void {
     this.destroyed = true;
+    this.labelTranslationEffect.destroy();
     const app = this.app;
     this.app = null;
     if (app) this.releaseApplication(app, true);
@@ -174,6 +186,7 @@ export class SolarSystemRendererService {
       }
     } finally {
       this.animation = null;
+      this.clearLabelReferences();
       this.clearFlightHandlers();
       this.clearFlightVisuals();
       this.releaseTextures();
@@ -234,12 +247,13 @@ export class SolarSystemRendererService {
     sun.anchor.set(0.5);
     sun.width = sun.height = 256;
     const label = new Text({
-      text: 'ГЕЛИОС',
+      text: this.localization.translate('solarSystem.map.starName'),
       style: { fontFamily: 'Consolas, monospace', fontSize: 10, fill: 0xffe6b2 },
     });
     label.anchor.set(0.5, 0);
     label.position.set(0, 56);
     container.addChild(label);
+    this.sunLabel = label;
     return container;
   }
 
@@ -286,11 +300,12 @@ export class SolarSystemRendererService {
       reticle.alpha = 0.55;
     });
     const label = new Text({
-      text: data.name.toUpperCase(),
+      text: this.presentation.planetName(data).toUpperCase(),
       style: { fontFamily: 'Consolas, monospace', fontSize: 11, fill: 0xa2dbde },
     });
     label.anchor.set(0.5, 0);
     parent.addChild(label);
+    this.planetLabels.push({ label, planet: data });
     return {
       data,
       container,
@@ -299,6 +314,20 @@ export class SolarSystemRendererService {
       orbitRadius: (data.distanceFromSun / maxDistance) * 300,
       angle: -2.6 + index * 1.95,
     };
+  }
+
+  private updateLabels(): void {
+    if (this.sunLabel) {
+      this.sunLabel.text = this.localization.translate('solarSystem.map.starName');
+    }
+    this.planetLabels.forEach(({ label, planet }) => {
+      label.text = this.presentation.planetName(planet).toUpperCase();
+    });
+  }
+
+  private clearLabelReferences(): void {
+    this.sunLabel = null;
+    this.planetLabels = [];
   }
 
   private createAtmosphere(visible: boolean): Graphics {

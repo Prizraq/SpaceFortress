@@ -1,6 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import ru from '../../../../../public/assets/i18n/ru.json';
+import en from '../../../../../public/assets/i18n/en.json';
+import ja from '../../../../../public/assets/i18n/ja.json';
+import { LanguageCode } from '../../../localization/models/enum/language-code';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import { LocalizationService } from '../../../localization/services/localization.service';
 import { PlanetService } from '../../../shared/services/planet.service';
@@ -8,6 +14,7 @@ import { TradeRouteDialogComponent } from './trade-route-dialog.component';
 
 describe('TradeRouteDialogComponent', () => {
   let fixture: ComponentFixture<TradeRouteDialogComponent>;
+  let activeLanguage: LanguageCode;
   let game: {
     availableRouteStarts: ReturnType<typeof signal>;
     colonies: ReturnType<typeof signal>;
@@ -20,6 +27,7 @@ describe('TradeRouteDialogComponent', () => {
   let originalClose: PropertyDescriptor | undefined;
 
   beforeEach(async () => {
+    activeLanguage = LanguageCode.Russian;
     originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
     originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close');
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
@@ -42,12 +50,18 @@ describe('TradeRouteDialogComponent', () => {
       providers: [
         { provide: GameSessionService, useValue: game },
         {
-          provide: LocalizationService,
+          provide: TranslateService,
           useValue: {
-            translate: (key: string) => ({
-              'game.errors.tradeRoute.origin-required': 'Выберите начальную колонию.',
-              'game.errors.tradeRoute.duplicate-stop': 'Остановка не должна повторяться в маршруте.',
-            } as Record<string, string>)[key] ?? key,
+            addLangs: vi.fn(),
+            use: vi.fn((language: LanguageCode) => { activeLanguage = language; return of({}); }),
+            instant: vi.fn((key: string, params?: Record<string, unknown>) => {
+              const source = activeLanguage === LanguageCode.Russian ? ru : activeLanguage === LanguageCode.English ? en : ja;
+              const value = key.split('.').reduce<unknown>((current, part) =>
+                current && typeof current === 'object' ? (current as Record<string, unknown>)[part] : undefined, source);
+              return typeof value === 'string'
+                ? value.replace(/{{\s*(\w+)\s*}}/g, (_match, name: string) => String(params?.[name] ?? ''))
+                : key;
+            }),
           },
         },
       ],
@@ -84,5 +98,26 @@ describe('TradeRouteDialogComponent', () => {
     expect(fixture.componentInstance.error()).toEqual({ code: 'duplicate-stop' });
     expect(root.querySelector('[role="alert"]')?.textContent?.trim())
       .toBe('Остановка не должна повторяться в маршруте.');
+  });
+
+  it('updates the open dialog, fallback planet name, problem and accessibility text across languages', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.planetName(null)).toBe('Не выбрано');
+    const dialog = root.querySelector('dialog');
+    const closeButton = root.querySelector('button[aria-label]');
+    expect(root.querySelector('#trade-route-title')?.textContent).toBe('НОВЫЙ ТОРГОВЫЙ МАРШРУТ');
+    for (const [language, title, fallback, originRequired, closeAria] of [
+      [LanguageCode.English, 'NEW TRADE ROUTE', 'Not selected', 'Select a starting colony.', 'Close dialog'],
+      [LanguageCode.Japanese, '新しい交易ルート', '未選択', '出発地のコロニーを選択してください。', 'ダイアログを閉じる'],
+      [LanguageCode.Russian, 'НОВЫЙ ТОРГОВЫЙ МАРШРУТ', 'Не выбрано', 'Выберите начальную колонию.', 'Закрыть диалог'],
+    ] as const) {
+      await TestBed.inject(LocalizationService).switchLanguage(language);
+      fixture.detectChanges();
+      expect(root.querySelector('dialog')).toBe(dialog);
+      expect(root.querySelector('#trade-route-title')?.textContent).toBe(title);
+      expect(fixture.componentInstance.planetName(null)).toBe(fallback);
+      expect(root.querySelector('.problem')?.textContent?.trim()).toBe(originRequired);
+      expect(closeButton?.getAttribute('aria-label')).toBe(closeAria);
+    }
   });
 });

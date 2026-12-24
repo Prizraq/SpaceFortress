@@ -115,25 +115,31 @@ describe('TradeRouteSummaryComponent', () => {
       canManualLaunch: true,
       reason: 'waiting-resources',
     });
-    routes.set([...routes()]);
+    routes.set([{ ...routes()[0], paused: true }]);
     game.manualLaunchTradeRoute.mockReturnValue({ code: 'route-paused' });
     fixture.componentInstance.manualLaunch(1);
     fixture.detectChanges();
     const waitText = () => fixture.nativeElement.querySelector('.waiting')?.textContent?.trim();
     const errorText = () => fixture.nativeElement.querySelector('[role="alert"]')?.textContent?.trim();
+    const stateText = () => fixture.nativeElement.querySelector('[data-trade-route] header span')?.textContent?.trim();
+    const editAria = () => fixture.nativeElement.querySelector('.actions button')?.getAttribute('aria-label');
     expect(waitText()).toBe('Корабль ожидает пополнения ресурсов.');
     expect(errorText()).toBe('Сначала возобновите торговый маршрут.');
+    expect(stateText()).toBe('Приостановлен');
+    expect(editAria()).toBe('Изменить маршрут корабля Малый грузовой корабль #7');
     const routeSnapshot = routes();
 
-    for (const [language, expectedWait, expectedError] of [
-      [LanguageCode.English, 'The ship is waiting for resources to be replenished.', 'Resume the trade route first.'],
-      [LanguageCode.Japanese, '資源の補充を待っています。', '先に交易ルートを再開してください。'],
-      [LanguageCode.Russian, 'Корабль ожидает пополнения ресурсов.', 'Сначала возобновите торговый маршрут.'],
+    for (const [language, expectedWait, expectedError, expectedState, expectedAria] of [
+      [LanguageCode.English, 'The ship is waiting for resources to be replenished.', 'Resume the trade route first.', 'Paused', 'Edit route for Small Cargo Ship #7'],
+      [LanguageCode.Japanese, '資源の補充を待っています。', '先に交易ルートを再開してください。', '一時停止中', '小型貨物船 #7のルートを編集'],
+      [LanguageCode.Russian, 'Корабль ожидает пополнения ресурсов.', 'Сначала возобновите торговый маршрут.', 'Приостановлен', 'Изменить маршрут корабля Малый грузовой корабль #7'],
     ] as const) {
       await TestBed.inject(LocalizationService).switchLanguage(language);
       fixture.detectChanges();
       expect(waitText()).toBe(expectedWait);
       expect(errorText()).toBe(expectedError);
+      expect(stateText()).toBe(expectedState);
+      expect(editAria()).toBe(expectedAria);
       expect(routes()).toBe(routeSnapshot);
       expect(fixture.componentInstance.error()).toEqual({ code: 'route-paused' });
       expect(game.manualLaunchTradeRoute).toHaveBeenCalledTimes(1);

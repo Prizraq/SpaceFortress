@@ -1,3 +1,3 @@
-export const INTEGER_FORMAT = new Intl.NumberFormat('ru-RU');
-export const TENTHS_FORMAT = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
-export const HUNDREDTHS_FORMAT = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+export const INTEGER_FORMAT_OPTIONS: Intl.NumberFormatOptions = {};
+export const TENTHS_FORMAT_OPTIONS: Intl.NumberFormatOptions = { maximumFractionDigits: 1 };
+export const HUNDREDTHS_FORMAT_OPTIONS: Intl.NumberFormatOptions = { maximumFractionDigits: 2 };

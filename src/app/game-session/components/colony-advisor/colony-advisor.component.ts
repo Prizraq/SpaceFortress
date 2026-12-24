@@ -1,6 +1,5 @@
 import { Component, ElementRef, computed, inject, input, output, signal, viewChild, viewChildren } from '@angular/core';
 import * as ColonyDiagnostics from '../../../planet/domain/colony-diagnostics';
-import { formatEnergy } from '../../../planet/helpers/format-energy';
 import { BuildingType } from '../../../planet/models/enum/building-type';
 import { ProducedResource } from '../../../planet/models/enum/produced-resource';
 import { Colony } from '../../../planet/models/interface/colony';
@@ -8,11 +7,11 @@ import type { ColonyProblem } from '../../../planet/models/interface/colony-prob
 import type { DepletionForecast } from '../../../planet/models/interface/depletion-forecast';
 import { Planet } from '../../../shared/models/interface/planet';
 import { formatDuration } from '../../../shared/helpers/format-duration';
-import { HUNDREDTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
+import { HUNDREDTHS_FORMAT_OPTIONS, INTEGER_FORMAT_OPTIONS } from '../../../shared/models/class/number-format-constants';
 import type { JournalEntry } from '../../models/interface/journal-entry';
 import type { AdvisorRecommendation } from '../../models/interface/colony-advisor-presentation';
 import {
-  DEPOSIT_MINES, SUMMARY_SIGNED_NUMBERS, SUMMARY_TABS,
+  DEPOSIT_MINES, SUMMARY_SIGNED_NUMBER_OPTIONS, SUMMARY_TABS,
 } from '../../models/class/game-session-constants';
 import { GameSessionService } from '../../services/game-session.service';
 import { FinancialSummaryComponent } from '../financial-summary/financial-summary.component';
@@ -20,6 +19,7 @@ import { ResearchSummaryComponent } from '../../../research/components/research-
 import { ShipyardSummaryComponent } from '../../../shipyard/components/shipyard-summary/shipyard-summary.component';
 import { TradeRouteSummaryComponent } from '../../../shipyard/components/trade-route-summary/trade-route-summary.component';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import { NumberFormattingService } from '../../../localization/services/number-formatting.service';
 
 type Overview = ReturnType<typeof ColonyDiagnostics.inspectColony>;
 
@@ -34,6 +34,7 @@ type Overview = ReturnType<typeof ColonyDiagnostics.inspectColony>;
 export class ColonyAdvisorComponent {
   private readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
+  private readonly numberFormatting = inject(NumberFormattingService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
@@ -65,9 +66,10 @@ export class ColonyAdvisorComponent {
       warnings: overview.problems.map((problem) => this.describe(problem, colony, overview)),
     })).sort((a, b) => Number(b.planet.id === current) - Number(a.planet.id === current));
   });
-  readonly numbers = HUNDREDTHS_FORMAT;
-  readonly formatEnergy = formatEnergy;
-  readonly signed = SUMMARY_SIGNED_NUMBERS;
+  readonly numbers = this.numberFormatting.formatter(HUNDREDTHS_FORMAT_OPTIONS);
+  readonly integers = this.numberFormatting.formatter(INTEGER_FORMAT_OPTIONS);
+  readonly formatEnergy = this.numberFormatting.energyFormatter();
+  readonly signed = this.numberFormatting.formatter(SUMMARY_SIGNED_NUMBER_OPTIONS);
 
   readonly time = formatDuration;
 

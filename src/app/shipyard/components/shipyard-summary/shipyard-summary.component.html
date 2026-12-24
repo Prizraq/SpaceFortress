@@ -1,49 +1,49 @@
-<h2>Корабли и производство</h2>
+<h2>{{ localization.translate('shipyardSummary.title') }}</h2>
 @for (group of groups(); track group.planet.id) {
   <article>
     <h3>{{ presentation.planetName(group.planet) }}</h3>
     @if (group.ships.length) {
-      <ul class="ships" aria-label="Построенные корабли: {{ presentation.planetName(group.planet) }}">
+      <ul class="ships" [attr.aria-label]="localization.translate('shipyardSummary.completedShipsAria', { planet: presentation.planetName(group.planet) })">
         @for (ship of group.ships; track ship.id) {
           <li>
             <img [src]="definitions[ship.type].image" alt="" width="50" height="38" />
-            <span>{{ presentation.spaceshipName(definitions[ship.type]) }} #{{ ship.id }} · готов</span>
+            <span>{{ presentation.spaceshipName(definitions[ship.type]) }} #{{ ship.id }} · {{ localization.translate('shipyardSummary.ready') }}</span>
           </li>
         }
       </ul>
     }
     @for (item of group.projects; track item.project.id) {
       <div class="project" [attr.data-ship-project]="item.project.id">
-        <div class="project-title"><strong>{{ item.name }}</strong><span>Верфь #{{ item.project.shipyardId }}</span></div>
-        <div class="progress" role="progressbar" [attr.aria-valuenow]="item.progress" aria-valuemin="0" aria-valuemax="100">
+        <div class="project-title"><strong>{{ item.name }}</strong><span>{{ localization.translate('shipyardSummary.shipyardNumber', { id: item.project.shipyardId }) }}</span></div>
+        <div class="progress" role="progressbar" [attr.aria-label]="localization.translate('shipyardSummary.progressAria', { ship: item.name })" [attr.aria-valuenow]="item.progress" aria-valuemin="0" aria-valuemax="100">
           <span [style.width.%]="item.progress"></span>
         </div>
         <div class="project-status">
           <span>{{ item.progress }}% ·
-            {{ paused() ? 'игра на паузе' : item.status ? 'приостановлено: ' + item.status : item.eta === null ? 'ожидание' : 'осталось ' + time(item.eta) }}
+            {{ paused() ? localization.translate('shipyardSummary.gamePaused') : item.status ? localization.translate('shipyardSummary.suspended', { status: presentation.buildingStatus(item.status) }) : item.eta === null ? localization.translate('shipyardSummary.waiting') : localization.translate('shipyardSummary.remaining', { time: time(item.eta) }) }}
           </span>
           <button type="button" class="ui-button ui-button--danger danger" [disabled]="paused()"
-            [attr.aria-label]="'Отменить производство: ' + item.name + ' на верфи #' + item.project.shipyardId"
-            (click)="ask(item.project.id)">Отменить</button>
+            [attr.aria-label]="localization.translate('shipyardSummary.cancelProductionAria', { ship: item.name, id: item.project.shipyardId })"
+            (click)="ask(item.project.id)">{{ localization.translate('shipyardSummary.cancel') }}</button>
         </div>
       </div>
     }
   </article>
 } @empty {
-  <p>Построенных кораблей и активного производства пока нет.</p>
+  <p>{{ localization.translate('shipyardSummary.empty') }}</p>
 }
-<button type="button" class="ui-button" [disabled]="!hasCompletedShipyard()" (click)="openShipyard.emit()">Построить корабль</button>
+<button type="button" class="ui-button" [disabled]="!hasCompletedShipyard()" (click)="openShipyard.emit()">{{ localization.translate('shipyardSummary.buildShip') }}</button>
 
 <dialog #confirmation class="ui-dialog ui-dialog--small" aria-labelledby="ship-cancel-title"
   [attr.data-pause-blocker]="pending() === null ? null : ''" (close)="pending.set(null)">
-  <h3 id="ship-cancel-title">Отменить производство корабля?</h3>
+  <h3 id="ship-cancel-title">{{ localization.translate('shipyardSummary.cancelTitle') }}</h3>
   @if (selected(); as project) {
-    <p>«{{ project.name }}»: будет возвращена стоимость оставшейся части постройки.</p>
+    <p>{{ localization.translate('shipyardSummary.cancelExplanation', { ship: project.name }) }}</p>
     <p>{{ refundLabel() }}.</p>
   } @else {
-    <p>Производство больше не найдено.</p>
+    <p>{{ localization.translate('shipyardSummary.missingProject') }}</p>
   }
   @if (error()) { <p role="alert">{{ errorText() }}</p> }
-  <button type="button" class="ui-button" autofocus (click)="close()">Назад</button>
-  <button type="button" class="ui-button ui-button--danger danger" [disabled]="!selected() || paused()" (click)="cancelProduction()">Отменить постройку</button>
+  <button type="button" class="ui-button" autofocus (click)="close()">{{ localization.translate('shipyardSummary.back') }}</button>
+  <button type="button" class="ui-button ui-button--danger danger" [disabled]="!selected() || paused()" (click)="cancelProduction()">{{ localization.translate('shipyardSummary.cancelBuild') }}</button>
 </dialog>

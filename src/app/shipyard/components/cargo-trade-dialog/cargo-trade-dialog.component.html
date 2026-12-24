@@ -1,27 +1,27 @@
 <dialog #dialog class="ui-dialog ui-dialog--compact" aria-labelledby="trade-title" data-pause-blocker (close)="closed.emit()">
   <header class="ui-dialog__header">
-    <div><small>ГЕЛИОС / ТОРГОВЫЙ КОНТУР</small><h2 id="trade-title">ТОРГОВАЯ ПЕРЕВОЗКА</h2></div>
-    <button class="close ui-button" type="button" aria-label="Закрыть диалог" (click)="close()">×</button>
+    <div><small>{{ localization.translate('cargoTradeDialog.eyebrow') }}</small><h2 id="trade-title">{{ localization.translate('cargoTradeDialog.title') }}</h2></div>
+    <button class="close ui-button" type="button" [attr.aria-label]="localization.translate('cargoTradeDialog.closeAria')" (click)="close()">×</button>
   </header>
   <div class="content ui-dialog__content">
-    <section class="destination" aria-label="Планета назначения">
-      <small>ПЛАНЕТА НАЗНАЧЕНИЯ</small>
+    <section class="destination" [attr.aria-label]="localization.translate('cargoTradeDialog.destinationAria')">
+      <small>{{ localization.translate('cargoTradeDialog.destination') }}</small>
       <strong>{{ destination() ? presentation.planetName(destination()!) : destinationPlanetId() }}</strong>
     </section>
 
-    <label class="field-label ui-label" for="trade-origin">КОЛОНИЯ ОТПРАВЛЕНИЯ</label>
+    <label class="field-label ui-label" for="trade-origin">{{ localization.translate('cargoTradeDialog.origin') }}</label>
     <select #originSelect class="ui-select" id="trade-origin" [value]="colonyId() ?? ''" (change)="selectOrigin(originSelect.value)">
-      <option value="">Выберите колонию</option>
+      <option value="">{{ localization.translate('cargoTradeDialog.chooseColony') }}</option>
       @for (item of origins(); track item.colony.planet.id) {
         <option [value]="item.colony.planet.id">
-          {{ presentation.planetName(item.colony.planet) }} · кораблей: {{ item.ships.length }}
+          {{ presentation.planetName(item.colony.planet) }} · {{ localization.translate('cargoTradeDialog.shipCount', { count: item.ships.length }) }}
         </option>
       }
     </select>
 
     @if (origin(); as selectedOrigin) {
-      <section class="cargo-section" aria-label="Состав груза">
-        <div class="section-heading"><span>СОСТАВ ГРУЗА</span><small>ЗАПАС / КОЛИЧЕСТВО</small></div>
+      <section class="cargo-section" [attr.aria-label]="localization.translate('cargoTradeDialog.cargoAria')">
+        <div class="section-heading"><span>{{ localization.translate('cargoTradeDialog.cargo') }}</span><small>{{ localization.translate('cargoTradeDialog.stockQuantity') }}</small></div>
         <div class="resource-list">
           @for (resource of resources(); track resource.key) {
             <div class="resource-row">
@@ -35,15 +35,15 @@
                 step="10"
                 [max]="available(resource.key)"
                 [value]="cargo()[resource.key]"
-                [attr.aria-label]="resource.label + ', количество'"
+                [attr.aria-label]="localization.translate('cargoTradeDialog.quantityAria', { resource: resource.label })"
                 (input)="setCargoFromInput(resource.key, $event)"
               />
               <button
                 class="max-button ui-button"
                 type="button"
-                [attr.aria-label]="'Максимум: ' + resource.label"
+                [attr.aria-label]="localization.translate('cargoTradeDialog.maxAria', { resource: resource.label })"
                 (click)="fillMax(resource.key)"
-              >МАКС</button>
+              >{{ localization.translate('cargoTradeDialog.max') }}</button>
             </div>
           }
         </div>
@@ -52,29 +52,29 @@
         }
         <div class="capacity">
           <div class="capacity-label">
-            <span>ГРУЗОПОДЪЁМНОСТЬ</span>
+            <span>{{ localization.translate('cargoTradeDialog.capacity') }}</span>
             <strong>{{ numbers.format(usedCapacity()) }} / {{ cargoCapacity }}</strong>
           </div>
-          <div class="capacity-track" role="meter" aria-label="Загрузка корабля"
+          <div class="capacity-track" role="meter" [attr.aria-label]="localization.translate('cargoTradeDialog.capacityAria')"
             aria-valuemin="0" [attr.aria-valuemax]="cargoCapacity"
             [attr.aria-valuenow]="usedCapacity()">
             <span [style.width.%]="capacityPercent()"></span>
           </div>
-          <div class="capacity-label remaining"><span>ОСТАЛОСЬ МЕСТА</span><strong>{{ numbers.format(remainingCapacity()) }}</strong></div>
+          <div class="capacity-label remaining"><span>{{ localization.translate('cargoTradeDialog.remainingCapacity') }}</span><strong>{{ numbers.format(remainingCapacity()) }}</strong></div>
         </div>
       </section>
     } @else {
       <p class="empty-origin">
-        {{ origins().length ? 'Выберите колонию отправления.' : 'Нет других колоний с космодромом и доступным грузовым кораблём.' }}
+        {{ localization.translate(origins().length ? 'cargoTradeDialog.chooseOriginHint' : 'cargoTradeDialog.noOriginsHint') }}
       </p>
     }
 
-    <div class="launch-cost"><span>СТОИМОСТЬ ЗАПУСКА</span><strong>{{ launchCostGas }} газа</strong></div>
+    <div class="launch-cost"><span>{{ localization.translate('cargoTradeDialog.launchCost') }}</span><strong>{{ launchCostGas }} {{ launchGasName() }}</strong></div>
     @if (error()) { <p class="error" role="alert">{{ errorText() }}</p> }
   </div>
   <footer class="ui-dialog__footer">
     <button class="primary ui-button ui-button--primary" type="button" [disabled]="!!problem()" (click)="start()">
-      Отправить грузовой корабль
+      {{ localization.translate('cargoTradeDialog.send') }}
     </button>
   </footer>
 </dialog>

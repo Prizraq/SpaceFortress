@@ -3,11 +3,12 @@ import { GameSessionService } from '../../../game-session/services/game-session.
 import { technology } from '../../domain/research-catalogue';
 import { estimateSeconds, Laboratory, progressFraction, refundFor, researchRate } from '../../domain/research-rules';
 import { formatDuration } from '../../../shared/helpers/format-duration';
-import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
+import { TENTHS_FORMAT_OPTIONS } from '../../../shared/models/class/number-format-constants';
 import { RESEARCH_RESOURCE_KEYS } from '../../models/class/research-constants';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 import { LocalizationService } from '../../../localization/services/localization.service';
 import { ProducedResource } from '../../../planet/models/enum/produced-resource';
+import { NumberFormattingService } from '../../../localization/services/number-formatting.service';
 
 @Component({
   selector: 'app-research-summary',
@@ -18,6 +19,7 @@ export class ResearchSummaryComponent {
   private readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
   readonly localization = inject(LocalizationService);
+  private readonly numberFormatting = inject(NumberFormattingService);
   private readonly confirmation = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
   readonly openResearch = output<void>();
   readonly pending = signal<number | null>(null);
@@ -25,7 +27,7 @@ export class ResearchSummaryComponent {
   readonly technology = technology;
   readonly paused = this.game.paused;
   readonly time = formatDuration;
-  readonly numbers = TENTHS_FORMAT;
+  readonly numbers = this.numberFormatting.formatter(TENTHS_FORMAT_OPTIONS);
   readonly hasCompletedLaboratory = computed(() =>
     this.game.laboratories().some((lab) => lab.building.completed),
   );

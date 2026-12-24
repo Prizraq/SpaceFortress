@@ -10,9 +10,9 @@ export const DEPOSIT_MINES = { minerals: BuildingType.Minerals, gas: BuildingTyp
 export const SUMMARY_TABS = [
   'advisor', 'journal', 'finances', 'research', 'ships', 'routes',
 ] as const;
-export const SUMMARY_SIGNED_NUMBERS = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2, signDisplay: 'exceptZero' });
-export const FINANCIAL_NUMBERS = new Intl.NumberFormat('ru-RU', {
+export const SUMMARY_SIGNED_NUMBER_OPTIONS: Intl.NumberFormatOptions = { maximumFractionDigits: 2, signDisplay: 'exceptZero' };
+export const FINANCIAL_NUMBER_OPTIONS: Intl.NumberFormatOptions = {
   useGrouping: false, maximumFractionDigits: 2,
-});
+};
 import { BuildingType } from '../../../planet/models/enum/building-type';
 

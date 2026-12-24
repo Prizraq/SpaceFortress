@@ -1,11 +1,11 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { GameSessionService } from '../../services/game-session.service';
-import { formatCredits } from '../../helpers/format-credits';
-import { FINANCIAL_NUMBERS } from '../../models/class/game-session-constants';
+import { FINANCIAL_NUMBER_OPTIONS } from '../../models/class/game-session-constants';
 import * as ColonyFinance from '../../../planet/domain/colony-finances';
 import * as ColonyTaxes from '../../../planet/domain/colony-taxes';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 import { LocalizationService } from '../../../localization/services/localization.service';
+import { NumberFormattingService } from '../../../localization/services/number-formatting.service';
 
 @Component({
   selector: 'app-financial-summary',
@@ -17,8 +17,9 @@ export class FinancialSummaryComponent {
   readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
   readonly localization = inject(LocalizationService);
+  private readonly numberFormatting = inject(NumberFormattingService);
   readonly creditText = computed(() =>
-    formatCredits(this.game.wholeCredits(), this.game.creditRemainder()),
+    this.numberFormatting.credits(this.game.wholeCredits(), this.game.creditRemainder()),
   );
   readonly currentPlanetId = input<string>();
   readonly depletionSeconds = computed(() =>
@@ -35,7 +36,7 @@ export class FinancialSummaryComponent {
         })),
     ),
   );
-  readonly numbers = FINANCIAL_NUMBERS;
+  readonly numbers = this.numberFormatting.formatter(FINANCIAL_NUMBER_OPTIONS);
 
   taxPerResident(colonyId: string): string {
     return this.numbers.format(ColonyTaxes.taxDetails(this.game.colonies()[colonyId].taxRate).centsPerMinute / 100);

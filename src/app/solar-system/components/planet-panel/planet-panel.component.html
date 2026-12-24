@@ -35,9 +35,9 @@
   <div class="scan-status"><i></i><span>{{ localization.translate('planetPanel.spectralAnalysis') }}</span><strong>100%</strong></div>
   <dl class="telemetry">
     <div><dt>{{ localization.translate('planetPanel.orbit') }}</dt><dd>{{ data.distanceFromSun }} <small>{{ localization.translate('planetPanel.units.au') }}</small></dd></div>
-    <div><dt>{{ localization.translate('planetPanel.orbitalPeriod') }}</dt><dd>{{ data.orbitalPeriod }} <small>{{ localization.translate('planetPanel.units.days') }}</small></dd></div>
-    <div><dt>{{ localization.translate('planetPanel.radius') }}</dt><dd>{{ data.radius }} <small>{{ localization.translate('planetPanel.units.km') }}</small></dd></div>
-    <div><dt>{{ localization.translate('planetPanel.mass') }}</dt><dd>{{ data.mass }} <small>{{ localization.translate('planetPanel.units.earthMass') }}</small></dd></div>
+    <div><dt>{{ localization.translate('planetPanel.orbitalPeriod') }}</dt><dd>{{ numbers.format(data.orbitalPeriod) }} <small>{{ localization.translate('planetPanel.units.days') }}</small></dd></div>
+    <div><dt>{{ localization.translate('planetPanel.radius') }}</dt><dd>{{ integers.format(data.radius) }} <small>{{ localization.translate('planetPanel.units.km') }}</small></dd></div>
+    <div><dt>{{ localization.translate('planetPanel.mass') }}</dt><dd>{{ numbers.format(data.mass) }} <small>{{ localization.translate('planetPanel.units.earthMass') }}</small></dd></div>
     <div><dt>{{ localization.translate('planetPanel.gravity') }}</dt><dd>{{ data.gravity }} <small>{{ localization.translate('planetPanel.units.gravity') }}</small></dd></div>
   </dl>
   <div class="section-label"><span>{{ localization.translate('planetPanel.resourceSignatures') }}</span><span>03</span></div>

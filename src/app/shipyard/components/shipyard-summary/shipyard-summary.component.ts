@@ -1,11 +1,12 @@
 import { Component, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import { formatDuration } from '../../../shared/helpers/format-duration';
-import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
-import { BUILDING_STATUS_LABELS } from '../../../planet/models/class/building-label-constants';
 import { estimateSeconds, productionProgress, refundFor } from '../../domain/shipyard-rules';
 import { ShipyardConstants } from '../../models/class/shipyard-constants';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import { LocalizationService } from '../../../localization/services/localization.service';
+import { TENTHS_FORMAT_OPTIONS } from '../../../shared/models/class/number-format-constants';
+import { NumberFormattingService } from '../../../localization/services/number-formatting.service';
 
 @Component({
   selector: 'app-shipyard-summary',
@@ -15,13 +16,15 @@ import { GamePresentationService } from '../../../localization/services/game-pre
 export class ShipyardSummaryComponent {
   private readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
+  readonly localization = inject(LocalizationService);
+  private readonly numberFormatting = inject(NumberFormattingService);
   private readonly confirmation = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
   readonly openShipyard = output<void>();
   readonly pending = signal<number | null>(null);
   readonly error = signal<import('../../../game-session/models/interface/operation-problems').ShipyardProblem | null>(null);
   readonly errorText = computed(() => { const problem = this.error(); return problem ? this.presentation.shipyardProblem(problem) : ''; });
   readonly paused = this.game.paused;
-  readonly numbers = TENTHS_FORMAT;
+  readonly numbers = this.numberFormatting.formatter(TENTHS_FORMAT_OPTIONS);
   readonly time = formatDuration;
   readonly definitions = ShipyardConstants.SPACESHIPS;
   readonly hasCompletedShipyard = computed(() => this.game.shipyards().length > 0);
@@ -41,7 +44,7 @@ export class ShipyardSummaryComponent {
               progress: Math.floor(productionProgress(project, ShipyardConstants.SPACESHIPS[project.type]) * 100),
               eta: facility ? estimateSeconds(project, facility) : null,
               refund: refundFor(project),
-              status: facility?.status ? BUILDING_STATUS_LABELS[facility.status] : null,
+              status: facility?.status ?? null,
             };
           }),
       }))
@@ -52,7 +55,10 @@ export class ShipyardSummaryComponent {
   readonly refundLabel = computed(() => {
     const refund = this.selected()?.refund;
     return refund
-      ? `Кредиты: ${this.numbers.format(refund.credits)} · минералы: ${this.numbers.format(refund.minerals)} · вода: ${this.numbers.format(refund.water)} · газ: ${this.numbers.format(refund.gas)}`
+      ? this.localization.translate('shipyardSummary.refund', {
+        credits: this.numbers.format(refund.credits), minerals: this.numbers.format(refund.minerals),
+        water: this.numbers.format(refund.water), gas: this.numbers.format(refund.gas),
+      })
       : '';
   });
 

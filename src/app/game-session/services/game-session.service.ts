@@ -818,7 +818,7 @@ export class GameSessionService {
     const capacity = definition.cargoCapacity;
     if (capacity === undefined) return { code: 'capacity-unconfigured' };
     if (cargoSpace(cargo) > capacity)
-      return { code: 'over-capacity', used: cargoSpace(cargo).toFixed(2), capacity };
+      return { code: 'over-capacity', used: cargoSpace(cargo).toString(), capacity };
     return null;
   }
 

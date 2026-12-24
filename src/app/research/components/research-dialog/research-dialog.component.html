@@ -1,16 +1,16 @@
 <dialog #dialog class="ui-dialog ui-dialog--large" aria-labelledby="research-title" data-pause-blocker (close)="closed.emit()">
   <header class="ui-dialog__header">
-    <div><small>ГЕЛИОС / НАУЧНЫЙ КОНТУР</small><h2 id="research-title">Дерево технологий</h2></div>
-    <button type="button" class="ui-button" aria-label="Закрыть окно исследований" (click)="close()">Закрыть</button>
+    <div><small>{{ localization.translate('researchDialog.eyebrow') }}</small><h2 id="research-title">{{ localization.translate('researchDialog.title') }}</h2></div>
+    <button type="button" class="ui-button" [attr.aria-label]="localization.translate('researchDialog.closeAria')" (click)="close()">{{ localization.translate('researchDialog.close') }}</button>
   </header>
   <div #panels class="panels ui-dialog__content" [style.--split]="split() + '%'">
-    <section class="tree-panel" aria-label="Направления исследований">
-      <div class="tabs" role="tablist" aria-label="Направления">
+    <section class="tree-panel" [attr.aria-label]="localization.translate('researchDialog.treeLabel')">
+      <div class="tabs" role="tablist" [attr.aria-label]="localization.translate('researchDialog.tabsLabel')">
         @for (item of branches; track item) {
           <button #branchTab type="button" class="ui-button" role="tab" [id]="'research-tab-' + item"
             [attr.aria-controls]="'research-tree-' + item"
             [attr.aria-selected]="branch() === item" [attr.tabindex]="branch() === item ? 0 : -1"
-            (click)="selectBranch(item)" (keydown)="tabKey($event, $index)">{{ branchNames[item] }}</button>
+            (click)="selectBranch(item)" (keydown)="tabKey($event, $index)">{{ branchName(item) }}</button>
         }
       </div>
       <div class="tree-scroll" role="tabpanel" [id]="'research-tree-' + branch()"
@@ -23,52 +23,52 @@
             }
           </svg>
           @for (node of graph().nodes; track node.definition.id) {
-            <button type="button" class="node" [class.done]="state(node.definition) === 'Изучено'"
+            <button type="button" class="node" [class.done]="state(node.definition) === 'completed'"
               [style.left.%]="node.x / 4.8" [style.top.px]="node.y"
               [attr.aria-pressed]="selected() === node.definition.id"
               (click)="select(node.definition.id)">
-              <span><strong>{{ presentation.researchName(node.definition) }}</strong><small>{{ state(node.definition) }}</small></span>
+              <span><strong>{{ presentation.researchName(node.definition) }}</strong><small>{{ localization.translate('researchDialog.states.' + state(node.definition)) }}</small></span>
             </button>
           }
         </div>
       </div>
     </section>
     <div #handle class="splitter" role="separator" aria-orientation="vertical" tabindex="0"
-      aria-label="Ширина дерева технологий" [attr.aria-valuenow]="split()" aria-valuemin="35" aria-valuemax="65"
+      [attr.aria-label]="localization.translate('researchDialog.splitterLabel')" [attr.aria-valuenow]="split()" aria-valuemin="35" aria-valuemax="65"
       (pointerdown)="resize($event, handle)" (pointermove)="resize($event, handle)"
       (keydown)="resizeKey($event)"></div>
     <section class="details" aria-labelledby="technology-title">
       @let tech = definition();
-      <small>{{ branchNames[tech.branch] }} / {{ state(tech) }}</small>
+      <small>{{ branchName(tech.branch) }} / {{ localization.translate('researchDialog.states.' + state(tech)) }}</small>
       <h3 id="technology-title">{{ presentation.researchName(tech) }}</h3>
       <p>{{ presentation.researchDescription(tech) }}</p>
-      <h4>Результат исследования</h4>
+      <h4>{{ localization.translate('researchDialog.result') }}</h4>
       <p>{{ presentation.researchResult(tech) }}</p>
       @if (missing().length) {
-        <h4>Необходимые незавершённые исследования</h4>
+        <h4>{{ localization.translate('researchDialog.requirements') }}</h4>
         <ul>@for (dependency of missing(); track dependency.id) { <li>{{ presentation.researchName(dependency) }}</li> }</ul>
       }
       @if (tech.research; as spec) {
-        <p>Базовое время: {{ researchTime(spec.seconds) }}</p>
-        @if (project()) { <p>Прогресс: {{ progressLabel() }}</p> }
+        <p>{{ localization.translate('researchDialog.baseTime') }} {{ researchTime(spec.seconds) }}</p>
+        @if (project()) { <p>{{ localization.translate('researchDialog.progress') }} {{ progressLabel() }}</p> }
         @if (!research().completed.includes(tech.id)) {
-          <label class="ui-label" for="research-lab">Лаборатория</label>
+          <label class="ui-label" for="research-lab">{{ localization.translate('researchDialog.lab') }}</label>
           <select #labSelect class="ui-select" id="research-lab" (change)="changeLab(labSelect.value)">
-            <option value="" [selected]="labId() === null">Выбрать лабораторию</option>
+            <option value="" [selected]="labId() === null">{{ localization.translate('researchDialog.chooseLab') }}</option>
             @for (item of labs(); track item.id) {
               <option [value]="item.id" [selected]="item.id === labId()">{{ labLabel(item.id) }}</option>
             }
           </select>
           <table>
-            <caption>Цена для одной лаборатории</caption>
-            <thead><tr><th scope="col">Ресурс</th><th scope="col">Нужно</th><th scope="col">На планете</th></tr></thead>
+            <caption>{{ localization.translate('researchDialog.costCaption') }}</caption>
+            <thead><tr><th scope="col">{{ localization.translate('researchDialog.resource') }}</th><th scope="col">{{ localization.translate('researchDialog.required') }}</th><th scope="col">{{ localization.translate('researchDialog.available') }}</th></tr></thead>
             <tbody>
               @for (item of resources(); track item.key) {
                 <tr><th scope="row">{{ item.name }}</th><td>{{ item.required }}</td>
                   <td [class.enough]="item.enough" [class.short]="item.available !== undefined && !item.enough">
                     {{ item.available === undefined ? '—' : numbers.format(item.available) }}
                     @if (item.available !== undefined) {
-                      <small>{{ item.enough ? 'достаточно' : 'не хватает' }}</small>
+                      <small>{{ localization.translate(item.enough ? 'researchDialog.enough' : 'researchDialog.insufficient') }}</small>
                     }
                   </td>
                 </tr>
@@ -76,9 +76,9 @@
             </tbody>
           </table>
           @let eta = completion();
-          <p>Прогноз завершения: {{ eta === null ? 'нет работающих лабораторий' : researchTime(eta) }}</p>
+          <p>{{ localization.translate('researchDialog.estimate') }} {{ eta === null ? localization.translate('researchDialog.noWorkingLabs') : researchTime(eta) }}</p>
           @if (joining()) {
-            <p>Материалы списываются из выбранной колонии. Две лаборатории с полным штатом дают скорость ×1,8 без бонусов соседства.</p>
+            <p>{{ localization.translate('researchDialog.joiningHint') }}</p>
           }
         }
       }
@@ -87,7 +87,7 @@
         @if (error()) { <p role="alert">{{ errorText() }}</p> }
         <button type="button" class="ui-button ui-button--primary primary" [disabled]="!!problem()"
           [attr.aria-describedby]="problem() ? 'research-block-reason' : null" (click)="start()">
-          {{ joining() ? 'Присоединиться' : 'Начать' }}
+          {{ localization.translate(joining() ? 'researchDialog.join' : 'researchDialog.start') }}
         </button>
       </footer>
     </section>

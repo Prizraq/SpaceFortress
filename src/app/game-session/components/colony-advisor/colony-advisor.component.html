@@ -43,8 +43,8 @@
             </button>
           </header>
           <dl>
-            <dt>{{ presentation.advisorText('residents-housing') }}</dt><dd>{{ card.residents }} / {{ card.capacity }}</dd>
-            <dt>{{ presentation.advisorText('employed-available') }}</dt><dd>{{ card.employed }} / {{ card.available }}</dd>
+            <dt>{{ presentation.advisorText('residents-housing') }}</dt><dd>{{ integers.format(card.residents) }} / {{ integers.format(card.capacity) }}</dd>
+            <dt>{{ presentation.advisorText('employed-available') }}</dt><dd>{{ integers.format(card.employed) }} / {{ integers.format(card.available) }}</dd>
             <dt>{{ presentation.advisorText('satisfaction') }}</dt>
             <dd>{{ card.residents ? numbers.format(card.satisfaction.current) + ' / 100 · ' + presentation.advisorTrendLabel(card.satisfaction.trend) : presentation.advisorText('no-residents') }}</dd>
             <dt>{{ presentation.resourceName(resources.Water) }} · {{ presentation.advisorText('water-stock-balance') }}</dt><dd>{{ numbers.format(card.water.stock) }} / {{ signed.format(card.water.balance) }}</dd>

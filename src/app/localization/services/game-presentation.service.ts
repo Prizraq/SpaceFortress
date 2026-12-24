@@ -17,10 +17,12 @@ import type { AdvisorRecommendation, AdvisorUiText } from '../../game-session/mo
 import type { FinancialWarningMessage } from '../../game-session/models/interface/financial-warning-message';
 import { SUMMARY_TABS } from '../../game-session/models/class/game-session-constants';
 import { LocalizationService } from './localization.service';
+import { NumberFormattingService } from './number-formatting.service';
 
 @Injectable({ providedIn: 'root' })
 export class GamePresentationService {
   private readonly localization = inject(LocalizationService);
+  private readonly numberFormatting = inject(NumberFormattingService);
   private text(key: string): string {
     return this.localization.translate(key);
   }
@@ -49,7 +51,7 @@ export class GamePresentationService {
     const params = problem.code === 'launch-gas-insufficient'
       ? { requiredGas: problem.requiredGas }
       : problem.code === 'over-capacity'
-        ? { used: problem.used, capacity: problem.capacity }
+        ? { used: this.numberFormatting.format(Number(problem.used), { maximumFractionDigits: 2 }), capacity: this.numberFormatting.format(problem.capacity) }
         : {};
     return this.localization.translate(`game.errors.trade.${problem.code}`, params);
   }

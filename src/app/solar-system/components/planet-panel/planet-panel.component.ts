@@ -6,6 +6,8 @@ import { SpaceshipType } from '../../../shipyard/models/enum/spaceship-type';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 import { ProducedResource } from '../../../planet/models/enum/produced-resource';
 import { LocalizationService } from '../../../localization/services/localization.service';
+import { HUNDREDTHS_FORMAT_OPTIONS, INTEGER_FORMAT_OPTIONS } from '../../../shared/models/class/number-format-constants';
+import { NumberFormattingService } from '../../../localization/services/number-formatting.service';
 
 @Component({
   selector: 'app-planet-panel',
@@ -18,11 +20,13 @@ export class PlanetPanelComponent {
   private readonly game = inject(GameSessionService);
   readonly localization = inject(LocalizationService);
   readonly presentation = inject(GamePresentationService);
+  private readonly numberFormatting = inject(NumberFormattingService);
   readonly resource = ProducedResource;
   readonly finances = computed(() =>
     this.game.colonyFinances().find((colony) => colony.planetId === this.planet().id),
   );
-  readonly numbers = HUNDREDTHS_FORMAT;
+  readonly numbers = this.numberFormatting.formatter(HUNDREDTHS_FORMAT_OPTIONS);
+  readonly integers = this.numberFormatting.formatter(INTEGER_FORMAT_OPTIONS);
   readonly closed = output<void>();
   readonly opened = output<void>();
   readonly colonized = output<void>();
@@ -47,4 +51,3 @@ export class PlanetPanelComponent {
     );
   });
 }
-import { HUNDREDTHS_FORMAT } from '../../../shared/models/class/number-format-constants';

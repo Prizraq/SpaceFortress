@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, ElementRef, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
-import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
+import { TENTHS_FORMAT_OPTIONS } from '../../../shared/models/class/number-format-constants';
 import { formatDuration } from '../../../shared/helpers/format-duration';
 import { SpaceshipType } from '../../models/enum/spaceship-type';
 import { ShipyardConstants } from '../../models/class/shipyard-constants';
@@ -10,6 +10,7 @@ import { technology } from '../../../research/domain/research-catalogue';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 import { LocalizationService } from '../../../localization/services/localization.service';
 import { ProducedResource } from '../../../planet/models/enum/produced-resource';
+import { NumberFormattingService } from '../../../localization/services/number-formatting.service';
 
 @Component({
   selector: 'app-shipyard-dialog',
@@ -20,6 +21,7 @@ export class ShipyardDialogComponent implements AfterViewInit, OnInit {
   private readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
   readonly localization = inject(LocalizationService);
+  private readonly numberFormatting = inject(NumberFormattingService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly panels = viewChild.required<ElementRef<HTMLDivElement>>('panels');
   readonly preferredColony = input<string>();
@@ -37,7 +39,7 @@ export class ShipyardDialogComponent implements AfterViewInit, OnInit {
   readonly definitions = ShipyardConstants.SPACESHIPS;
   readonly ships = this.game.spaceships;
   readonly paused = this.game.paused;
-  readonly numbers = TENTHS_FORMAT;
+  readonly numbers = this.numberFormatting.formatter(TENTHS_FORMAT_OPTIONS);
   readonly duration = formatDuration;
   readonly colonies = computed(() => {
     const groups = new Map<string, { id: string; name: string; facilities: ShipyardFacility[] }>();

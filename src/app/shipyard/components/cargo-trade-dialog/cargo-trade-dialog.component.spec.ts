@@ -244,6 +244,8 @@ describe('CargoTradeDialogComponent', () => {
   it('updates a typed trade error and its parameters when the language changes', async () => {
     game.startTrade.mockReturnValue({ code: 'launch-gas-insufficient', requiredGas: 35 });
     const root: HTMLElement = fixture.nativeElement;
+    const title = root.querySelector('#trade-title');
+    const closeButton = root.querySelector('button.close');
     const select = root.querySelector<HTMLSelectElement>('#trade-origin')!;
     select.value = first.id;
     select.dispatchEvent(new Event('change'));
@@ -253,6 +255,8 @@ describe('CargoTradeDialogComponent', () => {
     fixture.detectChanges();
     expect(root.querySelector('[role="alert"]')?.textContent?.trim())
       .toBe('Для груза и запуска требуется 35 газа.');
+    expect(title?.textContent).toBe('ТОРГОВАЯ ПЕРЕВОЗКА');
+    expect(closeButton?.getAttribute('aria-label')).toBe('Закрыть диалог');
     expect(fixture.componentInstance.error()).toEqual({ code: 'launch-gas-insufficient', requiredGas: 35 });
     expect(game.startTrade).toHaveBeenCalledTimes(1);
 
@@ -260,6 +264,8 @@ describe('CargoTradeDialogComponent', () => {
     fixture.detectChanges();
     expect(root.querySelector('[role="alert"]')?.textContent?.trim())
       .toBe('The cargo and launch require 35 gas.');
+    expect(title?.textContent).toBe('CARGO DELIVERY');
+    expect(closeButton?.getAttribute('aria-label')).toBe('Close dialog');
     expect(fixture.componentInstance.error()).toEqual({ code: 'launch-gas-insufficient', requiredGas: 35 });
     expect(game.startTrade).toHaveBeenCalledTimes(1);
 
@@ -267,12 +273,16 @@ describe('CargoTradeDialogComponent', () => {
     fixture.detectChanges();
     expect(root.querySelector('[role="alert"]')?.textContent?.trim())
       .toBe('貨物の輸送と打ち上げには35ガスが必要です。');
+    expect(title?.textContent).toBe('貨物輸送');
+    expect(closeButton?.getAttribute('aria-label')).toBe('ダイアログを閉じる');
     expect(fixture.componentInstance.error()).toEqual({ code: 'launch-gas-insufficient', requiredGas: 35 });
 
     await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Russian);
     fixture.detectChanges();
     expect(root.querySelector('[role="alert"]')?.textContent?.trim())
       .toBe('Для груза и запуска требуется 35 газа.');
+    expect(title?.textContent).toBe('ТОРГОВАЯ ПЕРЕВОЗКА');
+    expect(closeButton?.getAttribute('aria-label')).toBe('Закрыть диалог');
     expect(fixture.componentInstance.error()).toEqual({ code: 'launch-gas-insufficient', requiredGas: 35 });
     expect(game.startTrade).toHaveBeenCalledTimes(1);
   });

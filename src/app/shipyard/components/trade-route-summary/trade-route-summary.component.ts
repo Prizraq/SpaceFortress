@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, inject, signal, viewChild } from '@ang
 import { GameSessionService } from '../../../game-session/services/game-session.service';
 import type { TradeRouteProblem } from '../../../game-session/models/interface/operation-problems';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import { LocalizationService } from '../../../localization/services/localization.service';
 import { ShipyardConstants } from '../../models/class/shipyard-constants';
 import type { TradeRoute } from '../../models/interface/trade-route';
 import { TradeRouteDialogComponent } from '../trade-route-dialog/trade-route-dialog.component';
@@ -16,6 +17,7 @@ import { TradeRouteDialogComponent } from '../trade-route-dialog/trade-route-dia
 export class TradeRouteSummaryComponent {
   private readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
+  readonly localization = inject(LocalizationService);
   private readonly confirmation = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
   readonly dialogOpen = signal(false);
   readonly editing = signal<TradeRoute | null>(null);

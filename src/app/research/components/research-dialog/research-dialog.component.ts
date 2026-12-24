@@ -2,18 +2,19 @@ import {
   AfterViewInit, Component, ElementRef, OnInit, computed, inject, input, output, signal, viewChild, viewChildren,
 } from '@angular/core';
 import { GameSessionService } from '../../../game-session/services/game-session.service';
-import { BUILDING_STATUS_LABELS } from '../../../planet/models/class/building-label-constants';
 import { formatDuration } from '../../../shared/helpers/format-duration';
-import { TENTHS_FORMAT } from '../../../shared/models/class/number-format-constants';
+import { TENTHS_FORMAT_OPTIONS } from '../../../shared/models/class/number-format-constants';
 import { technology } from '../../domain/research-catalogue';
 import { assignedProject, estimateSeconds, missingRequirements, progressFraction, startProblem } from '../../domain/research-rules';
 import { researchGraph } from '../../helpers/research-graph';
-import { RESEARCH_BRANCHES, RESEARCH_BRANCH_KEYS, RESEARCH_RESOURCES, RESEARCH_RESOURCE_KEYS } from '../../models/class/research-constants';
+import { RESEARCH_BRANCH_KEYS, RESEARCH_RESOURCE_KEYS } from '../../models/class/research-constants';
 import type { ResearchBranch } from '../../models/interface/research-branch';
 import type { ResearchDefinition } from '../../models/interface/research-definition';
 import type { ResearchId } from '../../models/interface/research-id';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 import { ProducedResource } from '../../../planet/models/enum/produced-resource';
+import { LocalizationService } from '../../../localization/services/localization.service';
+import { NumberFormattingService } from '../../../localization/services/number-formatting.service';
 
 @Component({
   selector: 'app-research-dialog',
@@ -23,6 +24,8 @@ import { ProducedResource } from '../../../planet/models/enum/produced-resource'
 export class ResearchDialogComponent implements AfterViewInit, OnInit {
   private readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
+  readonly localization = inject(LocalizationService);
+  private readonly numberFormatting = inject(NumberFormattingService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly panels = viewChild.required<ElementRef<HTMLDivElement>>('panels');
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('branchTab');
@@ -34,9 +37,9 @@ export class ResearchDialogComponent implements AfterViewInit, OnInit {
   readonly labId = signal<number | null>(null);
   readonly error = signal<import('../../../game-session/models/interface/operation-problems').ResearchProblem | null>(null);
   readonly branches = RESEARCH_BRANCH_KEYS;
-  readonly branchNames = RESEARCH_BRANCHES;
+  readonly branchName = (branch: ResearchBranch): string => this.localization.translate(`researchDialog.branches.${branch}`);
   readonly researchTime = formatDuration;
-  readonly numbers = TENTHS_FORMAT;
+  readonly numbers = this.numberFormatting.formatter(TENTHS_FORMAT_OPTIONS);
   readonly labs = this.game.laboratories;
   private readonly workingLabIds = computed(() =>
     new Set(this.labs().filter((lab) => lab.efficiency > 0).map((lab) => lab.id)),
@@ -79,23 +82,23 @@ export class ResearchDialogComponent implements AfterViewInit, OnInit {
       labs.find((lab) => lab.efficiency && !assignedProject(this.research(), lab.id))?.id ?? labs[0]?.id ?? null);
   }
 
-  state(definition: ResearchDefinition): string {
-    if (!definition.research) return 'Скоро';
-    if (this.research().completed.includes(definition.id)) return 'Изучено';
+  state(definition: ResearchDefinition): 'comingSoon' | 'completed' | 'working' | 'paused' | 'locked' | 'available' {
+    if (!definition.research) return 'comingSoon';
+    if (this.research().completed.includes(definition.id)) return 'completed';
     const project = this.research().projects.find((item) => item.technologyId === definition.id);
     if (project) {
       return !this.game.paused() && project.labs.some((lab) => this.workingLabIds().has(lab.labId))
-        ? 'В работе' : 'Приостановлено';
+        ? 'working' : 'paused';
     }
-    return missingRequirements(this.research(), definition).length ? 'Закрыто' : 'Открыто';
+    return missingRequirements(this.research(), definition).length ? 'locked' : 'available';
   }
 
   labLabel(id: number): string {
     const lab = this.labs().find((item) => item.id === id);
-    if (!lab) return `Лаборатория #${id}`;
+    if (!lab) return this.localization.translate('researchDialog.labFallback', { id });
     const assigned = assignedProject(this.research(), id);
     const status = assigned ? this.presentation.researchName(technology(assigned.technologyId)) :
-      lab.status ? BUILDING_STATUS_LABELS[lab.status] : 'Свободна';
+      lab.status ? this.presentation.buildingStatus(lab.status) : this.localization.translate('researchDialog.labFree');
     return `${this.presentation.planetName(lab.colony.planet)} · #${id} · ${status}`;
   }
 

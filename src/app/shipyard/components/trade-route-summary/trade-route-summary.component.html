@@ -1,15 +1,15 @@
-<h2>Торговые маршруты</h2>
+<h2>{{ localization.translate('tradeRouteSummary.title') }}</h2>
 @if (error() && pendingDelete() === null) { <p class="error" role="alert">{{ errorText() }}</p> }
 @for (item of routes(); track item.route.id) {
   <article [attr.data-trade-route]="item.route.id">
     <header>
       <h3>{{ item.shipName }}</h3>
-      <span [class.paused]="item.route.paused">{{ item.route.paused ? 'Приостановлен' : 'Активен' }}</span>
+      <span [class.paused]="item.route.paused">{{ localization.translate(item.route.paused ? 'tradeRouteSummary.paused' : 'tradeRouteSummary.active') }}</span>
     </header>
     <dl>
-      <dt>Начальная колония</dt><dd>{{ item.origin }}</dd>
-      <dt>Остановки</dt><dd>{{ item.stops.join(' → ') }}</dd>
-      <dt>Тип</dt><dd>{{ item.route.cyclic ? 'Циклический' : 'Открытый' }}</dd>
+      <dt>{{ localization.translate('tradeRouteSummary.origin') }}</dt><dd>{{ item.origin }}</dd>
+      <dt>{{ localization.translate('tradeRouteSummary.stops') }}</dt><dd>{{ item.stops.join(' → ') }}</dd>
+      <dt>{{ localization.translate('tradeRouteSummary.type') }}</dt><dd>{{ localization.translate(item.route.cyclic ? 'tradeRouteSummary.cyclic' : 'tradeRouteSummary.open') }}</dd>
     </dl>
     @if (item.wait.waiting && item.wait.reason) {
       <p class="waiting" role="status">
@@ -17,31 +17,32 @@
       </p>
     }
     <div class="actions">
-      <button type="button" class="ui-button" (click)="openEdit(item.route)">Изменить</button>
+      <button type="button" class="ui-button" [attr.aria-label]="localization.translate('tradeRouteSummary.editAria', { ship: item.shipName })" (click)="openEdit(item.route)">{{ localization.translate('tradeRouteSummary.edit') }}</button>
       @if (item.wait.waiting) {
         <button type="button" class="ui-button" [disabled]="!item.wait.canManualLaunch"
-          (click)="manualLaunch(item.route.id)">Запустить частично</button>
+          [attr.aria-label]="localization.translate('tradeRouteSummary.manualLaunchAria', { ship: item.shipName })"
+          (click)="manualLaunch(item.route.id)">{{ localization.translate('tradeRouteSummary.manualLaunch') }}</button>
       }
       <button type="button" class="ui-button" (click)="toggle(item.route)">
-        {{ item.route.paused ? 'Возобновить' : 'Приостановить' }}
+        {{ localization.translate(item.route.paused ? 'tradeRouteSummary.resume' : 'tradeRouteSummary.pause') }}
       </button>
-      <button type="button" class="ui-button ui-button--danger danger" (click)="askDelete(item.route.id)">Удалить</button>
+      <button type="button" class="ui-button ui-button--danger danger" [attr.aria-label]="localization.translate('tradeRouteSummary.deleteAria', { ship: item.shipName })" (click)="askDelete(item.route.id)">{{ localization.translate('tradeRouteSummary.delete') }}</button>
     </div>
   </article>
 } @empty {
-  <p>Торговых маршрутов пока нет.</p>
+  <p>{{ localization.translate('tradeRouteSummary.empty') }}</p>
 }
-<button type="button" class="create ui-button" (click)="openCreate()">Создать маршрут</button>
+<button type="button" class="create ui-button" (click)="openCreate()">{{ localization.translate('tradeRouteSummary.create') }}</button>
 @if (dialogOpen()) {
   <app-trade-route-dialog [route]="editing()" (closed)="dialogClosed()" />
 }
 
 <dialog #confirmation class="ui-dialog ui-dialog--small" aria-labelledby="route-delete-title" (close)="pendingDelete.set(null)">
-  <h3 id="route-delete-title">Удалить торговый маршрут?</h3>
-  <p>Маршрут будет удалён, а корабль снова станет доступен для назначений.</p>
+  <h3 id="route-delete-title">{{ localization.translate('tradeRouteSummary.deleteTitle') }}</h3>
+  <p>{{ localization.translate('tradeRouteSummary.deleteExplanation') }}</p>
   @if (error() && pendingDelete() !== null) { <p class="error" role="alert">{{ errorText() }}</p> }
   <div class="confirm-actions">
-    <button type="button" class="ui-button" autofocus (click)="closeConfirmation()">Назад</button>
-    <button type="button" class="ui-button ui-button--danger danger" (click)="deleteRoute()">Удалить</button>
+    <button type="button" class="ui-button" autofocus (click)="closeConfirmation()">{{ localization.translate('tradeRouteSummary.back') }}</button>
+    <button type="button" class="ui-button ui-button--danger danger" (click)="deleteRoute()">{{ localization.translate('tradeRouteSummary.delete') }}</button>
   </div>
 </dialog>

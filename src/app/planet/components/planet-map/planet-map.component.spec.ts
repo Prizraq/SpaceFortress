@@ -63,7 +63,11 @@ describe('PlanetMapComponent', () => {
         useValue: {
           addLangs: vi.fn(),
           use: vi.fn((language: string) => { activeLanguage = language; return of({}); }),
-          instant: vi.fn((key: string) => lookup(activeLanguage === 'ru' ? ru : activeLanguage === 'en' ? en : ja, key) ?? key),
+          instant: vi.fn((key: string, params?: Record<string, unknown>) => {
+            const value = lookup(activeLanguage === 'ru' ? ru : activeLanguage === 'en' ? en : ja, key) ?? key;
+            return value.replace(/{{\s*(\w+)\s*}}/g, (match, name: string) =>
+              params?.[name] === undefined ? match : String(params[name]));
+          }),
         },
       }],
     }).compileComponents();
@@ -112,6 +116,22 @@ describe('PlanetMapComponent', () => {
         ...options,
       }),
     );
+
+  it('updates map labels and accessibility text when the language changes', async () => {
+    const back = fixture.nativeElement.querySelector('.back-button') as HTMLButtonElement;
+    const resources = fixture.nativeElement.querySelector('.resource-bar') as HTMLElement;
+    const tile = fixture.nativeElement.querySelector('[data-tile="0"]') as Element;
+    expect(back.textContent?.trim()).toBe('К системе');
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.English);
+    fixture.detectChanges();
+    expect(back.textContent?.trim()).toBe('Back to system');
+    expect(resources.getAttribute('aria-label')).toBe('Colony resources');
+    expect(tile.getAttribute('aria-label')).toBe('Tile 1');
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Japanese);
+    fixture.detectChanges();
+    expect(back.textContent?.trim()).toBe('恒星系へ');
+    expect(tile.getAttribute('aria-label')).toBe('区画 1');
+  });
 
   it('switches between the live colony overview and building details without losing selection', () => {
     const tabs = Array.from(fixture.nativeElement.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];

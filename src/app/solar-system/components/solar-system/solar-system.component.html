@@ -1,7 +1,7 @@
 <div class="session-controls">
   <div class="connection" [class.disconnected]="game.paused()">
     <span role="status" data-connection [title]="connectionDescription()" [attr.aria-label]="connectionDescription()">
-      <i aria-hidden="true"></i>{{ game.paused() ? 'Связь прервана' : 'Связь установлена' }}
+      <i aria-hidden="true"></i>{{ localization.translate(game.paused() ? 'solarSystem.connection.interrupted' : 'solarSystem.connection.established') }}
     </span>
     <button
       class="pause-button"
@@ -9,8 +9,8 @@
       data-pause-toggle
       [attr.aria-pressed]="game.manualPaused()"
       [disabled]="game.systemPaused() || game.tabHidden()"
-      [attr.aria-label]="game.paused() ? 'Продолжить игру' : 'Приостановить игру'"
-      [title]="game.paused() ? 'Продолжить игру (Пробел)' : 'Приостановить игру (Пробел)'"
+      [attr.aria-label]="pauseLabel()"
+      [title]="pauseTitle()"
       aria-keyshortcuts="Space"
       (click)="togglePause()"
     ><app-game-icon [name]="game.paused() ? 'play' : 'pause'" /></button>
@@ -25,14 +25,19 @@
 }
 <div class="game-wrapper" [hidden]="!!surfacePlanet()">
   <header class="map-header">
-    <div><span class="eyebrow">НАВИГАЦИОННЫЙ КОМПЛЕКС / 01</span><h1>Система Гелиос</h1></div>
+    <div>
+      <span class="eyebrow">{{ localization.translate('solarSystem.map.navigationComplex') }}</span>
+      <h1>{{ localization.translate('solarSystem.map.systemName') }}</h1>
+    </div>
   </header>
 
-  <div #pixiContainer class="canvas-container" role="img" aria-label="Голографическая карта звезды Гелиос и трёх планет"></div>
+  <div #pixiContainer class="canvas-container" role="img" [attr.aria-label]="localization.translate('solarSystem.map.canvasAria')"></div>
   <div class="orbital-tools">
-    <div class="planet-picker" aria-label="Планеты системы">
+    <div class="planet-picker" [attr.aria-label]="localization.translate('solarSystem.map.planetsLabel')">
       @for (planet of planets; track planet.id) {
-        <button class="planet-target" type="button" (click)="selectPlanet(planet)" [attr.aria-label]="'Выбрать планету ' + presentation.planetName(planet)" [attr.aria-pressed]="selectedPlanet() === planet">
+        <button class="planet-target" type="button" (click)="selectPlanet(planet)"
+          [attr.aria-label]="localization.translate('solarSystem.map.selectPlanet', { planet: presentation.planetName(planet) })"
+          [attr.aria-pressed]="selectedPlanet() === planet">
           <span class="target-dot"></span> {{ presentation.planetName(planet) }} <span class="target-code">0{{ $index + 1 }}</span>
         </button>
       }
@@ -47,42 +52,49 @@
       (colonized)="colonizePlanet(planet)" (tradeRequested)="openTradeDialog($event)" />
   }
   @if (selectedFlight(); as flight) {
-    <section class="planet-panel flight-panel" aria-label="Информация о перелёте">
+    <section class="planet-panel flight-panel" [attr.aria-label]="localization.translate('solarSystem.flight.information')">
       <div class="panel-topline">
-        <span>ПЕРЕЛЁТ / {{ flight.mission === 'trade' ? 'ТОРГОВЫЙ ГРУЗ' : 'КОЛОНИЗАЦИЯ' }}</span>
-        <button type="button" class="close-button" (click)="closePanel()" aria-label="Закрыть">&times;</button>
+        <span>{{ localization.translate('solarSystem.flight.panelLabel') }} /
+          {{ localization.translate(flight.mission === 'trade' ? 'solarSystem.flight.tradeCargo' : 'solarSystem.flight.colonization') }}</span>
+        <button type="button" class="close-button" (click)="closePanel()"
+          [attr.aria-label]="localization.translate('solarSystem.flight.close')"
+          [title]="localization.translate('solarSystem.flight.close')">&times;</button>
       </div>
       <div class="flight-heading">
         <img [src]="flight.mission === 'trade' ? 'assets/spaceships/CargoSpaceship.png' : 'assets/spaceships/Colony.png'"
-          [alt]="flight.mission === 'trade' ? 'Грузовой корабль' : 'Корабль-колонизатор'" />
+          [alt]="localization.translate(flight.mission === 'trade' ? 'solarSystem.flight.cargoShipAlt' : 'solarSystem.flight.colonyShipAlt')" />
         <div>
-          <span>{{ flight.mission === 'trade' ? 'Малый грузовой корабль' : 'Корабль-колонизатор' }}</span>
-          <strong>{{ flight.mission === 'trade' ? 'РАЗОВАЯ ПЕРЕВОЗКА' : (flight.recalling ? 'ВОЗВРАЩЕНИЕ' : 'КОЛОНИЗАЦИЯ') }}</strong>
+          <span>{{ localization.translate(flight.mission === 'trade' ? 'game.spaceships.cargo.name' : 'game.spaceships.colony.name') }}</span>
+          <strong>{{ localization.translate(flight.mission === 'trade'
+            ? 'solarSystem.flight.oneWayTrade'
+            : (flight.recalling ? 'solarSystem.flight.returning' : 'solarSystem.flight.colonizationOperation')) }}</strong>
         </div>
       </div>
       <dl class="telemetry">
-        <div><dt>Отправление</dt><dd>{{ planetName(flight.originPlanetId) }}</dd></div>
-        <div><dt>Назначение</dt><dd>{{ planetName(flight.destinationPlanetId) }}</dd></div>
-        <div><dt>Прибытие через</dt><dd>{{ ((flight.arrivesAt - game.clock()) / 1000).toFixed(0) }} с</dd></div>
+        <div><dt>{{ localization.translate('solarSystem.flight.departure') }}</dt><dd>{{ planetName(flight.originPlanetId) }}</dd></div>
+        <div><dt>{{ localization.translate('solarSystem.flight.destination') }}</dt><dd>{{ planetName(flight.destinationPlanetId) }}</dd></div>
+        <div><dt>{{ localization.translate('solarSystem.flight.arrival') }}</dt><dd>{{ localization.translate('solarSystem.flight.seconds', { seconds: ((flight.arrivesAt - game.clock()) / 1000).toFixed(0) }) }}</dd></div>
         @if (flight.mission === 'trade') {
-          <div><dt>Груз</dt><dd>{{ flight.cargo.minerals }} мин · {{ flight.cargo.gas }} газ · {{ flight.cargo.water }} вода · {{ flight.cargo.food }} пища</dd></div>
+          <div><dt>{{ localization.translate('solarSystem.flight.cargo') }}</dt><dd>{{ flight.cargo.minerals }} {{ resourceNames().minerals }} · {{ flight.cargo.gas }} {{ resourceNames().gas }} · {{ flight.cargo.water }} {{ resourceNames().water }} · {{ flight.cargo.food }} {{ resourceNames().food }}</dd></div>
         }
       </dl>
       @if (flight.mission === 'colonize') {
-        <button class="flight-action" type="button" [disabled]="flight.recalling" (click)="recallSelectedFlight()">Отозвать</button>
+        <button class="flight-action" type="button" [disabled]="flight.recalling" (click)="recallSelectedFlight()"
+          [attr.aria-label]="localization.translate('solarSystem.flight.recall')"
+          [title]="localization.translate('solarSystem.flight.recall')">{{ localization.translate('solarSystem.flight.recall') }}</button>
       }
     </section>
   }
   @if (colonizationError()) {
     <p class="action-error" role="alert">{{ colonizationErrorText() }}</p>
   }
-  @if (tradeNotice(); as notice) {
-    @if (notice) { <p class="trade-notice" role="status">{{ notice }}</p> }
+  @if (tradeNoticeText(); as noticeText) {
+    @if (noticeText) { <p class="trade-notice" role="status">{{ noticeText }}</p> }
   }
 
   <footer class="map-footer">
-    <span><i></i> ОРБИТАЛЬНАЯ ПРОЕКЦИЯ</span>
-    <span>ГЕЛИОС <b> / </b> СЕКТОР 001</span>
+    <span><i></i> {{ localization.translate('solarSystem.footer.orbitalProjection') }}</span>
+    <span>{{ localization.translate('solarSystem.footer.systemCode') }} <b> / </b> {{ localization.translate('solarSystem.footer.sector') }}</span>
   </footer>
 </div>
 
@@ -96,11 +108,13 @@
     <app-shipyard-dialog [preferredColony]="request.colonyId" (closed)="shipyardDialog.set(null)" />
   }
 } @loading {
-  @if (shipyardDialog()) { <span role="status">Загрузка производственного контура…</span> }
+  @if (shipyardDialog()) { <span role="status">{{ localization.translate('solarSystem.defer.shipyardLoading') }}</span> }
 } @error {
   @if (shipyardDialog()) {
-    <p role="alert">Не удалось загрузить производственный контур. Перезагрузите страницу.</p>
-    <button type="button" (click)="shipyardDialog.set(null)">Закрыть</button>
+    <p role="alert">{{ localization.translate('solarSystem.defer.shipyardError') }}</p>
+    <button type="button" (click)="shipyardDialog.set(null)"
+      [attr.aria-label]="localization.translate('solarSystem.defer.close')"
+      [title]="localization.translate('solarSystem.defer.close')">{{ localization.translate('solarSystem.defer.close') }}</button>
   }
 }
 
@@ -109,11 +123,13 @@
     <app-research-dialog [preferredLab]="request.labId" (closed)="researchDialog.set(null)" />
   }
 } @loading {
-  @if (researchDialog()) { <span role="status">Загрузка дерева технологий…</span> }
+  @if (researchDialog()) { <span role="status">{{ localization.translate('solarSystem.defer.researchLoading') }}</span> }
 } @error {
   @if (researchDialog()) {
-    <p role="alert">Не удалось загрузить дерево технологий. Перезагрузите страницу.</p>
-    <button type="button" (click)="researchDialog.set(null)">Закрыть</button>
+    <p role="alert">{{ localization.translate('solarSystem.defer.researchError') }}</p>
+    <button type="button" (click)="researchDialog.set(null)"
+      [attr.aria-label]="localization.translate('solarSystem.defer.close')"
+      [title]="localization.translate('solarSystem.defer.close')">{{ localization.translate('solarSystem.defer.close') }}</button>
   }
 }
 @defer (when tradeDestination() !== null) {
@@ -122,10 +138,12 @@
       (closed)="tradeDestination.set(null)" (sent)="showTradeSuccess($event)" />
   }
 } @loading {
-  @if (tradeDestination()) { <span role="status">Загрузка торговой перевозки…</span> }
+  @if (tradeDestination()) { <span role="status">{{ localization.translate('solarSystem.defer.tradeLoading') }}</span> }
 } @error {
   @if (tradeDestination()) {
-    <p role="alert">Не удалось загрузить диалог перевозки. Перезагрузите страницу.</p>
-    <button type="button" (click)="tradeDestination.set(null)">Закрыть</button>
+    <p role="alert">{{ localization.translate('solarSystem.defer.tradeError') }}</p>
+    <button type="button" (click)="tradeDestination.set(null)"
+      [attr.aria-label]="localization.translate('solarSystem.defer.close')"
+      [title]="localization.translate('solarSystem.defer.close')">{{ localization.translate('solarSystem.defer.close') }}</button>
   }
 }

@@ -99,7 +99,175 @@ describe('SolarSystemComponent', () => {
     component.openTradeDialog(destination.id);
     expect(component.tradeDestination()).toBe(destination.id);
     component.showTradeSuccess(destination.name);
-    expect(component.tradeNotice()).toContain(destination.name);
+    expect(component.tradeNoticeText()).toContain(destination.name);
+  });
+
+  it.each([
+    [LanguageCode.Russian, 'НАВИГАЦИОННЫЙ КОМПЛЕКС / 01', 'Система Гелиос', 'Связь установлена'],
+    [LanguageCode.English, 'NAVIGATION COMPLEX / 01', 'Helios System', 'Connection established'],
+    [LanguageCode.Japanese, 'ナビゲーション複合施設 / 01', 'ヘリオス星系', '接続確立'],
+  ] as const)('localizes main solar-system elements in %s', async (language, eyebrow, systemName, connection) => {
+    await TestBed.inject(LocalizationService).switchLanguage(language);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.eyebrow')?.textContent?.trim()).toBe(eyebrow);
+    expect(root.querySelector('.map-header h1')?.textContent?.trim()).toBe(systemName);
+    expect(root.querySelector('[data-connection]')?.textContent?.trim()).toContain(connection);
+  });
+
+  it('keeps connectionDescription reactive and covers all pause states', async () => {
+    expect(component.connectionDescription()).toBe('Игра идёт');
+    component.game.setManualPaused(true);
+    fixture.detectChanges();
+    expect(component.connectionDescription()).toBe('Ручная пауза');
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.English);
+    expect(component.connectionDescription()).toBe('Manual pause');
+
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    fixture.detectChanges();
+    expect(component.connectionDescription()).toBe('Paused: tab hidden');
+
+    component.game.setSystemPaused(true);
+    fixture.detectChanges();
+    expect(component.connectionDescription()).toBe('Service stop');
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Japanese);
+    expect(component.connectionDescription()).toBe('サービス停止');
+  });
+
+  it('updates pause button labels, title and Space shortcut in every language', async () => {
+    const expected = [
+      [LanguageCode.Russian, 'Приостановить игру', 'Приостановить игру (Пробел)'],
+      [LanguageCode.English, 'Pause game', 'Pause game (Space)'],
+      [LanguageCode.Japanese, 'ゲームを一時停止', 'ゲームを一時停止（Space）'],
+    ] as const;
+    for (const [language, label, title] of expected) {
+      await TestBed.inject(LocalizationService).switchLanguage(language);
+      fixture.detectChanges();
+      const pause = fixture.nativeElement.querySelector('[data-pause-toggle]') as HTMLButtonElement;
+      expect(pause.getAttribute('aria-label')).toBe(label);
+      expect(pause.title).toBe(title);
+    }
+
+    component.game.setManualPaused(true);
+    fixture.detectChanges();
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.English);
+    fixture.detectChanges();
+    const pause = fixture.nativeElement.querySelector('[data-pause-toggle]') as HTMLButtonElement;
+    expect(pause.getAttribute('aria-label')).toBe('Resume game');
+    expect(pause.title).toBe('Resume game (Space)');
+  });
+
+  it('localizes planet selection labels and updates the same fixture without recreation', async () => {
+    const fixtureId = fixture.componentInstance;
+    for (const [language, planetName, label] of [
+      [LanguageCode.Russian, 'Борея-4', 'Выбрать планету Борея-4'],
+      [LanguageCode.English, 'Boreya-4', 'Select planet Boreya-4'],
+      [LanguageCode.Japanese, 'ボレア4', 'ボレア4を選択'],
+    ] as const) {
+      await TestBed.inject(LocalizationService).switchLanguage(language);
+      fixture.detectChanges();
+      expect(fixture.componentInstance).toBe(fixtureId);
+      const targets = Array.from(
+        fixture.nativeElement.querySelectorAll('.planet-target'),
+      ) as HTMLButtonElement[];
+      const target = targets.find((item) => item.textContent?.includes(planetName));
+      expect(target).toBeTruthy();
+      expect(target?.getAttribute('aria-label')).toBe(label);
+    }
+  });
+
+  it('localizes trade and colonization flight panels with dynamic planet names and cargo resources', async () => {
+    const [origin, destination] = component.planets;
+    component.game.openPlanet(origin);
+    component.game.openPlanet(destination);
+    const save = component.game.createSave(new Date());
+    component.game.restoreSave({
+      ...save,
+      spaceships: {
+        nextId: 3,
+        ships: [],
+        projects: [],
+        flights: [
+          {
+            id: 1, type: 'cargo', mission: 'trade',
+            originPlanetId: origin.id, destinationPlanetId: destination.id,
+            startedAt: save.gameTime, arrivesAt: save.gameTime + 6000,
+            cargo: { minerals: 12, gas: 3, water: 4, food: 5 },
+          },
+          {
+            id: 2, type: 'colony', mission: 'colonize',
+            originPlanetId: origin.id, destinationPlanetId: destination.id,
+            startedAt: save.gameTime, arrivesAt: save.gameTime + 8000,
+            recalling: false,
+          },
+        ],
+      },
+    });
+    expect(component.game.spaceships().flights?.map((flight) => flight.id)).toEqual([1, 2]);
+    fixture.detectChanges();
+    component.selectedFlightId.set(1);
+    fixture.detectChanges();
+    expect(component.selectedFlight()?.id).toBe(1);
+    expect(fixture.nativeElement.querySelector('.flight-panel')?.textContent).toContain('ТОРГОВЫЙ ГРУЗ');
+    expect(fixture.nativeElement.querySelector('.flight-panel')?.textContent).toContain('12 Минералы');
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.English);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.flight-panel')?.textContent).toContain('TRADE CARGO');
+    expect(fixture.nativeElement.querySelector('.flight-panel')?.textContent).toContain('Minerals');
+
+    component.selectedFlightId.set(2);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.flight-panel')?.textContent).toContain('COLONIZATION');
+    expect(fixture.nativeElement.querySelector('.flight-action')?.getAttribute('aria-label')).toBe('Recall');
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Japanese);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.flight-panel')?.textContent).toContain('植民地化');
+  });
+
+  it('updates successful trade notice and colonization/recall errors when language changes', async () => {
+    const destination = component.planets[0];
+    component.showTradeSuccess(destination.name);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.trade-notice')?.textContent)
+      .toContain(destination.name);
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.English);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.trade-notice')?.textContent)
+      .toContain('The cargo ship was sent to planet');
+    expect(fixture.nativeElement.querySelector('.trade-notice')?.textContent)
+      .toContain(component.presentation.planetName(destination));
+
+    component.colonizationError.set({ code: 'flight-missing' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.action-error')?.textContent)
+      .toBe('Flight not found.');
+
+    await TestBed.inject(LocalizationService).switchLanguage(LanguageCode.Russian);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.action-error')?.textContent)
+      .toBe('Перелёт больше не найден.');
+  });
+
+  it('provides loading and error texts for all three defer components in all languages', async () => {
+    for (const [language, loading, error] of [
+      [LanguageCode.Russian, 'Загрузка производственного контура…', 'Не удалось загрузить производственный контур. Перезагрузите страницу.'],
+      [LanguageCode.English, 'Loading production line…', 'Could not load the production line. Reload the page.'],
+      [LanguageCode.Japanese, '生産ラインを読み込み中…', '生産ラインを読み込めませんでした。ページを再読み込みしてください。'],
+    ] as const) {
+      await TestBed.inject(LocalizationService).switchLanguage(language);
+      const localization = TestBed.inject(LocalizationService);
+      expect(localization.translate('solarSystem.defer.shipyardLoading')).toBe(loading);
+      expect(localization.translate('solarSystem.defer.shipyardError')).toBe(error);
+      expect(localization.translate('solarSystem.defer.researchLoading')).toBeTruthy();
+      expect(localization.translate('solarSystem.defer.researchError')).toBeTruthy();
+      expect(localization.translate('solarSystem.defer.tradeLoading')).toBeTruthy();
+      expect(localization.translate('solarSystem.defer.tradeError')).toBeTruthy();
+    }
   });
 
   it('updates an existing colonization result in the DOM when the language changes without retrying the operation', async () => {

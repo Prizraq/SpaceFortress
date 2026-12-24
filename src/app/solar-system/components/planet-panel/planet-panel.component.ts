@@ -5,6 +5,7 @@ import { BuildingType } from '../../../planet/models/enum/building-type';
 import { SpaceshipType } from '../../../shipyard/models/enum/spaceship-type';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
 import { ProducedResource } from '../../../planet/models/enum/produced-resource';
+import { LocalizationService } from '../../../localization/services/localization.service';
 
 @Component({
   selector: 'app-planet-panel',
@@ -15,6 +16,7 @@ import { ProducedResource } from '../../../planet/models/enum/produced-resource'
 export class PlanetPanelComponent {
   readonly planet = input.required<Planet>();
   private readonly game = inject(GameSessionService);
+  readonly localization = inject(LocalizationService);
   readonly presentation = inject(GamePresentationService);
   readonly resource = ProducedResource;
   readonly finances = computed(() =>

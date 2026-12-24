@@ -24,7 +24,9 @@ import { ResearchDialogComponent } from '../../../research/components/research-d
 import { ShipyardDialogComponent } from '../../../shipyard/components/shipyard-dialog/shipyard-dialog.component';
 import { CargoTradeDialogComponent } from '../../../shipyard/components/cargo-trade-dialog/cargo-trade-dialog.component';
 import { GamePresentationService } from '../../../localization/services/game-presentation.service';
+import { LocalizationService } from '../../../localization/services/localization.service';
 import type { ColonizationProblem, RecallFlightProblem } from '../../../game-session/models/interface/operation-problems';
+import { ProducedResource } from '../../../planet/models/enum/produced-resource';
 
 @Component({
   selector: 'app-solar-system',
@@ -44,12 +46,37 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly game = inject(GameSessionService);
   readonly presentation = inject(GamePresentationService);
+  readonly localization = inject(LocalizationService);
   readonly connectionDescription = computed(() => {
-    if (this.game.systemPaused()) return 'Служебная остановка';
-    if (this.game.tabHidden()) return 'Пауза: вкладка скрыта';
-    if (this.game.manualPaused()) return 'Ручная пауза';
-    return 'Игра идёт';
+    if (this.game.systemPaused()) return this.localization.translate('solarSystem.connection.systemPaused');
+    if (this.game.tabHidden()) return this.localization.translate('solarSystem.connection.tabHidden');
+    if (this.game.manualPaused()) return this.localization.translate('solarSystem.connection.manualPaused');
+    return this.localization.translate('solarSystem.connection.running');
   });
+  readonly pauseLabel = computed(() =>
+    this.localization.translate(this.game.paused()
+      ? 'solarSystem.pause.resume'
+      : 'solarSystem.pause.pause'),
+  );
+  readonly pauseTitle = computed(() =>
+    this.localization.translate(this.game.paused()
+      ? 'solarSystem.pause.resumeWithShortcut'
+      : 'solarSystem.pause.pauseWithShortcut'),
+  );
+  readonly tradeNotice = signal<{ code: 'trade-sent'; destinationPlanetId: string } | null>(null);
+  readonly tradeNoticeText = computed(() => {
+    const notice = this.tradeNotice();
+    if (!notice) return '';
+    return this.localization.translate('solarSystem.notifications.tradeSent', {
+      planet: this.planetName(notice.destinationPlanetId),
+    });
+  });
+  readonly resourceNames = computed(() => ({
+    minerals: this.presentation.resourceName(ProducedResource.Minerals),
+    gas: this.presentation.resourceName(ProducedResource.Gas),
+    water: this.presentation.resourceName(ProducedResource.Water),
+    food: this.presentation.resourceName(ProducedResource.Food),
+  }));
 
   get planets(): readonly Planet[] {
     return this.game.planets();
@@ -75,8 +102,6 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
   readonly researchDialog = signal<{ labId?: number } | null>(null);
   readonly shipyardDialog = signal<{ colonyId?: string } | null>(null);
   readonly tradeDestination = signal<string | null>(null);
-  readonly tradeNotice = signal('');
-
   constructor() {
     effect(() => {
       this.renderer.setMotionPaused(this.game.paused());
@@ -149,7 +174,7 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
 
   selectPlanet(planet: Planet): void {
     this.tradeDestination.set(null);
-    this.tradeNotice.set('');
+    this.tradeNotice.set(null);
     this.selectedFlightId.set(null);
     this.selectedPlanet.set(planet);
     this.renderer.selectPlanet(planet);
@@ -168,12 +193,18 @@ export class SolarSystemComponent implements AfterViewInit, OnDestroy {
   }
 
   openTradeDialog(destinationPlanetId: string): void {
-    this.tradeNotice.set('');
+    this.tradeNotice.set(null);
     this.tradeDestination.set(destinationPlanetId);
   }
 
   showTradeSuccess(destinationName: string): void {
-    this.tradeNotice.set(`Грузовой корабль отправлен на планету «${destinationName}».`);
+    const destination = this.game.planets().find((planet) =>
+      this.presentation.planetName(planet) === destinationName || planet.name === destinationName,
+    );
+    this.tradeNotice.set({
+      code: 'trade-sent',
+      destinationPlanetId: destination?.id ?? destinationName,
+    });
   }
 
   recallSelectedFlight(): void {

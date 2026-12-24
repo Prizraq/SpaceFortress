@@ -479,5 +479,95 @@
         "financially-disabled": "財政上の理由で施設を停止：{{building}}"
       }
     }
+  },
+  "planetPanel": {
+    "object": "対象",
+    "close": "パネルを閉じる",
+    "telemetry": "惑星テレメトリー",
+    "atmosphereDetected": "大気を検出",
+    "noAtmosphere": "大気なし",
+    "actionsLabel": "惑星の操作",
+    "surface": "地表",
+    "colonize": "植民地化",
+    "sendCargo": "貨物船を送る",
+    "financesLabel": "コロニー財務",
+    "forecast": "予測 / ゲーム分・全体予算",
+    "income": "税収",
+    "maintenance": "維持費",
+    "balance": "コロニー収支",
+    "noConstructionCosts": "建設の一時費用は含まれません。",
+    "spectralAnalysis": "スペクトル分析",
+    "orbit": "軌道",
+    "orbitalPeriod": "公転周期",
+    "radius": "半径",
+    "mass": "質量",
+    "gravity": "重力",
+    "units": {
+      "au": "AU",
+      "days": "日",
+      "km": "km",
+      "earthMass": "M⊕",
+      "gravity": "m/s²"
+    },
+    "resourceSignatures": "資源シグネチャ",
+    "realtimeTelemetry": "リアルタイムテレメトリー"
+  },
+  "solarSystem": {
+    "connection": {
+      "established": "接続確立",
+      "interrupted": "接続中断",
+      "systemPaused": "サービス停止",
+      "tabHidden": "一時停止：タブが非表示",
+      "manualPaused": "手動一時停止",
+      "running": "ゲーム進行中"
+    },
+    "pause": {
+      "pause": "ゲームを一時停止",
+      "resume": "ゲームを再開",
+      "pauseWithShortcut": "ゲームを一時停止（Space）",
+      "resumeWithShortcut": "ゲームを再開（Space）"
+    },
+    "map": {
+      "navigationComplex": "ナビゲーション複合施設 / 01",
+      "systemName": "ヘリオス星系",
+      "canvasAria": "ヘリオス星と3つの惑星のホログラフィック地図",
+      "planetsLabel": "星系の惑星",
+      "selectPlanet": "{{planet}}を選択"
+    },
+    "flight": {
+      "information": "フライト情報",
+      "panelLabel": "フライト",
+      "tradeCargo": "貨物輸送",
+      "colonization": "植民地化",
+      "close": "閉じる",
+      "cargoShipAlt": "貨物船",
+      "colonyShipAlt": "コロニー船",
+      "oneWayTrade": "一回限りの輸送",
+      "returning": "帰還中",
+      "colonizationOperation": "植民地化",
+      "departure": "出発地",
+      "destination": "目的地",
+      "arrival": "到着まで",
+      "seconds": "{{seconds}}秒",
+      "cargo": "貨物",
+      "recall": "召還"
+    },
+    "notifications": {
+      "tradeSent": "貨物船は惑星{{planet}}へ出発しました。"
+    },
+    "footer": {
+      "orbitalProjection": "軌道投影",
+      "systemCode": "ヘリオス",
+      "sector": "セクター001"
+    },
+    "defer": {
+      "shipyardLoading": "生産ラインを読み込み中…",
+      "shipyardError": "生産ラインを読み込めませんでした。ページを再読み込みしてください。",
+      "researchLoading": "技術ツリーを読み込み中…",
+      "researchError": "技術ツリーを読み込めませんでした。ページを再読み込みしてください。",
+      "tradeLoading": "貿易輸送を読み込み中…",
+      "tradeError": "輸送ダイアログを読み込めませんでした。ページを再読み込みしてください。",
+      "close": "閉じる"
+    }
   }
 }

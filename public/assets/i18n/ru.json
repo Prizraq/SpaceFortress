@@ -479,5 +479,95 @@
         "financially-disabled": "финансовое отключение здания: {{building}}"
       }
     }
+  },
+  "planetPanel": {
+    "object": "ОБЪЕКТ",
+    "close": "Закрыть панель",
+    "telemetry": "ПЛАНЕТАРНАЯ ТЕЛЕМЕТРИЯ",
+    "atmosphereDetected": "АТМОСФЕРА ОБНАРУЖЕНА",
+    "noAtmosphere": "БЕЗ АТМОСФЕРЫ",
+    "actionsLabel": "Действия с планетой",
+    "surface": "Поверхность",
+    "colonize": "Колонизировать",
+    "sendCargo": "Отправить грузовой корабль",
+    "financesLabel": "Финансы колонии",
+    "forecast": "Прогноз / игровую мин · общий бюджет",
+    "income": "Налоговый доход",
+    "maintenance": "Расходы содержания",
+    "balance": "Вклад колонии",
+    "noConstructionCosts": "Без разовых расходов строительства.",
+    "spectralAnalysis": "СПЕКТРАЛЬНЫЙ АНАЛИЗ",
+    "orbit": "Орбита",
+    "orbitalPeriod": "Период обращения",
+    "radius": "Радиус",
+    "mass": "Масса",
+    "gravity": "Гравитация",
+    "units": {
+      "au": "а.е.",
+      "days": "сут.",
+      "km": "км",
+      "earthMass": "М⊕",
+      "gravity": "м/с²"
+    },
+    "resourceSignatures": "РЕСУРСНЫЕ СИГНАТУРЫ",
+    "realtimeTelemetry": "ТЕЛЕМЕТРИЯ В РЕАЛЬНОМ ВРЕМЕНИ"
+  },
+  "solarSystem": {
+    "connection": {
+      "established": "Связь установлена",
+      "interrupted": "Связь прервана",
+      "systemPaused": "Служебная остановка",
+      "tabHidden": "Пауза: вкладка скрыта",
+      "manualPaused": "Ручная пауза",
+      "running": "Игра идёт"
+    },
+    "pause": {
+      "pause": "Приостановить игру",
+      "resume": "Продолжить игру",
+      "pauseWithShortcut": "Приостановить игру (Пробел)",
+      "resumeWithShortcut": "Продолжить игру (Пробел)"
+    },
+    "map": {
+      "navigationComplex": "НАВИГАЦИОННЫЙ КОМПЛЕКС / 01",
+      "systemName": "Система Гелиос",
+      "canvasAria": "Голографическая карта звезды Гелиос и трёх планет",
+      "planetsLabel": "Планеты системы",
+      "selectPlanet": "Выбрать планету {{planet}}"
+    },
+    "flight": {
+      "information": "Информация о перелёте",
+      "panelLabel": "ПЕРЕЛЁТ",
+      "tradeCargo": "ТОРГОВЫЙ ГРУЗ",
+      "colonization": "КОЛОНИЗАЦИЯ",
+      "close": "Закрыть",
+      "cargoShipAlt": "Грузовой корабль",
+      "colonyShipAlt": "Корабль-колонизатор",
+      "oneWayTrade": "РАЗОВАЯ ПЕРЕВОЗКА",
+      "returning": "ВОЗВРАЩЕНИЕ",
+      "colonizationOperation": "КОЛОНИЗАЦИЯ",
+      "departure": "Отправление",
+      "destination": "Назначение",
+      "arrival": "Прибытие через",
+      "seconds": "{{seconds}} с",
+      "cargo": "Груз",
+      "recall": "Отозвать"
+    },
+    "notifications": {
+      "tradeSent": "Грузовой корабль отправлен на планету «{{planet}}»."
+    },
+    "footer": {
+      "orbitalProjection": "ОРБИТАЛЬНАЯ ПРОЕКЦИЯ",
+      "systemCode": "ГЕЛИОС",
+      "sector": "СЕКТОР 001"
+    },
+    "defer": {
+      "shipyardLoading": "Загрузка производственного контура…",
+      "shipyardError": "Не удалось загрузить производственный контур. Перезагрузите страницу.",
+      "researchLoading": "Загрузка дерева технологий…",
+      "researchError": "Не удалось загрузить дерево технологий. Перезагрузите страницу.",
+      "tradeLoading": "Загрузка торговой перевозки…",
+      "tradeError": "Не удалось загрузить диалог перевозки. Перезагрузите страницу.",
+      "close": "Закрыть"
+    }
   }
 }

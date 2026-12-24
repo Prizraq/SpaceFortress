@@ -479,5 +479,95 @@
         "financially-disabled": "building disabled for financial reasons: {{building}}"
       }
     }
+  },
+  "planetPanel": {
+    "object": "OBJECT",
+    "close": "Close panel",
+    "telemetry": "PLANETARY TELEMETRY",
+    "atmosphereDetected": "ATMOSPHERE DETECTED",
+    "noAtmosphere": "NO ATMOSPHERE",
+    "actionsLabel": "Planet actions",
+    "surface": "Surface",
+    "colonize": "Colonize",
+    "sendCargo": "Send cargo ship",
+    "financesLabel": "Colony finances",
+    "forecast": "Forecast / game minute · overall budget",
+    "income": "Tax income",
+    "maintenance": "Maintenance costs",
+    "balance": "Colony contribution",
+    "noConstructionCosts": "No one-time construction costs.",
+    "spectralAnalysis": "SPECTRAL ANALYSIS",
+    "orbit": "Orbit",
+    "orbitalPeriod": "Orbital period",
+    "radius": "Radius",
+    "mass": "Mass",
+    "gravity": "Gravity",
+    "units": {
+      "au": "AU",
+      "days": "days",
+      "km": "km",
+      "earthMass": "M⊕",
+      "gravity": "m/s²"
+    },
+    "resourceSignatures": "RESOURCE SIGNATURES",
+    "realtimeTelemetry": "REAL-TIME TELEMETRY"
+  },
+  "solarSystem": {
+    "connection": {
+      "established": "Connection established",
+      "interrupted": "Connection interrupted",
+      "systemPaused": "Service stop",
+      "tabHidden": "Paused: tab hidden",
+      "manualPaused": "Manual pause",
+      "running": "Game running"
+    },
+    "pause": {
+      "pause": "Pause game",
+      "resume": "Resume game",
+      "pauseWithShortcut": "Pause game (Space)",
+      "resumeWithShortcut": "Resume game (Space)"
+    },
+    "map": {
+      "navigationComplex": "NAVIGATION COMPLEX / 01",
+      "systemName": "Helios System",
+      "canvasAria": "Holographic map of the Helios star and three planets",
+      "planetsLabel": "System planets",
+      "selectPlanet": "Select planet {{planet}}"
+    },
+    "flight": {
+      "information": "Flight information",
+      "panelLabel": "FLIGHT",
+      "tradeCargo": "TRADE CARGO",
+      "colonization": "COLONIZATION",
+      "close": "Close",
+      "cargoShipAlt": "Cargo ship",
+      "colonyShipAlt": "Colony ship",
+      "oneWayTrade": "ONE-WAY TRANSPORT",
+      "returning": "RETURNING",
+      "colonizationOperation": "COLONIZATION",
+      "departure": "Departure",
+      "destination": "Destination",
+      "arrival": "Arrival in",
+      "seconds": "{{seconds}} s",
+      "cargo": "Cargo",
+      "recall": "Recall"
+    },
+    "notifications": {
+      "tradeSent": "The cargo ship was sent to planet {{planet}}."
+    },
+    "footer": {
+      "orbitalProjection": "ORBITAL PROJECTION",
+      "systemCode": "HELIOS",
+      "sector": "SECTOR 001"
+    },
+    "defer": {
+      "shipyardLoading": "Loading production line…",
+      "shipyardError": "Could not load the production line. Reload the page.",
+      "researchLoading": "Loading technology tree…",
+      "researchError": "Could not load the technology tree. Reload the page.",
+      "tradeLoading": "Loading trade transport…",
+      "tradeError": "Could not load the transport dialog. Reload the page.",
+      "close": "Close"
+    }
   }
 }
